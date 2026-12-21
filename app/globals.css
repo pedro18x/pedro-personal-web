@@ -277,7 +277,9 @@
   /* A seamless sweep: paper white with a broad, low lift behind the pack and
      a falloff of a few percent toward the far corners. Wider than the
      viewport, so nothing reads as a circle or a spotlight. */
-  background: radial-gradient(90% 99% at 50% 38%, #fcfdfb 0%, #f8f9f6 48%, #edf0eb 100%);
+  background:
+    linear-gradient(#f7f8f3, rgb(247 248 243 / 0) var(--stage-lip, 0px)),
+    radial-gradient(90% 99% at 50% 38%, #fcfdfb 0%, #f8f9f6 48%, #edf0eb 100%);
 }
 .pack-backdrop::before,
 .pack-stage[data-list] .pack-status::after {
@@ -286,6 +288,16 @@
   inset: 0;
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 150 150' width='150' height='150' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.065' d='M0 0h150v150H0z'/%3E%3C/svg%3E");
   pointer-events: none;
+}
+/* A phone paints its status bar in the page's plain colour. The sweep starts
+   from that colour there, grain and all, so the two meet without a line. */
+@media (pointer: coarse) {
+  .pack-stage {
+    --stage-lip: 96px;
+  }
+  .pack-backdrop::before {
+    mask-image: linear-gradient(transparent, black var(--stage-lip));
+  }
 }
 
 /*
@@ -815,6 +827,14 @@ html[data-pack-skip] .pack-dealing {
 }
 .pack-stage[data-list] .pack-status::before {
   background-size: 100% 100dvh;
+}
+@media (pointer: coarse) {
+  .pack-stage[data-list] .pack-status::after {
+    mask-image:
+      linear-gradient(transparent, black var(--stage-lip)),
+      linear-gradient(black calc(100% - 22px), transparent);
+    mask-composite: intersect;
+  }
 }
 .pack-identity {
   display: inline-flex;
