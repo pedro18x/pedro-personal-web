@@ -404,6 +404,25 @@ export const TIMING = {
 };
 
 /**
+ * The picture a card shares with its page's header, on its way between them
+ * (lib/pack/page-picture.ts). Seconds; a key's move is capped as ever.
+ */
+export const PAGE_TRIP = {
+  /** The travelling picture comes up over the print it stands on. */
+  lift: 0.08,
+  out: 0.54,
+  back: 0.4,
+  /** Home again, it hands over to the card's own print. */
+  land: 0.1,
+  /** Into Work the hand takes the card off the monitor first. */
+  afterReach: 0.3,
+  /** When the page comes in under the picture, and after the hand (ms). */
+  page: 250,
+  pageAfterReach: 440,
+  ease: "power2.inOut",
+} as const;
+
+/**
  * The put-away takes a shorter path than the opening. The hand
  * closes into a stack above the pack's place, the open wrapper comes up
  * under it, the stack slides in through the mouth and the pack gives as it

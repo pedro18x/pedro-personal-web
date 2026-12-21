@@ -8,6 +8,7 @@ import { ArtLoop } from "./art-loop";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
+import { inksUnderLight, PAGE_PICTURE } from "@/lib/pack/page-picture";
 import {
   drawArtMask,
   drawBackScene,
@@ -281,6 +282,8 @@ export function usePackTextures(
         if (requested.has(index)) return;
         requested.add(index);
         const card = cards[index];
+        // The page's header picture with it: the print turns into it (page-picture).
+        if (card.detailRoute) void image(PAGE_PICTURE[card.detailRoute].src);
         image(`${reverseScene(card)}${small}.webp`).then((img) => {
           if (!alive || !img) return;
           for (const t of [backs[index], backsEarlier[index]]) {
@@ -291,6 +294,10 @@ export function usePackTextures(
             t.needsUpdate = true;
           }
           invalidate();
+          if (!card.detailRoute) return;
+          void idle().then(() => {
+            if (alive) backs[index].userData.print = inksUnderLight(img);
+          });
         });
       };
       for (const c of cards) {

@@ -5,6 +5,7 @@ import type { Flight } from "@/lib/pack/flight";
 import { usePathname, useRouter } from "next/navigation";
 import {
   memo,
+  type ComponentProps,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -40,6 +41,7 @@ import {
   SHORT_SCREEN_MAX_HEIGHT,
   ENTRANCE,
   GESTURE,
+  PAGE_TRIP,
   PREROLL_CSS,
   STILL_READY_JS,
   TIMING,
@@ -81,8 +83,12 @@ let sceneModule: Promise<SceneComponent> | null = null;
  */
 const loadScene = (): Promise<SceneComponent> =>
   (sceneModule ??= import("./scene").then((m) => m.Scene));
-/** The long-form pages (experience, contact form) stay out of the first load until a card unfolds. */
-const loadUnfoldedPage = () => import("./unfolded-page").then((m) => m.UnfoldedPage);
+type UnfoldedPageComponent = typeof import("./unfolded-page").UnfoldedPage;
+let unfoldedPage: UnfoldedPageComponent | null = null;
+/** The long-form pages (experience, contact form) stay out of the first load until a card leads to one. */
+const loadUnfoldedPage = () =>
+  import("./unfolded-page").then((m) => (unfoldedPage = m.UnfoldedPage));
+const LazyUnfoldedPage = dynamic(loadUnfoldedPage, { ssr: true });
 /**
  * Memoized: on /work and /contact the server's HTML of the page stays on
  * screen until this code arrives, but only while nothing re-renders it. The
@@ -90,7 +96,15 @@ const loadUnfoldedPage = () => import("./unfolded-page").then((m) => m.UnfoldedP
  * made React drop that HTML for the empty fallback until the code landed:
  * 23 s of a blank page over 3G. Its props are kept stable (see the stage).
  */
-const UnfoldedPage = memo(dynamic(loadUnfoldedPage, { ssr: true }));
+const UnfoldedPage = memo(function UnfoldedPage(props: ComponentProps<UnfoldedPageComponent>) {
+  // Out of a card, with its code already here, the page is drawn directly: the
+  // lazy one waits out React's 300 ms Suspense reveal (see loadScene). The
+  // server's HTML is always the lazy one's, so hydration finds the same.
+  const [Page] = useState(() =>
+    typeof window === "undefined" || !unfoldedPage ? LazyUnfoldedPage : unfoldedPage,
+  );
+  return <Page {...props} />;
+});
 
 const loadPostcard = () => import("./postcard").then((m) => m.Postcard);
 
@@ -114,8 +128,8 @@ function detectWebGL2(): boolean {
   }
 }
 
-// Pages opened directly are plain paper. Neither a WebGL context nor
-// scene assets are needed until the visitor asks to see the cards.
+// Pages opened directly are plain paper: they come first, and what the
+// scene needs is fetched behind them (fetchCardsAhead).
 let supported: boolean | undefined;
 const hasWebGL = () => (supported ??= detectWebGL2());
 if (
@@ -127,6 +141,39 @@ if (
   loadScene().catch(() => {});
   requestFirstImages();
 }
+
+/** Reading time on a page opened directly, before the cards are fetched behind it. */
+const CARDS_AHEAD_MS = 2500;
+
+/**
+ * Behind a page opened directly, once it has loaded and been read a little,
+ * what the cards need: "Back to the cards" used to start from nothing.
+ * Never on a visitor who asked the browser to save data.
+ */
+function fetchCardsAhead(): () => void {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (connection?.saveData) return () => {};
+  const fetchNow = () => {
+    if (!hasWebGL()) return;
+    loadScene().catch(() => {});
+    requestFirstImages();
+  };
+  let timer: ReturnType<typeof setTimeout>;
+  const begin = () => {
+    timer = setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function")
+        window.requestIdleCallback(fetchNow, { timeout: 2000 });
+      else fetchNow();
+    }, CARDS_AHEAD_MS);
+  };
+  if (document.readyState === "complete") begin();
+  else window.addEventListener("load", begin, { once: true });
+  return () => {
+    clearTimeout(timer);
+    window.removeEventListener("load", begin);
+  };
+}
+
 // The audio output starts while the pack loads, so the first touch of the
 // seal (the gesture that unlocks sound) does not pay for it mid-tear.
 if (typeof window !== "undefined") warmAudio();
@@ -266,6 +313,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const stage = useRef<HTMLElement>(null);
   /** Where a control row that just left fades out (see "Rows that leave fade out where they stood"). */
   const ghostLayer = useRef<HTMLDivElement>(null);
+  const pictureLayer = useCallback(
+    (el: HTMLDivElement | null) => {
+      rig.objects.picture = el;
+    },
+    [rig],
+  );
   /** Every row on screen at the last commit, and where it stood. */
   const shownRows = useRef<{ el: HTMLElement; rect: DOMRect }[]>([]);
   /** When each element of a row was first drawn: the clock of its entry fade. */
@@ -359,7 +412,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     const plan = !initialRoute && (!devState || devScene) && !returning && !mq.matches;
     arrivePlanRef.current = plan;
     setArrivePlan(plan);
-    if (initialRoute) return;
+    if (initialRoute) return fetchCardsAhead();
     document.documentElement.toggleAttribute("data-pack-skip", returning);
     const webgl2 = hasWebGL();
     let frame = 0;
@@ -620,11 +673,18 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       shownCard.current = cards[state.index];
       shownRoute.current = state.route;
       setPresence((p) => (p === "present" ? p : "entering"));
-      // The page fades in once the card fills the view: a key's flight is
-      // capped (TIMING.keyboard), so its page comes in sooner too.
+      // The page fades in under the picture on its way to it. A key's flight
+      // is capped (TIMING.keyboard), so its page comes in sooner too.
+      const { page, pageAfterReach } = PAGE_TRIP;
       const id = setTimeout(
         () => setPresence("present"),
-        reducedMotion ? 60 : state.via === "keyboard" ? 120 : 360,
+        reducedMotion
+          ? 60
+          : state.via === "keyboard"
+            ? 120
+            : state.route === "/work"
+              ? pageAfterReach
+              : page,
       );
       return () => clearTimeout(id);
     }
@@ -633,6 +693,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     const id = setTimeout(() => setPresence("gone"), 220);
     return () => clearTimeout(id);
   }, [state, reducedMotion]);
+
+  // The page's own code comes in while its card is read, so it is there when
+  // the card unfolds.
+  const pageAhead = state.phase === "inspecting" && !!cards[state.index].detailRoute;
+  useEffect(() => {
+    if (pageAhead) void loadUnfoldedPage().catch(() => {});
+  }, [pageAhead]);
 
   /* ---------- Presses that swap the bottom row ---------- */
   /** The pressed control as it looks under the pointer (pressed ink, hover), for the copy its row leaves. */
@@ -2202,6 +2269,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         ref={ghostLayer}
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-10 text-center"
+      />
+      {/* The picture on its way from a card to its page's header, and back,
+          over both of them (see page-picture). */}
+      <div
+        ref={pictureLayer}
+        aria-hidden="true"
+        className="pointer-events-none fixed inset-0 z-30 overflow-clip"
       />
 
       {/* On phones the rising card passes through the header during opening.

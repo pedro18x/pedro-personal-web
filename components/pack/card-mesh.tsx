@@ -345,11 +345,28 @@ export function CardMesh({
   // into the page and out once the page has gone, so the print never cuts.
   // The reverse's own finish with it, so it is one program with the reverse
   // as it fades, and a print it carries is as sharp as the one under it.
+  /** How clean the paper is over the picture, and how high up the card (uv) the picture reaches. */
+  const pictureVeil = useMemo(() => ({ value: new THREE.Vector2(0, 0) }), []);
   const veilMat = useMemo(() => {
     const m = Object.assign(mats.back.clone(), { transparent: true, depthWrite: false });
     finishFace(m, true);
+    if (!card.detailRoute) return m;
+    // The picture under the writing leaves for the page by itself, so the
+    // paper can be clean there while the writing is still going, or back.
+    const finish = m.onBeforeCompile;
+    m.onBeforeCompile = (shader, renderer) => {
+      finish.call(m, shader, renderer);
+      shader.uniforms.uPicture = pictureVeil;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", "uniform vec2 uPicture;\nvoid main() {")
+        .replace(
+          "#include <alphatest_fragment>",
+          "if ( vMapUv.y < uPicture.y ) diffuseColor.a = uPicture.x;\n#include <alphatest_fragment>",
+        );
+    };
+    m.customProgramCacheKey = () => "card-face-sharp-picture";
     return m;
-  }, [mats]);
+  }, [mats, card.detailRoute, pictureVeil]);
   const veil = useRef<THREE.Mesh>(null);
   useEffect(() => () => veilMat.dispose(), [veilMat]);
   useEffect(() => {
@@ -577,9 +594,17 @@ export function CardMesh({
     const printing = fade > 0.001 && k <= 0.001;
     const map = printing ? s.map : textures.blanks[index];
     const a = printing ? Math.max(k, fade) : k;
+    const trip = rig.picture;
+    const away = trip.index === index && trip.print !== "ink" ? +(trip.print === "gone") : a;
+    const print = textures.backs[index].userData.print as HTMLCanvasElement | undefined;
+    pictureVeil.value.set(
+      away * o,
+      print ? (CARD.width * print.height) / print.width / CARD.height : 0,
+    );
     const vm = veil.current;
-    if (vm && (vm.visible !== a > 0.001 || veilMat.opacity !== a * o || veilMat.map !== map)) {
-      vm.visible = a > 0.001;
+    const shown = Math.max(a, away) > 0.001;
+    if (vm && (vm.visible !== shown || veilMat.opacity !== a * o || veilMat.map !== map)) {
+      vm.visible = shown;
       veilMat.opacity = a * o;
       // Both maps are prints of the same size and kind: the program stays,
       // only the texture uniform changes, so no needsUpdate.

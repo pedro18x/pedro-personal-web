@@ -43,6 +43,7 @@ import {
   HAND,
   IDLE,
   PACK,
+  PAGE_TRIP,
   PUT_AWAY,
   SPIN,
   TEAR,
@@ -244,6 +245,22 @@ export function Choreographer({
       rig.ink.forEach((ink) => {
         if (ink.v < 1) timeline.to(ink, { v: 1, duration: span - at, ease: "power1.out" }, at);
       });
+    }
+    // The picture a card shares with its page goes back to the card with it.
+    // A trip still under way turns round where it is; one cut short by a
+    // later move lets go of the picture over the card's own print.
+    const trip = rig.picture;
+    if (state.phase !== "unfolded") {
+      const home = d(PAGE_TRIP.back);
+      if (from?.phase === "unfolded" && !reducedMotion) {
+        if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
+        timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
+        timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
+      } else if (trip.at.v > 0 || trip.cover.v > 0) {
+        timeline.to(trip.cover, { v: 0, duration: 0.1, ease: "none" }, 0);
+        timeline.set(trip.at, { v: 0 }, 0.1);
+      }
+      trip.to = 0;
     }
 
     const pack = packPose(vp);
@@ -1131,6 +1148,22 @@ export function Choreographer({
         const dur = direct ? 0 : d(TIMING.unfold);
         const reach =
           !direct && state.route === "/work" && !reducedMotion && state.via !== "keyboard";
+        // The picture leaves the card for the page's header. Where the hand
+        // takes the card off the monitor first, it leaves once he has it.
+        trip.index = state.index;
+        trip.route = state.route;
+        trip.to = 1;
+        if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
+        else {
+          const wait = reach ? PAGE_TRIP.afterReach : 0;
+          trip.at.v = trip.cover.v = 0;
+          timeline.to(trip.cover, { v: 1, duration: d(PAGE_TRIP.lift), ease: "none" }, wait);
+          timeline.to(
+            trip.at,
+            { v: 1, duration: d(PAGE_TRIP.out), ease: PAGE_TRIP.ease },
+            wait + d(PAGE_TRIP.lift) * 0.6,
+          );
+        }
         // The writing fades first. WorkMonitor holds the desk through contact.
         if (reach) timeline.to(rig.reach, { v: 1, duration: dur, ease: "none" }, 0);
         timeline.to(

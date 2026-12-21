@@ -515,12 +515,13 @@ export function inspectPose(vp: Viewport): Pose {
 }
 
 /**
- * The card flown toward the camera until its paper fills the viewport: the
- * moment it stops being a card and becomes the page.
+ * The card flown toward the camera until its paper is most of the view: the
+ * moment it stops being a card and becomes the page. No nearer: its picture
+ * leaves for the page's header on the way, and would only swell and shrink.
  */
 export function zoomPose(vp: Viewport): Pose {
   const base = inspectPose(vp);
-  return pose({ x: 0, y: 0.35 * base.s, z: CAMERA.distance - 9.5, s: base.s });
+  return pose({ x: 0, y: 0.35 * base.s, z: CAMERA.distance - 12.5, s: base.s });
 }
 
 /** Half the inspection controls' row width (four pills), in CSS px. */

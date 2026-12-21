@@ -101,6 +101,7 @@ import {
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
 import { Choreographer } from "./choreographer";
+import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
 import { usePackTextures } from "./textures-hook";
 
@@ -931,7 +932,11 @@ function Wall({ rig }: { rig: Rig }) {
     return () => {
       rig.objects.cardFlipGroups.forEach((group, i) => {
         uniforms.uCastSolid.value[i] = group ? rig.opacity[i].v : 0;
-        if (group) inverse.copy(group.matrixWorld).invert().toArray(uniforms.uCast.value, 16 * i);
+        if (group)
+          inverse
+            .copy(group.matrixWorld)
+            .invert()
+            .toArray(uniforms.uCast.value, 16 * i);
       });
       const now = performance.now();
       const step = last < 0 ? 1 : (now - last) / 1000 / CAST.handover;
@@ -1183,7 +1188,8 @@ function SceneContent({
     };
   }, [playing, reducedMotion, covered, artPaused, invalidate]);
 
-  const picked = state.phase === "inspecting" ? state.index : -1;
+  // A page swapped in from another (Write to me, from /work) picks its card too.
+  const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
   useEffect(() => {
     if (picked >= 0) textures.cards?.illustrate(picked);
   }, [picked, textures.cards]);
@@ -2568,6 +2574,7 @@ function SceneContent({
           />
         ))}
       </group>
+      <PagePictureFlight rig={rig} backs={textures.cards?.backs} />
       {state.phase === "hand" && (
         <HandProxies
           focus={state.focus}

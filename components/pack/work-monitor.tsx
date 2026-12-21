@@ -65,7 +65,11 @@ export function WorkMonitor({
     const mesh = layer.current;
     if (!mesh) return;
     const k = rig.reach.v;
-    mesh.visible = !!back.userData.hasScene && k < 1 && (k > 0 || rig.ink[4].v > 0.95);
+    mesh.visible =
+      !!back.userData.hasScene &&
+      rig.picture.print !== "gone" &&
+      k < 1 &&
+      (k > 0 || rig.ink[4].v > 0.95);
     if (!mesh.visible) return;
     const cel = Math.round(k * 24);
     if (stamp.current === cel) return;

@@ -1445,6 +1445,18 @@ html[data-pack-skip] .pack-dealing {
 .paper-view span {
   position: relative;
 }
+/* The same picture on its way between the card and the page (page-picture.tsx). */
+.page-picture {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.page-picture img {
+  position: absolute;
+  max-width: none;
+}
 .paper-light {
   position: relative;
   display: flex;
@@ -1500,7 +1512,7 @@ html[data-pack-skip] .pack-dealing {
   .paper-light a:is(:hover, :focus-visible) .paper-shade {
     animation: lamp-swing 1.25s ease-in-out;
   }
-  .pack-page[data-presence="present"] .paper-view img {
+  .pack-page[data-presence="present"] .paper-view img:not([data-landed]) {
     animation: window-settle 0.32s var(--ease-strong);
   }
   @keyframes lamp-swing {
