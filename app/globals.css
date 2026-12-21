@@ -1473,7 +1473,7 @@ html[data-pack-skip] .pack-dealing {
   transform-origin: 0 0;
   will-change: transform;
 }
-.page-picture img {
+.page-picture :is(canvas, img) {
   position: absolute;
   max-width: none;
 }
