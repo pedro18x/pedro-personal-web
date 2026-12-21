@@ -305,8 +305,8 @@
  * at the camera's vertical field. Height-matched and centred it is the live
  * frame pixel for pixel on any viewport narrower than its render; the live
  * scene takes over on the same pixels. Under reduced motion the still is the
- * settled pack instead, laid out by the same rule as the 3D pack (62% of the
- * viewport height, width-capped, centre 2.77svh above the middle).
+ * settled pack instead, laid out by the same rule as the 3D pack (packPx in
+ * lib/pack/layout.ts, centre 2.77svh above the middle).
  */
 .pack-poster {
   position: absolute;
@@ -317,7 +317,7 @@
      shot the hand-over is a cut instead, and under reduced motion the stills
      inside fade on their own (both below). */
   transition: opacity 300ms var(--ease-strong);
-  --pack-px: min(62svh, 50vw);
+  --pack-px: min(62svh, max(50vw, min(13.33vw + 44svh, 80vw)));
 }
 @media (max-width: 599px) {
   .pack-poster {

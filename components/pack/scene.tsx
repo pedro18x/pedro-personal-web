@@ -57,6 +57,7 @@ import { onDetail, type PrintDetail } from "@/lib/pack/illustrations";
 import { handOwner } from "@/lib/pack/hand-owner";
 import { deviceQuat, limitHeld, restHold, stepHold, turnHold } from "@/lib/pack/hold";
 import {
+  handParting,
   handPose,
   handStepPx,
   isMobile,
@@ -1805,18 +1806,10 @@ function SceneContent({
       const s = stateRef.current;
       if (s.phase !== "hand") return;
       hovered.current = h;
+      const parting = handParting(vp.current, h, s.focus);
       rig.cards.forEach((c, i) => {
-        const base = handPose(vp.current, i, s.focus);
-        let dx = 0;
-        if (h !== null && i !== h) {
-          // The hand opens at the lifted card: the card on its right slides
-          // off it, the one on its left eases away, less further out.
-          const d = i - h;
-          const part = d > 0 ? HAND.hoverPartRight : -HAND.hoverPartLeft;
-          dx = (part * CARD.width * base.s) / Math.abs(d);
-        }
         gsap.to(c, {
-          x: base.x + dx,
+          x: handPose(vp.current, i, s.focus).x + parting[i],
           duration: Math.min(TIMING.hover + 0.04, cap),
           ease: EASE.hover,
           overwrite: "auto",

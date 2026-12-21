@@ -5,7 +5,7 @@
  * like a 2D layout while staying real 3D.
  */
 import { SET_SIZE } from "../cards";
-import { CAMERA, CARD, MOBILE_MAX_WIDTH, PACK, SHORT_SCREEN_MAX_HEIGHT } from "./tunables";
+import { CAMERA, CARD, HAND, MOBILE_MAX_WIDTH, PACK, SHORT_SCREEN_MAX_HEIGHT } from "./tunables";
 
 export interface Pose {
   x: number;
@@ -108,11 +108,26 @@ function metrics(vp: Viewport) {
   // controls, up to 82% of the width (the fan needs the rest); a short
   // screen (an in-app browser on a small phone) gets a smaller card.
   const { top, bottom } = handSpace(vp);
+  // Between a phone and a landscape screen (an upright tablet, half a laptop's
+  // window) the width would cap everything small in a tall empty stage, so
+  // from 6:5 down each size leans on the height too. The first term is the
+  // landscape rule, untouched; the lines meet it at 6:5. globals.css repeats
+  // the pack's (--pack-px) for the still.
+  const { width: w, height: h } = vp;
   const handCardPx = mobile
-    ? Math.max(96, Math.min(vp.width * 0.82 * ratio, vp.height - top - bottom))
-    : Math.min(vp.height * 0.45, (vp.width / 5.2) * ratio);
-  const inspectCardPx = Math.min(vp.width * 0.42 * ratio, vp.height * 0.7);
-  const packPx = Math.min(vp.height * 0.62, mobile ? vp.width * 1.05 : vp.width * 0.5);
+    ? Math.max(96, Math.min(w * 0.82 * ratio, h - top - bottom))
+    : Math.min(
+        h * 0.45,
+        Math.max((w / 5.2) * ratio, Math.min(w * 0.1747 + h * 0.1127, (w / 4.5) * ratio)),
+      );
+  const inspectCardPx = Math.min(
+    h * 0.7,
+    Math.max(w * 0.42 * ratio, Math.min(w * 0.158 + h * 0.5115, w * 0.64 * ratio)),
+  );
+  const packPx = Math.min(
+    h * 0.62,
+    mobile ? w * 1.05 : Math.max(w * 0.5, Math.min(w * 0.1333 + h * 0.44, w * 0.8)),
+  );
   return { mobile, wpp, handCardPx, inspectCardPx, packPx };
 }
 
@@ -404,6 +419,12 @@ export function handStepPx(vp: Viewport): number {
   return (FAN.pivot + 0.5) * m.handCardPx * Math.sin(deg(FAN.lean[1]));
 }
 
+/** CSS px kept between the wide hand's outer cards and the screen's edge. */
+const HAND_EDGE_PX = 10;
+/** An outer card's width on screen: it leans 14° (two places at 7°), which makes it wider than upright. */
+const outerCardPx = (cardPx: number): number =>
+  cardPx * ((CARD.width / CARD.height) * Math.cos(deg(14)) + Math.sin(deg(14)));
+
 /**
  * Cards in the hand. `focus` only matters on mobile, where it may be a
  * fraction: the fan is one continuous shape, so it follows a finger whole
@@ -434,7 +455,13 @@ export function handPose(vp: Viewport, i: number, focus: number): Pose {
   // Spec: at .55 scale, x = (i − 2) · 215, y = |i − 2| · 16, rotZ = (i − 2) · 7°,
   // expressed here as fractions of the card's on-screen width.
   const cardWidthPx = m.handCardPx / (CARD.height / CARD.width);
-  const gapPx = Math.min(cardWidthPx * 0.776, (vp.width - cardWidthPx - 40) / 4);
+  // A narrow stage closes the fan, so it still has the room to open around a
+  // hovered card (handParting).
+  const openPx = cardWidthPx * (HAND.hoverPartRight + HAND.hoverPartLeft / 3);
+  const gapPx = Math.min(
+    cardWidthPx * 0.776,
+    (vp.width - 2 * HAND_EDGE_PX - outerCardPx(m.handCardPx) - openPx) / 4,
+  );
   return pose({
     x: d * gapPx * m.wpp,
     // Slightly above the middle between the status line and the hint.
@@ -443,6 +470,26 @@ export function handPose(vp: Viewport, i: number, focus: number): Pose {
     rz: deg(d * -7),
     s,
   });
+}
+
+/**
+ * How far each card moves aside (world units) when the hand opens at the
+ * lifted card `h`: the card on its right slides off it, the one on its left
+ * eases away, less further out. Where the stage has no room for that on the
+ * right the whole hand gives way to the left, so no card leaves the screen.
+ */
+export function handParting(vp: Viewport, h: number | null, focus: number): number[] {
+  const parting = Array.from({ length: SET_SIZE }, (_, i) => {
+    if (h === null || i === h) return 0;
+    const part = i > h ? HAND.hoverPartRight : -HAND.hoverPartLeft;
+    return (part * CARD.width * handPose(vp, i, focus).s) / Math.abs(i - h);
+  });
+  if (h === null || isMobile(vp)) return parting;
+  const { wpp, handCardPx } = metrics(vp);
+  const last = SET_SIZE - 1;
+  const edge = (vp.width / 2 - HAND_EDGE_PX - outerCardPx(handCardPx) / 2) * wpp;
+  const over = Math.max(0, handPose(vp, last, focus).x + parting[last] - edge);
+  return parting.map((dx) => dx - over);
 }
 
 /**
@@ -553,17 +600,24 @@ export function recededPose(vp: Viewport, i: number, selected: number): Pose {
       s,
     });
   }
-  const s = inspect.s * (0.28 / 0.9) * (depth / inspectDepth);
-  const apparentW = (CARD.width * s) / depth;
-  const apparentH = (CARD.height * s) / depth;
   const n = SET_SIZE - 1;
-  const j = i < selected ? i : i - 1; // position among the others
-  const d = j - (n - 1) / 2;
-  const spacing = Math.min(apparentW * 1.2, ((vp.width - 32) * m.wpp) / n);
   // The controls own the bottom centre: the others rest in two pairs either
   // side of them. When the tray cannot fit, park them below the edge.
   const aside = vp.width >= 900 && vp.height > SHORT_SCREEN_MAX_HEIGHT;
-  const clear = (CONTROLS_HALF_PX + 24) * m.wpp + apparentW / 2;
+  const clearPx = CONTROLS_HALF_PX + 24;
+  // A pair takes 2.2 card widths. A tall stage has a large card and little
+  // room beside the controls, so there the width sets the tray's size.
+  const roomPx = aside ? (vp.width / 2 - clearPx - 16) / 2.2 : Infinity;
+  const s = Math.min(
+    inspect.s * (0.28 / 0.9) * (depth / inspectDepth),
+    (roomPx * m.wpp * depth) / CARD.width,
+  );
+  const apparentW = (CARD.width * s) / depth;
+  const apparentH = (CARD.height * s) / depth;
+  const j = i < selected ? i : i - 1; // position among the others
+  const d = j - (n - 1) / 2;
+  const spacing = Math.min(apparentW * 1.2, ((vp.width - 32) * m.wpp) / n);
+  const clear = clearPx * m.wpp + apparentW / 2;
   const x = aside ? Math.sign(d) * (clear + (Math.abs(d) - 0.5) * spacing) : d * spacing;
   const peek = aside ? 0.26 : -0.04; // fraction of the card above the bottom edge
   return pose({
