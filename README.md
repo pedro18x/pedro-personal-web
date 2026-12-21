@@ -35,14 +35,18 @@ npm run dev
 
 ## Wrapper artwork
 
-The pack and the open hand share one small video. Picking up a card loads its full-size loop and its reverse illustration. Video pauses while you read the back or the text view. If the artwork changes, rebuild the wrapper loop in card order with FFmpeg.
+The open hand plays one strip that holds all five pictures. Picking up a card loads its full-size loop and its reverse illustration. Both follow one clock (`lib/pack/art-clock.ts`), so the full-size loop takes over on the frame the strip is showing. Video pauses while you read the back or the text view. If the artwork changes, rebuild the strip in card order with FFmpeg.
 
 ```bash
 ffmpeg -i public/art/desk.webm -i public/art/lecture.webm -i public/art/trail.webm \
   -i public/art/greenhouse.webm -i public/art/stack.webm \
-  -filter_complex "hstack=inputs=5,scale=1280:320:flags=lanczos" \
-  -an -c:v libx264 -crf 25 -preset slow -pix_fmt yuv420p -movflags +faststart public/art/cover-fan.mp4
+  -filter_complex "hstack=inputs=5,scale=2560:640:flags=lanczos,format=yuv420p" \
+  -an -c:v libx264 -crf 32 -preset veryslow -refs 4 -level 4.1 -bf 2 -g 240 -sc_threshold 0 \
+  -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=6:video_full_range_flag=0 \
+  -movflags +faststart public/art/cover-fan.mp4
 ```
+
+Every loop says which colour matrix it was made with (BT.601). Without that tag Chrome picks one by the video's height, and the full-size loops come out a few percent off their posters. FFmpeg can add it without encoding again: the same `h264_metadata` filter with `-c copy` for an MP4, and for a WebM `-c copy -bsf:v vp9_metadata=color_space=bt601 -colorspace smpte170m -color_primaries bt709 -color_trc bt709 -color_range tv`.
 
 ## Accessibility and fallbacks
 

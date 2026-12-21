@@ -45,8 +45,13 @@ export function requestFirstImages(): Promise<FirstImages> {
     // On a first visit the wrapper fills the opening shot. Give both sides
     // the available bandwidth. A direct link or returning hand needs the
     // cards immediately, so it keeps all seven requests in parallel.
+    // A small one only has to last until the art moves. Where it never does,
+    // the still is all there is, so it comes at the larger size.
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const covers = () =>
-      Promise.all(cards.map((c) => image(artSrc(c.artAsset)[m ? "small" : "cover"], "low")));
+      Promise.all(
+        cards.map((c) => image(artSrc(c.artAsset)[m && !still ? "small" : "cover"], "low")),
+      );
     const posters = document.documentElement.hasAttribute("data-pack-skip")
       ? covers()
       : prints.then(covers);

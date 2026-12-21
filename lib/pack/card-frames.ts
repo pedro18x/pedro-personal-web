@@ -1,3 +1,5 @@
+import { ART_FPS, type ArtClock } from "./art-clock";
+
 /**
  * The six local MP4 prints are silent, single-track AVC loops at 30 fps.
  * Read their sample tables directly so touch devices can paint frames
@@ -60,18 +62,34 @@ export function indexPrint(data: ArrayBuffer) {
     }
   }
   if (pos !== body.end || samples.length !== count) throw new Error("Incomplete print");
+  // Every loop counts from its own first frame, however its export delayed it.
+  const first = Math.min(...samples.map((sample) => sample.tick));
+  for (const sample of samples) sample.tick -= first;
   return { config: { codec, description }, samples };
 }
 
-/** The caller owns each presented frame. Only the visible print has a decoder. */
-export function animatePrint(url: string, present: (frame: VideoFrame) => void) {
+/** Encoded frames handed to the decoder at a time while it catches up. */
+const BURST = 8;
+/** Frames decoded ahead of the clock: at first, and at most, for a decoder that holds some back. */
+const AHEAD = 3;
+const AHEAD_MAX = 8;
+
+/**
+ * Plays a print in step with the clock, each frame when it is due. A decoder
+ * can only begin at the loop's first frame, so it runs through the ones the
+ * clock has passed without showing them; the caller keeps its last frame
+ * meanwhile. The caller owns each frame it is given.
+ */
+export function animatePrint(url: string, clock: ArtClock, present: (frame: VideoFrame) => void) {
   const request = new AbortController();
+  const waiting: VideoFrame[] = [];
   let decoder: VideoDecoder | undefined;
   let timer: ReturnType<typeof setTimeout>;
   const stop = () => {
     request.abort();
     clearTimeout(timer);
     if (decoder && decoder.state !== "closed") decoder.close();
+    for (const frame of waiting.splice(0)) frame.close();
   };
   const start = async () => {
     if (typeof VideoDecoder === "undefined") return;
@@ -80,28 +98,56 @@ export function animatePrint(url: string, present: (frame: VideoFrame) => void) 
     const data = await response.arrayBuffer();
     if (request.signal.aborted) return;
     const { config, samples } = indexPrint(data);
-    decoder = new VideoDecoder({ output: present, error: stop });
+    let caughtUp = false;
+    let ahead = AHEAD;
+    /** Frames past due, of one frame: under a half it is the clock's own. */
+    const late = (frame: VideoFrame) => (clock.time - frame.timestamp / 1e6) * ART_FPS;
+    const show = () => {
+      let due: VideoFrame | undefined;
+      while (waiting.length && late(waiting[0]) >= -0.5) {
+        due?.close();
+        due = waiting.shift();
+      }
+      if (!due) return;
+      const behind = late(due);
+      if (!caughtUp && behind > 1.5) return due.close();
+      if (caughtUp && behind > 1.5) ahead = Math.min(AHEAD_MAX, ahead + 1);
+      caughtUp = true;
+      present(due);
+    };
+    decoder = new VideoDecoder({
+      output: (frame) => {
+        waiting.push(frame);
+        show();
+      },
+      error: stop,
+    });
     decoder.configure(config);
-    let tick = 0;
-    let due = performance.now();
+    // Ticks count frames from the clock's own start, laps included.
+    let tick = Math.floor((clock.time * ART_FPS) / samples.length) * samples.length;
     const next = () => {
       if (!decoder || decoder.state !== "configured") return;
-      if (decoder.decodeQueueSize < 3) {
+      show();
+      const want = clock.time * ART_FPS + ahead;
+      // Until the first frame shows, an idle decoder is always fed: some hold
+      // a few back before they give one, and the clock may be waiting for it.
+      while (
+        decoder.decodeQueueSize < BURST &&
+        (tick <= want || (!caughtUp && !waiting.length && !decoder.decodeQueueSize))
+      ) {
         const i = tick % samples.length;
         const sample = samples[i];
         decoder.decode(
           new EncodedVideoChunk({
             type: i === 0 ? "key" : "delta",
-            timestamp: Math.round(((tick - i + sample.tick) * 1e6) / 30),
+            timestamp: Math.round(((tick - i + sample.tick) * 1e6) / ART_FPS),
             data: sample.bytes,
           }),
         );
         tick++;
       }
-      // Keep time across laps without bursting through missed frames on a busy phone.
-      const now = performance.now();
-      due = Math.max(now, due + 1000 / 30);
-      timer = setTimeout(next, due - now);
+      const wait = waiting.length ? ((-late(waiting[0]) - 0.5) * 1000) / ART_FPS : 1000 / ART_FPS;
+      timer = setTimeout(next, tick <= want ? 4 : Math.min(1000 / ART_FPS, Math.max(4, wait)));
     };
     next();
   };

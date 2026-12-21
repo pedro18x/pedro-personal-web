@@ -465,37 +465,41 @@ export function CardMesh({
     }
   }, [env, mats]);
 
-  // A paused strip still supplies the last frame while the large loop
-  // loads. A late full-size download must never take over a returned card.
+  // The strip's panel in the hand, the card's own loop once it is open. The
+  // two change places only while they show the same frame, so the picture
+  // never skips: until then the one on the card stays on it, stopped or not.
   useEffect(() => {
     if (!textures) return;
     const { fan, videos, posters } = textures;
     const large = videos[index];
     const update = () => {
       const poster = posters[index];
-      // Hold the exact frame the visitor picked up until a sharper
-      // replacement is ready. A small poster would jump back to frame one.
-      const sharp = poster && (poster.image as HTMLImageElement).width > 420;
+      const now = mats.art.map;
+      const own = onTop ? large : fan;
       const next =
-        onTop && large.ready
-          ? large.texture
-          : onTop && poster && (sharp || reducedMotion)
-            ? poster
-            : fan.ready
+        reducedMotion && onTop && poster
+          ? poster
+          : own.live || (now === own.texture && own.ready)
+            ? own.texture
+            : fan.live
               ? fan.texture
-              : poster;
-      if (mats.art.map === next) return;
+              : now === large.texture && large.ready
+                ? now
+                : fan.ready
+                  ? fan.texture
+                  : poster;
+      if (now === next) return;
       mats.art.map = next;
       mats.art.needsUpdate = true;
       invalidate();
     };
     update();
-    fan.events.addEventListener("loadeddata", update);
-    large.events.addEventListener("loadeddata", update);
+    fan.events.addEventListener("live", update);
+    large.events.addEventListener("live", update);
     large.events.addEventListener("posterready", update);
     return () => {
-      fan.events.removeEventListener("loadeddata", update);
-      large.events.removeEventListener("loadeddata", update);
+      fan.events.removeEventListener("live", update);
+      large.events.removeEventListener("live", update);
       large.events.removeEventListener("posterready", update);
     };
   }, [textures, index, onTop, reducedMotion, mats, invalidate]);

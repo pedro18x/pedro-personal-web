@@ -107,6 +107,8 @@ import { usePackTextures } from "./textures-hook";
 
 /** How long a kite called over by a finger stays there. */
 const KITE_HOLD_MS = 4000;
+/** How long the art plays on once its fronts are turning or going away. */
+const ART_REST_MS = 900;
 
 /** A day on the printed calendar and who chose it. */
 export interface CalendarCell {
@@ -1165,28 +1167,57 @@ function SceneContent({
     [flatFace, bodies],
   );
 
-  // A single decoder while art can be seen. No need to play a loop
-  // behind the sealed pouch or while reading the reverse.
+  // The strip plays whenever a front can be seen, with the open card's own
+  // larger loop beside it: both follow the art's clock, so the card changes
+  // between them without a skip. Nothing plays behind the sealed pouch, while
+  // reading a reverse or under the list.
   const face = state.phase === "inspecting" && state.side === "front" ? state.index : -1;
-  const showFan = ["tearing", "opening", "hand"].includes(state.phase);
-  const playing = showFan ? textures.cards?.fan : textures.cards?.videos[face];
+  const showArt = face >= 0 || ["tearing", "opening", "hand"].includes(state.phase);
   useEffect(() => {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection;
-    if (!playing || reducedMotion || covered || artPaused || connection?.saveData) return;
-    let stop: (() => void) | undefined;
-    const onVisibility = () => {
-      stop?.();
-      stop = document.hidden ? undefined : playing.start(invalidate);
-      if (!document.hidden) invalidate();
+    const art = textures.cards;
+    if (!art) return;
+    const { fan, videos, clock } = art;
+    const own = face < 0 ? null : videos[face];
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const allowed = !reducedMotion && !covered && !connection?.saveData;
+    const rest = () => {
+      for (const loop of [fan, ...videos]) loop.stop();
+      clock.hold();
     };
-    onVisibility();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      stop?.();
+    if (!allowed) return rest();
+    if (artPaused) {
+      // Paused, an opened card still gets its own larger picture: the same
+      // frame the hand stopped on, and then it rests too.
+      rest();
+      if (!own) return;
+      const settled = () => {
+        rest();
+        invalidate();
+      };
+      own.events.addEventListener("live", settled, { once: true });
+      own.start(invalidate);
+      return () => own.events.removeEventListener("live", settled);
+    }
+    if (!showArt) {
+      // The front is still in sight for the first half of a turn: the art
+      // goes on until it is not.
+      const turned = setTimeout(rest, ART_REST_MS);
+      return () => clearTimeout(turned);
+    }
+    // One draw for each new frame of the art: the open card's, or the strip's.
+    const play = () => {
+      if (document.hidden) return rest();
+      for (const loop of videos) if (loop !== own) loop.stop();
+      own?.start(invalidate);
+      fan.start(() => {
+        if (!own?.live) invalidate();
+      });
+      invalidate();
     };
-  }, [playing, reducedMotion, covered, artPaused, invalidate]);
+    play();
+    document.addEventListener("visibilitychange", play);
+    return () => document.removeEventListener("visibilitychange", play);
+  }, [textures.cards, face, showArt, reducedMotion, covered, artPaused, invalidate]);
 
   // A page swapped in from another (Write to me, from /work) picks its card too.
   const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
@@ -1200,13 +1231,15 @@ function SceneContent({
     if (face < 0 || !textures.cards || covered) return;
     const t = textures.cards.posters[face];
     const loop = textures.cards.videos[face];
-    if (!t || (t.image as HTMLImageElement).width > 420 || loop.ready) return;
+    // Any moving picture beats a still that starts the drawing over.
+    const moving = () => loop.ready || (!reducedMotion && textures.cards!.fan.ready);
+    if (!t || (t.image as HTMLImageElement).width > 420 || moving()) return;
     const img = new Image();
     const timer = setTimeout(
       () => {
-        if (loop.ready) return;
+        if (moving()) return;
         img.onload = () => {
-          if (loop.ready) return;
+          if (moving()) return;
           t.dispose();
           t.image = img;
           t.needsUpdate = true;
