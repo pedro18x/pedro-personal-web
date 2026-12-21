@@ -338,6 +338,23 @@ export const FORM = {
   strength: 1,
 };
 
+/**
+ * The cards' shadows on the stage (lib/pack/cast.ts). Distances in cm.
+ */
+export const CAST = {
+  /** The key lamp's size: how much wider a shadow's edge gets per cm the card stands off the stage. */
+  lamp: 0.09,
+  /** An edge's width where the card touches the stage. */
+  least: 0.05,
+  /** The room's light: how dark it gets right behind a card, how fast that spreads and how far it reaches. */
+  room: 0.12,
+  roomSpread: 0.3,
+  roomLeast: 0.12,
+  roomReach: 3.2,
+  /** Seconds over which the stage goes from the pack's shadow map to the cards' own shadows. */
+  handover: 0.35,
+};
+
 /** Choreography timings in seconds (GSAP). */
 export const TIMING = {
   /** Automatic tear (tap, button, keyboard): the hand crosses the seam. */
@@ -454,6 +471,8 @@ export const CSS_EASE_STRONG = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** Hand hover and drag-to-flip feel. */
 export const HAND = {
+  /** How solid the cards set aside are while one is open (desktop). Real cards do not turn to glass. */
+  aside: 1,
   /** World units a hovered card lifts. */
   hoverLift: 0.55,
   /**

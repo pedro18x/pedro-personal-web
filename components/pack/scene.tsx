@@ -1,6 +1,13 @@
 "use client";
 
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  addAfterEffect,
+  Canvas,
+  useFrame,
+  useStore,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import gsap from "gsap";
 import {
   memo,
@@ -24,7 +31,9 @@ import {
   type CardBody,
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
+import { castOnStage, castUniforms } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
+import { createDensity, type Density } from "@/lib/pack/density";
 import {
   beginGesture,
   ClickSuppressor,
@@ -73,6 +82,7 @@ import {
 import {
   CAMERA,
   CARD,
+  CAST,
   ENTRANCE,
   FLEX,
   FORM,
@@ -893,15 +903,55 @@ function GrazeLight({ rig }: { rig: Rig }) {
 /**
  * The stage behind everything: an invisible plane that only shows the
  * shadows falling on it. It sits just behind the pack's back, so the pouch
- * reads as grounded while lifted cards throw softer, wider shadows.
+ * reads as grounded while lifted cards throw softer, wider shadows. The
+ * cards' shadows are its own (lib/pack/cast.ts); the pack's come from the
+ * key light's map, and the one gives way to the other once the pack is gone.
  */
-function Wall() {
+function Wall({ rig }: { rig: Rig }) {
   const size = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
+  const uniforms = useMemo(() => castUniforms(cards.length), []);
+  const material = useMemo(() => {
+    const m = new THREE.ShadowMaterial({
+      transparent: true,
+      opacity: 0.13,
+      color: "#2b332a",
+      depthWrite: false,
+    });
+    m.onBeforeCompile = (shader) => castOnStage(shader, uniforms, cards.length);
+    m.customProgramCacheKey = () => "stage";
+    return m;
+  }, [uniforms]);
+  useEffect(() => () => material.dispose(), [material]);
+  // Just before the stage is drawn: every card's matrix is this frame's.
+  const cast = useMemo(() => {
+    const inverse = new THREE.Matrix4();
+    let last = -1;
+    return () => {
+      rig.objects.cardFlipGroups.forEach((group, i) => {
+        uniforms.uCastSolid.value[i] = group ? rig.opacity[i].v : 0;
+        if (group) inverse.copy(group.matrixWorld).invert().toArray(uniforms.uCast.value, 16 * i);
+      });
+      const now = performance.now();
+      const step = last < 0 ? 1 : (now - last) / 1000 / CAST.handover;
+      last = now;
+      let moving = false;
+      const ease = (u: { value: number }, to: number) => {
+        if (u.value === to) return;
+        const d = to - u.value;
+        u.value = Math.abs(d) <= step ? to : u.value + Math.sign(d) * step;
+        moving ||= u.value !== to;
+      };
+      // Behind the whole pack the map takes over at once: nothing of the cards shows.
+      ease(uniforms.uCastMix, rig.pouchOpacity > 0 ? 0 : 1);
+      ease(uniforms.uCastAbut, rig.transfer > 0 && rig.transfer < 1 ? 1 : 0);
+      if (moving) invalidate();
+    };
+  }, [rig, uniforms, invalidate]);
   return (
-    <mesh receiveShadow position={[0, 0, -1.05 * s]}>
+    <mesh receiveShadow position={[0, 0, -1.05 * s]} material={material} onBeforeRender={cast}>
       <planeGeometry args={[120, 90]} />
-      <shadowMaterial transparent opacity={0.13} color="#2b332a" depthWrite={false} />
     </mesh>
   );
 }
@@ -2462,7 +2512,7 @@ function SceneContent({
       <KeyLight rig={rig} mapSize={shadowMap} blurSamples={lowPower ? 8 : 12} />
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
-      <Wall />
+      <Wall rig={rig} />
       <Choreographer
         state={state}
         dispatch={dispatch}
@@ -2535,6 +2585,28 @@ function SceneContent({
   );
 }
 
+/**
+ * Holds the scene's pixels to what the device can draw in time
+ * (lib/pack/density.ts). Only gaps between frames that were asked for back
+ * to back count: a resting scene draws when its artwork does, not late.
+ */
+function DensityDriver({ density }: { density: Density }) {
+  const store = useStore();
+  const running = useRef(false);
+  useEffect(
+    () =>
+      addAfterEffect(() => {
+        running.current = store.getState().internal.frames > 0;
+      }),
+    [store],
+  );
+  // First in the frame, so a new size is drawn before it is ever shown.
+  useFrame((state, delta) => {
+    if (running.current && density.sample(delta * 1000)) state.setDpr(density.value);
+  });
+  return null;
+}
+
 // Memoized: the HTML layer commits often (hint morphs, presence timers) with
 // nothing the scene reads changed, and every commit would otherwise run the
 // whole tree again, sometimes in the middle of a move. Every prop it passes
@@ -2544,13 +2616,12 @@ export const Scene = memo(function Scene(props: SceneProps) {
   // Bumped when a lost GPU context comes back: GPU-only resources rebuild.
   const [generation, setGeneration] = useState(0);
   const onRestored = useCallback(() => setGeneration((g) => g + 1), []);
+  const [density] = useState(() => createDensity(window.devicePixelRatio || 1, lowPowerDevice()));
   return (
     <Canvas
       frameloop="demand"
       shadows={{ type: THREE.VSMShadowMap }}
-      // Full density on retina desktops so the print stays crisp; phones
-      // keep 1.5 (their screens are small and the GPU is the budget).
-      dpr={[1, lowPowerDevice() ? 1.5 : 2]}
+      dpr={density.value}
       camera={{ fov: CAMERA.fov, position: [0, 0, CAMERA.distance], near: 1, far: 120 }}
       gl={{
         antialias: true,
@@ -2566,6 +2637,7 @@ export const Scene = memo(function Scene(props: SceneProps) {
       resize={{ scroll: false, debounce: 0 }}
     >
       <ContextGuard onFailed={onFailed} onRestored={onRestored} />
+      <DensityDriver density={density} />
       <SceneContent {...props} generation={generation} />
     </Canvas>
   );

@@ -529,8 +529,8 @@ const CONTROLS_HALF_PX = 180;
 /**
  * Where the non-selected cards rest while one is inspected: small (.28 of
  * print scale against .9 for the lifted card), two either side of the
- * controls along the bottom edge with their top quarter peeking in, at 55%
- * opacity. Phone neighbours travel out to either side of the selected card.
+ * controls along the bottom edge with their top quarter peeking in.
+ * Phone neighbours travel out to either side of the selected card.
  */
 export function recededPose(vp: Viewport, i: number, selected: number): Pose {
   const m = metrics(vp);

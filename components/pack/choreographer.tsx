@@ -40,6 +40,7 @@ import {
   CARD,
   EASE,
   ENTRANCE,
+  HAND,
   IDLE,
   PACK,
   PUT_AWAY,
@@ -1059,7 +1060,7 @@ export function Choreographer({
           timeline.to(
             rig.opacity[i],
             {
-              v: i === state.index ? 1 : tuck ? 0 : 0.55,
+              v: i === state.index ? 1 : tuck ? 0 : HAND.aside,
               duration: direct ? 0 : d(tuck ? 0.16 : steppingIn ? TIMING.step * 0.35 : 0.4),
             },
             0,
@@ -1222,7 +1223,7 @@ export function Choreographer({
         break;
       case "inspecting":
         rig.cards.forEach((c, i) => {
-          if (i !== state.index) rig.opacity[i].v = isMobile(vp) ? 0 : 0.55;
+          if (i !== state.index) rig.opacity[i].v = isMobile(vp) ? 0 : HAND.aside;
           set(c, i === state.index ? heldCard(vp, state) : recededPose(vp, i, state.index));
         });
         break;
