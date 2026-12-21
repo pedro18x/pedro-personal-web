@@ -40,13 +40,12 @@ The open hand plays one strip that holds all five pictures. Picking up a card lo
 ```bash
 ffmpeg -i public/art/desk.webm -i public/art/lecture.webm -i public/art/trail.webm \
   -i public/art/greenhouse.webm -i public/art/stack.webm \
-  -filter_complex "hstack=inputs=5,scale=2560:640:flags=lanczos,format=yuv420p" \
+  -filter_complex "hstack=inputs=5,scale=2560:640:flags=lanczos,format=yuv420p,setparams=colorspace=smpte170m,colormatrix=bt601:bt709,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709" \
   -an -c:v libx264 -crf 32 -preset veryslow -refs 4 -level 4.1 -bf 2 -g 240 -sc_threshold 0 \
-  -bsf:v h264_metadata=colour_primaries=1:transfer_characteristics=1:matrix_coefficients=6:video_full_range_flag=0 \
   -movflags +faststart public/art/cover-fan.mp4
 ```
 
-Every loop says which colour matrix it was made with (BT.601). Without that tag Chrome picks one by the video's height, and the full-size loops come out a few percent off their posters. FFmpeg can add it without encoding again: the same `h264_metadata` filter with `-c copy` for an MP4, and for a WebM `-c copy -bsf:v vp9_metadata=color_space=bt601 -colorspace smpte170m -color_primaries bt709 -color_trc bt709 -color_range tv`.
+Every loop says which colour matrix it was made with. Without that tag Chrome picks one by the video's height, and the full-size loops come out a few percent off their posters. The WebM loops are BT.601: `-c copy -bsf:v vp9_metadata=color_space=bt601 -colorspace smpte170m -color_primaries bt709 -color_trc bt709 -color_range tv` tags one without encoding it again. The MP4 loops, which phones decode frame by frame, are BT.709, because Safari reads those frames as BT.709 whatever the tag says.
 
 ## Accessibility and fallbacks
 

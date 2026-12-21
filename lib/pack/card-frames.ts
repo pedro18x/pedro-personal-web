@@ -24,10 +24,18 @@ export function indexPrint(data: ArrayBuffer) {
   const field = (name: string) => box(name, table.start, table.end).start;
   const entry = box("avc1", field("stsd") + 8, table.end);
   const avc = box("avcC", entry.start + 78, entry.end);
-  const description = new Uint8Array(data, avc.start, avc.end - avc.start);
+  const setup = new Uint8Array(data, avc.start, avc.end - avc.start);
   const codec =
-    "avc1." +
-    Array.from(description.subarray(1, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+    "avc1." + Array.from(setup.subarray(1, 4), (b) => b.toString(16).padStart(2, "0")).join("");
+  // The stream's parameter sets, each behind a start code.
+  const sets: number[] = [];
+  for (let at = 5, list = 0; list < 2; list++) {
+    for (let n = setup[at++] & (list ? 255 : 31); n > 0; n--) {
+      const size = setup[at] * 256 + setup[at + 1];
+      sets.push(0, 0, 0, 1, ...setup.subarray(at + 2, at + 2 + size));
+      at += 2 + size;
+    }
+  }
   const sizes = field("stsz"),
     offsets = field("ctts");
   const times = field("stts"),
@@ -42,6 +50,7 @@ export function indexPrint(data: ArrayBuffer) {
     read(times + 4) !== 1 ||
     read(times + 8) !== count ||
     !step ||
+    (setup[4] & 3) !== 3 ||
     read(sizes + 4) !== 0 ||
     !count ||
     count > 900
@@ -62,14 +71,28 @@ export function indexPrint(data: ArrayBuffer) {
     }
   }
   if (pos !== body.end || samples.length !== count) throw new Error("Incomplete print");
+  // Hand the stream over in its plain form (Annex B): start codes where the
+  // file keeps lengths, the parameter sets ahead of the first frame. iOS
+  // Safari's decoder fails on the file's own form, and plays this one.
+  for (let at = body.start; at < body.end; ) {
+    const size = read(at);
+    view.setUint32(at, 1);
+    at += 4 + size;
+  }
+  const opening = new Uint8Array(sets.length + samples[0].bytes.length);
+  opening.set(sets);
+  opening.set(samples[0].bytes, sets.length);
+  samples[0].bytes = opening;
   // Every loop counts from its own first frame, however its export delayed it.
   const first = Math.min(...samples.map((sample) => sample.tick));
   for (const sample of samples) sample.tick -= first;
-  return { config: { codec, description }, samples };
+  return { config: { codec }, samples };
 }
 
 /** Encoded frames handed to the decoder at a time while it catches up. */
 const BURST = 8;
+/** Frames given and not yet back: more than any decoder holds to put them in order. */
+const HELD = 24;
 /** Frames decoded ahead of the clock: at first, and at most, for a decoder that holds some back. */
 const AHEAD = 3;
 const AHEAD_MAX = 8;
@@ -115,8 +138,10 @@ export function animatePrint(url: string, clock: ArtClock, present: (frame: Vide
       caughtUp = true;
       present(due);
     };
+    let given = 0;
     decoder = new VideoDecoder({
       output: (frame) => {
+        given--;
         waiting.push(frame);
         show();
       },
@@ -129,12 +154,13 @@ export function animatePrint(url: string, clock: ArtClock, present: (frame: Vide
       if (!decoder || decoder.state !== "configured") return;
       show();
       const want = clock.time * ART_FPS + ahead;
-      // Until the first frame shows, an idle decoder is always fed: some hold
-      // a few back before they give one, and the clock may be waiting for it.
-      while (
-        decoder.decodeQueueSize < BURST &&
-        (tick <= want || (!caughtUp && !waiting.length && !decoder.decodeQueueSize))
-      ) {
+      // Safari counts a frame as off its queue the moment it is given, so the
+      // queue alone would let this run on; the frames still out are counted
+      // here too.
+      for (let n = 0; n < BURST && decoder.decodeQueueSize < BURST && given < HELD; n++) {
+        // Until the first frame shows, one more each turn: some decoders hold
+        // a few back before they give one, and the clock may be waiting for it.
+        if (tick > want && (caughtUp || waiting.length || n)) break;
         const i = tick % samples.length;
         const sample = samples[i];
         decoder.decode(
@@ -144,10 +170,14 @@ export function animatePrint(url: string, clock: ArtClock, present: (frame: Vide
             data: sample.bytes,
           }),
         );
+        given++;
         tick++;
       }
       const wait = waiting.length ? ((-late(waiting[0]) - 0.5) * 1000) / ART_FPS : 1000 / ART_FPS;
-      timer = setTimeout(next, tick <= want ? 4 : Math.min(1000 / ART_FPS, Math.max(4, wait)));
+      timer = setTimeout(
+        next,
+        tick <= want || !caughtUp ? 4 : Math.min(1000 / ART_FPS, Math.max(4, wait)),
+      );
     };
     next();
   };
