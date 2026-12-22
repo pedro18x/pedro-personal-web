@@ -15,7 +15,7 @@ export default function NotFound() {
   return (
     <main className="min-h-[100svh] bg-[#f7f8f3] text-[#272a29]">
       <div className="mx-auto max-w-[48rem] px-6 pb-24">
-        <div className="flex items-center justify-between gap-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] font-mono text-[11px] uppercase tracking-[0.14em] text-[#6a6e69]">
+        <div className="flex items-center justify-between gap-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] font-mono text-[12px] uppercase tracking-[0.1em] text-[#6a6e69]">
           <span className="flex items-center gap-2.5">
             <PEMark size={16} />
             <span>{site.name}</span>

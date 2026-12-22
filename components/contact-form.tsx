@@ -156,7 +156,7 @@ function ContactField({ id, label, error, children }: ContactFieldProps) {
       {/* Red only on the field's rule and its help text; the label stays ink. */}
       <FieldLabel
         htmlFor={id}
-        className="font-mono text-[0.6875rem] font-normal uppercase tracking-[0.08em] text-faint transition-colors duration-150 [.field:focus-within_&]:text-foreground"
+        className="font-mono text-[0.75rem] font-normal uppercase tracking-[0.08em] text-faint transition-colors duration-150 [.field:focus-within_&]:text-foreground"
       >
         {label}
       </FieldLabel>

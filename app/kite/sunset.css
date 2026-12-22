@@ -102,7 +102,7 @@
   align-items: center;
   justify-content: space-between;
   font:
-    500 clamp(8px, 1.25dvh, 12px) var(--font-geist-mono),
+    500 clamp(11px, 1.35dvh, 13px) var(--font-geist-mono),
     monospace;
   letter-spacing: 0.12em;
 }

@@ -51,7 +51,7 @@ interface UnfoldedPageProps {
 const CONTACT_LABEL =
   cards.find((c) => c.detailRoute === "/contact")?.primaryAction?.label ?? "Write to me";
 
-const MONO_LABEL = "font-mono text-[11px] uppercase tracking-[0.14em] text-[#6a6e69]";
+const MONO_LABEL = "font-mono text-[12px] uppercase tracking-[0.1em] text-[#6a6e69]";
 
 /** "Mar 2026 – Present" prints as "Mar 2026 · Present" on the page. */
 const period = (p: string) => p.replace(/\s[–-]\s/, " · ");
