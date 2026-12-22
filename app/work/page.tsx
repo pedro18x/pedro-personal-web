@@ -12,7 +12,13 @@ const description = workCard?.pageIntro?.join(" ") ?? site.description;
 export const metadata: Metadata = {
   title: "Work",
   description,
-  ...shareMetadata(`Work | ${site.name}`, "/work", description),
+  ...shareMetadata(
+    `Work | ${site.name}`,
+    "/work",
+    description,
+    "/og-work.jpg",
+    `The name ${site.name} and the word Work beside the Work card.`,
+  ),
 };
 
 /** The Selected work card, already unfolded into its page. */

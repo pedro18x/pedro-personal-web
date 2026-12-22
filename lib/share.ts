@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { site } from "@/lib/content";
 
 /** Keep the cached editions available at their old URLs. */
-const shareImage = "/og-coast.png";
+const shareImage = "/og-name.jpg";
 const shareAlt = `The name ${site.name} and the words ${site.role} beside a sealed card pack.`;
 
 /**
