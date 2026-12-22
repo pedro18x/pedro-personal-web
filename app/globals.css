@@ -1581,6 +1581,12 @@ html[data-pack-skip] .pack-dealing {
   border-color: #272a29;
   box-shadow: inset 0 0 0 1px #272a29;
 }
+/* Its words are on the paper plane (lib/pack/message-plane.ts). */
+.pack-page .field-input[data-lifted] {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  caret-color: transparent;
+}
 /* An invalid field keeps its red edge on paper: these outrank the rules above. */
 .pack-page .field-input[aria-invalid="true"] {
   border-color: color-mix(in srgb, var(--destructive) 55%, transparent);

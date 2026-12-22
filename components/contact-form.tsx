@@ -8,6 +8,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useMorphedValue, useMorphingText } from "./use-morphing-text";
+import type { MessagePlane } from "@/lib/pack/message-plane";
 import { playHit } from "@/lib/pack/sound";
 import { MIX } from "@/lib/pack/sound-levels";
 import {
@@ -50,6 +51,8 @@ function validate(field: FieldName, raw: string): string | undefined {
 
 /** Longest wait for the route before the form says it was not sent. */
 const SEND_TIMEOUT_MS = 15000;
+/** Longest the receipt waits for the paper plane to be folded. */
+const FOLD_TIMEOUT_MS = 1500;
 
 /**
  * The draft, per tab: it survives the page folding back into its card, the
@@ -95,6 +98,15 @@ function clearDraft() {
     sessionStorage.removeItem(DRAFT_KEY);
   } catch {}
 }
+
+/** The paper plane a message leaves as; it comes in once someone writes. */
+type PlaneModule = typeof import("@/lib/pack/message-plane");
+let planeModule: PlaneModule | null = null;
+const loadPlane = () =>
+  void import("@/lib/pack/message-plane").then(
+    (m) => (planeModule = m),
+    () => {},
+  );
 
 /** A check drawn stroke by stroke (stroke-dashoffset); see .check-draw in globals.css. */
 function CheckDraw() {
@@ -198,6 +210,7 @@ export function ContactForm() {
 
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const request = useRef<AbortController | null>(null);
+  const plane = useRef<MessagePlane | null>(null);
   // The message field's height held through the receipt (see handleSubmit).
   const heldHeight = useRef<string | null>(null);
 
@@ -213,13 +226,16 @@ export function ContactForm() {
     () => () => {
       if (resetTimer.current) clearTimeout(resetTimer.current);
       request.current?.abort();
+      plane.current?.destroy();
     },
     [],
   );
 
   // A draft from earlier in this tab comes back into the empty fields.
   useEffect(() => {
-    if (formRef.current && restoreDraft(formRef.current)) setDirty(true);
+    if (!formRef.current || !restoreDraft(formRef.current)) return;
+    setDirty(true);
+    loadPlane();
   }, []);
 
   // Reward early, punish late: leaving an EMPTY field shows no error (a
@@ -285,6 +301,19 @@ export function ContactForm() {
     setPhase("sending");
     morph("Sending…");
     playHit(MIX.send);
+    // The sheet with the words lifts out of its field and folds while the
+    // message is on its way. Without the module (or motion) the button says it all.
+    const field = form.elements.namedItem("message");
+    plane.current?.destroy();
+    plane.current =
+      planeModule &&
+      field instanceof HTMLTextAreaElement &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? planeModule.foldMessage(
+            field,
+            form.closest(".pack-page")?.querySelector(".paper-view img") ?? null,
+          )
+        : null;
 
     const controller = new AbortController();
     request.current = controller;
@@ -307,6 +336,18 @@ export function ContactForm() {
         throw new ServerMessage(typeof data?.error === "string" ? data.error : "");
       }
 
+      // The answer can beat the folds: the plane leaves once it is one. A tab in
+      // the background has no frames to fold in, so the wait has an end.
+      clearTimeout(timer);
+      await Promise.race([
+        plane.current?.folded,
+        new Promise((done) => setTimeout(done, FOLD_TIMEOUT_MS)),
+      ]);
+      if (controller.signal.aborted) return;
+      if (plane.current) {
+        plane.current.fly();
+        playHit(MIX.rise);
+      }
       setPhase("sent");
       morph("");
       playHit(MIX.sent);
@@ -333,6 +374,8 @@ export function ContactForm() {
       }, 2600);
     } catch (err) {
       if (controller.signal.aborted && !timedOut) return;
+      // The sheet unfolds back into the field, words and all.
+      plane.current?.unfold();
       morph("Send message");
       // The route's own wording when it has one (not configured, rate limited);
       // network failures get the generic line.
@@ -355,6 +398,7 @@ export function ContactForm() {
       method="post"
       onSubmit={handleSubmit}
       onInput={(e) => setDirty(saveDraft(e.currentTarget))}
+      onFocus={loadPlane}
       noValidate
       data-dirty={dirty ? "" : undefined}
       data-busy={phase === "sending" ? "" : undefined}
