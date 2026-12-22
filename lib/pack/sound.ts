@@ -601,6 +601,9 @@ export function hitForTransition(prev: PackState, next: PackState): Hit | null {
   if (prev === next) return null;
   // The tear, the opening and a put back are scored on the choreographer's timeline.
   if (next.phase === "tearing") return prev.phase === "sealed" ? hitFor("grip") : null;
+  // A page laid over the stage closes onto whatever is under it.
+  if (prev.phase === "unfolded" && prev.over && next.phase !== "unfolded")
+    return next.phase === "fallback" ? null : MIX.collapse;
   if (next.phase === "opening") return null;
   if (next.phase === "inspecting") {
     if (prev.phase === "hand") return MIX.pick;
@@ -619,7 +622,10 @@ export function hitForTransition(prev: PackState, next: PackState): Hit | null {
   }
   // Page to page (Write to me from /work) is the same cue, quieter: the paper
   // stays up and only its page changes.
-  if (next.phase === "unfolded") return prev.phase === "unfolded" ? MIX.pageSwap : MIX.expand;
+  if (next.phase === "unfolded") {
+    if (prev.phase !== "unfolded") return MIX.expand;
+    return prev.route === next.route ? null : MIX.pageSwap;
+  }
   if (next.phase === "sealed" && prev.phase === "tearing") return hitFor("release");
   // A put-away is scored on its timeline (the riffle back, then the seal).
   return null;

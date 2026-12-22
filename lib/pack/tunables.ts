@@ -424,6 +424,9 @@ export const PAGE_TRIP = {
   ease: "power2.inOut",
 } as const;
 
+/** A page opened from the top bar: a sheet that slides up over the stage and back down (ms). */
+export const SHEET = { up: 560, down: 380 } as const;
+
 /**
  * The put-away takes a shorter path than the opening. The hand
  * closes into a stack above the pack's place, the open wrapper comes up

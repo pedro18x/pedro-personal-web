@@ -1,6 +1,13 @@
 "use client";
 
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { cards, type Card } from "@/lib/cards";
 import {
   educationEntries,
@@ -26,6 +33,13 @@ interface UnfoldedPageProps {
   /** The address was this page's own: nothing unfolded, so nothing takes focus. */
   direct: boolean;
   openingPress: { t: number; x: number; y: number } | null;
+  /**
+   * Opened from the top bar: the page is a sheet that slides over the stage,
+   * and this is how long it takes (ms). Null for a page a card became.
+   */
+  sheet: number | null;
+  /** What Back leads to. */
+  backTo: "pack" | "cards";
   onReturn: () => void;
   /** Opens another page in this one's place (Write to me, from /work). */
   onSwap: (route: DetailRoute) => void;
@@ -141,6 +155,8 @@ export function UnfoldedPage({
   presence,
   direct,
   openingPress,
+  sheet,
+  backTo,
   onReturn,
   onSwap,
   soundToggle,
@@ -225,6 +241,8 @@ export function UnfoldedPage({
     <div
       className="pack-page relative z-20 min-h-[100svh] w-full bg-[#f7f8f3] text-[#272a29] transition-opacity duration-[240ms] [transition-timing-function:var(--ease-strong)] data-[presence=entering]:pointer-events-none data-[presence=entering]:opacity-0 data-[presence=leaving]:opacity-0 data-[presence=leaving]:duration-200"
       data-presence={presence}
+      data-sheet={sheet === null ? undefined : ""}
+      style={sheet === null ? undefined : ({ "--sheet-ms": `${sheet}ms` } as CSSProperties)}
       onClickCapture={eatSecondClick}
     >
       <div className="mx-auto max-w-[48rem] px-5 pb-16 sm:px-6">
@@ -235,7 +253,7 @@ export function UnfoldedPage({
           <span className="flex items-center gap-1">
             <button type="button" onClick={onReturn} className="press pack-tool text-[#272a29]">
               <ArrowLeft size={15} aria-hidden="true" />
-              <span className="hidden sm:inline">Back to the cards</span>
+              <span className="hidden sm:inline">Back to the {backTo}</span>
               <span className="sm:hidden">Back</span>
             </button>
             <noscript>

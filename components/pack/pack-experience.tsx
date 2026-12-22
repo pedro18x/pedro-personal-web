@@ -42,6 +42,7 @@ import {
   ENTRANCE,
   GESTURE,
   PAGE_TRIP,
+  SHEET,
   PREROLL_CSS,
   STILL_READY_JS,
   TIMING,
@@ -265,12 +266,18 @@ interface PackExperienceProps {
 }
 
 export function PackExperience({ initialRoute, github = null }: PackExperienceProps) {
-  const [state, dispatch] = useReducer(
+  /**
+   * `screen` is what the visitor looks at. A page opened from the top bar lies
+   * over the stage, and `state` is then the stage's own, going on under it.
+   */
+  const [screen, dispatch] = useReducer(
     packReducer,
     initialRoute,
     (route): PackState =>
       route ? { phase: "unfolded", index: indexForRoute(route), route } : initialPackState,
   );
+  const over = screen.phase === "unfolded" ? screen.over : undefined;
+  const state: PackState = over ?? screen;
   const [webgl, setWebgl] = useState<"unknown" | "yes" | "no">("unknown");
   const [SceneView, setSceneView] = useState<SceneComponent | null>(null);
   const [reducedMotion, setReducedMotion] = useState(false);
@@ -600,7 +607,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   }, [inspectedIndex]);
 
   /* ---------- URL ↔ state: pushState keeps Next's usePathname in sync ---------- */
-  const unfoldedRoute = state.phase === "unfolded" ? state.route : null;
+  const unfoldedRoute = screen.phase === "unfolded" ? screen.route : null;
 
   // State → URL.
   useEffect(() => {
@@ -633,9 +640,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   // URL → state (browser Back/Forward).
   useEffect(() => {
     if (isDetailRoute(pathname)) {
-      if (!(state.phase === "unfolded" && state.route === pathname))
+      if (!(screen.phase === "unfolded" && screen.route === pathname))
         dispatch({ type: "UNFOLD", route: pathname });
-    } else if (state.phase === "unfolded") {
+    } else if (screen.phase === "unfolded") {
       dispatch({ type: "REFOLD" });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -650,12 +657,14 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   );
   const shownRoute = useRef<DetailRoute>(unfoldedRoute ?? "/work");
   const wasUnfolded = useRef(!!initialRoute);
+  /** The page on screen, or the last one there, is a sheet over the stage. */
+  const lastSheet = useRef(false);
   /** Still on the page the address opened, with no card unfolded yet. */
   const directPage = useRef(!!initialRoute);
   useLayoutEffect(() => {
     const page = stage.current?.querySelector<HTMLElement>(".pack-page");
     const bar = page?.querySelector<HTMLElement>(".pack-page-bar");
-    if (wasUnfolded.current && state.phase !== "unfolded") {
+    if (wasUnfolded.current && screen.phase !== "unfolded") {
       // Restore the stage before the first refold frame, even from a page's foot.
       const y = window.scrollY;
       window.scrollTo({ top: 0, behavior: "instant" });
@@ -663,16 +672,35 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       // scroll 0 its sticky bar sits at the page's top, so it shifts back down.
       if (page) page.style.transform = y ? `translateY(${-y}px)` : "";
       if (bar) bar.style.transform = y ? `translateY(${y}px)` : "";
-    } else if (state.phase === "unfolded") {
-      if (page) page.style.transform = "";
+      // Sliding away, only what was in the window is the sheet: its bar is the edge.
+      if (page) page.style.clipPath = y && lastSheet.current ? `inset(${y}px 0 0)` : "";
+    } else if (screen.phase === "unfolded") {
+      if (page) page.style.transform = page.style.clipPath = "";
     }
-    wasUnfolded.current = state.phase === "unfolded";
-  }, [state.phase]);
+    wasUnfolded.current = screen.phase === "unfolded";
+  }, [screen.phase]);
+  const sheet = screen.phase === "unfolded" ? !!over : lastSheet.current;
+  const sheetMs = (way: keyof typeof SHEET) =>
+    screen.via === "keyboard" ? TIMING.keyboard * 1000 : SHEET[way];
   useEffect(() => {
-    if (state.phase === "unfolded") {
-      shownCard.current = cards[state.index];
-      shownRoute.current = state.route;
+    if (screen.phase === "unfolded") {
+      shownCard.current = cards[screen.index];
+      shownRoute.current = screen.route;
+      lastSheet.current = !!screen.over;
       setPresence((p) => (p === "present" ? p : "entering"));
+      if (screen.over) {
+        // The sheet sets off once its page is drawn below the frame, two frames on.
+        let id: ReturnType<typeof setTimeout>;
+        let gone = false;
+        const rise = () => {
+          if (!gone) id = setTimeout(() => setPresence("present"), 34);
+        };
+        loadUnfoldedPage().then(rise, rise);
+        return () => {
+          gone = true;
+          clearTimeout(id);
+        };
+      }
       // The page fades in under the picture on its way to it. A key's flight
       // is capped (TIMING.keyboard), so its page comes in sooner too.
       const { page, pageAfterReach } = PAGE_TRIP;
@@ -680,9 +708,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         () => setPresence("present"),
         reducedMotion
           ? 60
-          : state.via === "keyboard"
+          : screen.via === "keyboard"
             ? 120
-            : state.route === "/work"
+            : screen.route === "/work"
               ? pageAfterReach
               : page,
       );
@@ -690,9 +718,23 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     }
     directPage.current = false;
     setPresence((p) => (p === "gone" ? p : "leaving"));
-    const id = setTimeout(() => setPresence("gone"), 220);
+    const id = setTimeout(
+      () => setPresence("gone"),
+      lastSheet.current && !reducedMotion ? SHEET.down : 220,
+    );
     return () => clearTimeout(id);
-  }, [state, reducedMotion]);
+  }, [screen, reducedMotion]);
+  /** The sheet covers the stage: the stage rests, and its controls leave the page. */
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    if (presence !== "present") return;
+    const id = setTimeout(() => setSettled(true), SHEET.up + 40);
+    return () => {
+      clearTimeout(id);
+      setSettled(false);
+    };
+  }, [presence]);
+  const buried = settled && !!over;
 
   // The page's own code comes in while its card is read, so it is there when
   // the card unfolds.
@@ -700,6 +742,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   useEffect(() => {
     if (pageAhead) void loadUnfoldedPage().catch(() => {});
   }, [pageAhead]);
+  // The top bar leads to the pages from the sealed pack too: once that is at
+  // rest there is time for their code.
+  useEffect(() => {
+    if (state.phase !== "sealed") return;
+    const id = setTimeout(() => void loadUnfoldedPage().catch(() => {}), 1200);
+    return () => clearTimeout(id);
+  }, [state.phase]);
 
   /* ---------- Presses that swap the bottom row ---------- */
   /** The pressed control as it looks under the pointer (pressed ink, hover), for the copy its row leaves. */
@@ -816,7 +865,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         listPushed.current = false;
         setListPick(null);
         closeList(listScroll.current.y);
-      } else if (onList && !listOpen && webgl === "yes" && state.phase !== "unfolded") {
+      } else if (onList && !listOpen && webgl === "yes" && screen.phase !== "unfolded") {
         listBackPending.current = false;
         if (state.phase === "inspecting" && listEntry().packListY !== undefined) {
           setListPick(state.index);
@@ -833,7 +882,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     return () => window.removeEventListener("popstate", onPop);
     // showList reads the phase, motion preference and any in-progress return.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listOpen, listLeaving, webgl, state, reducedMotion]);
+  }, [listOpen, listLeaving, webgl, screen, reducedMotion]);
   const dealing =
     !reducedMotion &&
     (listPick !== null
@@ -865,13 +914,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   }, [listLeaving, dealing]);
 
   /* ---------- Sounds: on transitions, unlocked by the first gesture ---------- */
-  const soundPrev = useRef(state);
+  const soundPrev = useRef(screen);
   useEffect(() => {
     const prev = soundPrev.current;
-    soundPrev.current = state;
-    const hit = hitForTransition(prev, state);
+    soundPrev.current = screen;
+    const hit = hitForTransition(prev, screen);
     if (hit) playHit(hit);
-  }, [state]);
+  }, [screen]);
   useEffect(() => {
     const arm = () => unlockSound();
     window.addEventListener("pointerdown", arm, { capture: true, passive: true });
@@ -923,8 +972,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     }
   }, [listOpen, listOrigin, listPick]);
   useEffect(() => {
-    if (state.phase === "unfolded") setListOpen(false);
-  }, [state.phase]);
+    if (screen.phase === "unfolded") setListOpen(false);
+  }, [screen.phase]);
 
   /* ---------- Focus management ---------- */
   const lastPutBack = useRef<number | null>(null);
@@ -1106,6 +1155,34 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     (): EventVia | undefined => (lastInput.current === "keyboard" ? "keyboard" : undefined),
     [],
   );
+  const sheetUp = useRef(false);
+  sheetUp.current = !!over;
+  /**
+   * Work and Write to me in the top bar. Ordinary links until the stage is up
+   * (and for a new tab); then the page slides over it.
+   */
+  const visit = (e: React.MouseEvent<HTMLAnchorElement>, route: DetailRoute) => {
+    if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    if (state.phase === "loading" || state.phase === "fallback") return;
+    e.preventDefault();
+    if (screen.phase === "unfolded") return;
+    cardPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+    dispatch({ type: "UNFOLD", route, over: true, via: keyed() });
+  };
+  // The link that opened a sheet has the focus back once the sheet is closed.
+  const visited = useRef<DetailRoute | null>(null);
+  useEffect(() => {
+    if (over) {
+      visited.current = unfoldedRoute;
+      return;
+    }
+    const route = visited.current;
+    visited.current = null;
+    if (!route || screen.phase === "unfolded") return;
+    const link = stage.current?.querySelector<HTMLElement>(`[data-visit="${route}"]`);
+    if (link && lastInput.current === "pointer") link.dataset.quietFocus = "1";
+    link?.focus({ preventScroll: true });
+  }, [over, unfoldedRoute, screen.phase]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const onPageReturn = useCallback(() => {
     // Returning from a direct page starts the scene at its own card,
@@ -1115,7 +1192,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       router.replace(`${HOME_ROUTE}?card=${cards[indexForRoute(route)].id}`);
       return;
     }
-    if (cardsDrawn.current) dispatch({ type: "REFOLD", via: keyed() });
+    if (cardsDrawn.current || sheetUp.current) dispatch({ type: "REFOLD", via: keyed() });
     else router.push(HOME_ROUTE);
   }, [initialRoute, keyed, router]);
   const onPageSwap = useCallback((route: DetailRoute) => dispatch({ type: "UNFOLD", route }), []);
@@ -1253,6 +1330,15 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         }
         return;
       }
+      // A page owns its keys; Escape closes it.
+      if (screen.phase === "unfolded") {
+        // A message being sent finishes first: folding the page would abort
+        // it (contact-form.tsx marks the form data-busy while it sends).
+        if (e.key !== "Escape" || document.querySelector("form[data-busy]")) return;
+        e.preventDefault();
+        onPageReturn();
+        return;
+      }
       // A deliberate key during the opening scene finishes it; it never opens the pack.
       if (state.phase === "arriving" && e.key !== "Tab" && e.key !== "Shift") {
         dispatch({ type: "ARRIVED" });
@@ -1266,12 +1352,6 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         } else if (state.phase === "inspecting") {
           e.preventDefault();
           putBack();
-        } else if (state.phase === "unfolded") {
-          // A message being sent finishes first: folding the page would abort
-          // it (contact-form.tsx marks the form data-busy while it sends).
-          if (document.querySelector("form[data-busy]")) return;
-          e.preventDefault();
-          onPageReturn();
         }
       } else if (
         (e.key === "ArrowRight" || e.key === "ArrowLeft") &&
@@ -1293,7 +1373,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, listOpen, listPick, calendar, onPageReturn, drawing, closeDrawing]);
+  }, [screen, state, listOpen, listPick, calendar, onPageReturn, drawing, closeDrawing]);
 
   /* ---------- The calendar grid for the keyboard: one tab stop, arrows move ---------- */
   const calendarShown =
@@ -1419,7 +1499,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const listAccessible = listShown || (webgl === "unknown" && !initialRoute);
   const listTabIndex = listAccessible ? undefined : -1;
   const hudHidden =
-    state.phase === "fallback" || state.phase === "unfolded" || presence === "leaving" || listOpen;
+    state.phase === "fallback" ||
+    listOpen ||
+    (sheet ? buried : screen.phase === "unfolded" || presence === "leaving");
   // On a phone the arrow pills stand in the same place in the hand and on an
   // open card, so between those two they carry over; anywhere else they fade
   // in with their row. Decided as a phase begins and reset while the controls
@@ -1591,7 +1673,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   // (the poster stands in until then); the two cross-fade on the same pose.
   // The list is transparent. Its deal owns the canvas opacity in motion,
   // then leaves the canvas hidden, including after a resize or redraw.
-  const sceneHidden = listOpen || presence === "present" || (state.phase === "loading" && !hold);
+  const sceneHidden =
+    listOpen || (sheet ? buried : presence === "present") || (state.phase === "loading" && !hold);
   const showPoster =
     !listOpen && !initialRoute && webgl !== "no" && state.phase === "loading" && !hold;
   /**
@@ -1727,7 +1810,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     >
       {/* The scene's views have no visible heading; this names the page for
           heading navigation. The list and the pages bring their own. */}
-      {webgl === "yes" && !listShown && state.phase !== "unfolded" && (
+      {webgl === "yes" && !listShown && screen.phase !== "unfolded" && (
         <h1 className="sr-only">{pack.name}</h1>
       )}
       {/* The stage: a white studio sweep, brightest behind the pack. It is
@@ -1737,7 +1820,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         className="pack-backdrop pointer-events-none fixed inset-0"
         aria-hidden="true"
         style={{
-          opacity: presence === "present" || (state.phase === "inspecting" && !listOpen) ? 0 : 1,
+          opacity:
+            (presence === "present" && !sheet) || (state.phase === "inspecting" && !listOpen)
+              ? 0
+              : 1,
         }}
       />
       {/* The pack, as a still of the entrance's first frame (or its rest under
@@ -1825,9 +1911,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
             // Moving cards pass over the emerging copy, under the status line.
             zIndex: dealing && listDrawn ? 21 : undefined,
             pointerEvents: sceneHidden || inCard || (listLeaving && dealing) ? "none" : "auto",
-            transitionDelay: presence === "present" ? "150ms" : "0ms",
+            transitionDelay: presence === "present" && !sheet ? "150ms" : "0ms",
             transitionDuration:
-              cutToScene || (dealing && listDrawn) ? "0ms" : listDrawn ? "180ms" : undefined,
+              cutToScene || (dealing && listDrawn) || (sheet && presence !== "gone")
+                ? "0ms"
+                : listDrawn
+                  ? "180ms"
+                  : undefined,
           }}
           aria-hidden="true"
           onPointerDown={settleEarly}
@@ -1840,7 +1930,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 dispatch={dispatch}
                 rig={rig}
                 reducedMotion={reducedMotion}
-                covered={listOpen || (inCard && !!Postcard)}
+                covered={listOpen || (inCard && !!Postcard) || buried}
                 artPaused={artPaused}
                 calendar={calendar}
                 calendarRange={calendarRange}
@@ -1890,11 +1980,15 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
           another (Write to me, from /work) draws at once; leaving, the last one. */}
       {presence !== "gone" && (
         <UnfoldedPage
-          card={state.phase === "unfolded" ? cards[state.index] : shownCard.current}
+          card={screen.phase === "unfolded" ? cards[screen.index] : shownCard.current}
           route={unfoldedRoute ?? shownRoute.current}
           presence={presence === "present" ? "present" : presence}
           direct={directPage.current}
-          openingPress={state.via === "keyboard" ? null : cardPress.current}
+          openingPress={screen.via === "keyboard" ? null : cardPress.current}
+          sheet={sheet ? sheetMs(screen.phase === "unfolded" ? "up" : "down") : null}
+          backTo={
+            !sheet || state.phase === "hand" || state.phase === "inspecting" ? "cards" : "pack"
+          }
           onReturn={onPageReturn}
           onSwap={onPageSwap}
           soundToggle={soundToggle}
@@ -1942,7 +2036,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                   </button>
                 )}
                 {action?.kind === "external" && (
-                  <a href={action.href} target="_blank" rel="noopener noreferrer">
+                  <a
+                    className="plain pack-text-action"
+                    href={action.href}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {action.label} ↗
                   </a>
                 )}
@@ -2330,6 +2429,28 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                   )}
                 </button>
               )}
+            {!listShown &&
+              !inCard &&
+              !(narrow && (state.phase === "hand" || state.phase === "inspecting")) && (
+                <nav aria-label="Pages" className="pack-links">
+                  {(
+                    [
+                      ["/work", "Work"],
+                      ["/contact", "Write to me"],
+                    ] as const
+                  ).map(([route, label]) => (
+                    <a
+                      key={route}
+                      href={route}
+                      data-visit={route}
+                      className="plain press pack-tool"
+                      onClick={(e) => visit(e, route)}
+                    >
+                      {label}
+                    </a>
+                  ))}
+                </nav>
+              )}
             {soundToggle}
           </div>
         </div>
@@ -2342,7 +2463,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
           `${current.title}, ${rarityLabel[current.rarity]}. ${state.side === "front" ? `${current.frontSummary.replace(/\n/g, " ")} Turn it over to read the rest.` : `${current.reverseHeading} ${reverseText(current).join(" ")}`}`}
         {state.phase === "opening" && "Pack opened."}
         {state.phase === "sealed" && resealed && "Pack sealed."}
-        {state.phase === "unfolded" &&
+        {screen.phase === "unfolded" &&
           current &&
           (current.detailRoute === "/contact" ? "Contact page." : "Work page.")}
       </p>

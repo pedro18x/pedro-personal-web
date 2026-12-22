@@ -788,6 +788,35 @@ html[data-pack-skip] .pack-dealing {
   /* The bar and the project pictures run past the column. */
   overflow-x: clip;
 }
+/* Opened from the top bar, a page is a sheet of paper that slides up over the
+   stage and back down. Its place is kept in `translate`: `transform` holds the
+   scroll position of a page on its way out. Reduced motion keeps the fade. */
+@media (prefers-reduced-motion: no-preference) {
+  .pack-page[data-sheet] {
+    --sheet-away: 0 calc(100lvh + 48px);
+    opacity: 1;
+    box-shadow:
+      0 -1px 0 #1821170d,
+      0 -14px 44px -12px #1821172e;
+    transition: translate var(--sheet-ms) cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  .pack-page[data-sheet][data-presence="entering"],
+  .pack-page[data-sheet][data-presence="leaving"] {
+    translate: var(--sheet-away);
+    pointer-events: none;
+  }
+  .pack-page[data-sheet][data-presence="leaving"] {
+    transition-timing-function: cubic-bezier(0.4, 0.14, 0.6, 1);
+  }
+  .pack-page[data-sheet][data-presence="leaving"] .pack-page-bar::before {
+    box-shadow: inset 0 1px 0 #1821171f;
+  }
+  @starting-style {
+    .pack-page[data-sheet] {
+      translate: var(--sheet-away);
+    }
+  }
+}
 /* An arrow at the end of the row is off but keeps its focus (aria-disabled,
    never native disabled: that would drop a keyboard visitor's focus). */
 .pack-pill:disabled,
@@ -866,6 +895,10 @@ html[data-pack-skip] .pack-dealing {
 }
 .pack-tools {
   gap: 4px;
+}
+.pack-links {
+  display: flex;
+  align-items: center;
 }
 .pack-tool,
 .pack-copy {
@@ -990,7 +1023,7 @@ html[data-pack-skip] .pack-dealing {
     justify-content: flex-end;
     pointer-events: none;
   }
-  .pack-tools > button {
+  .pack-tools > * {
     pointer-events: auto;
   }
 }
