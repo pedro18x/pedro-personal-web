@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { PEMark } from "@/components/pack/pe-mark";
-import { site } from "@/lib/content";
+import { ArrowLeft } from "lucide-react";
+import { Identity } from "@/components/pack/collection-tools";
+import { LostPack } from "@/components/pack/lost-pack";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -9,34 +10,31 @@ export const metadata: Metadata = {
 
 /**
  * Any unknown address (an old CV link, a typo) lands on the site's paper,
- * with the same bar as the pages and a way back to the cards.
+ * with the same bar as the pages. The pack stands at the foot of the window
+ * and every card in it opens that card.
  */
 export default function NotFound() {
   return (
-    <main className="min-h-[100svh] bg-[#f7f8f3] text-[#272a29]">
-      <div className="mx-auto max-w-[48rem] px-6 pb-24">
-        <div className="flex items-center justify-between gap-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] font-mono text-[12px] uppercase tracking-[0.1em] text-[#6a6e69]">
-          <span className="flex items-center gap-2.5">
-            <PEMark size={16} />
-            <span>{site.name}</span>
-          </span>
-          <Link
-            href="/"
-            className="plain press pack-text-action pack-action-type inline-flex min-h-11 items-center text-[#272a29]"
-          >
-            <span aria-hidden="true">←&nbsp;</span>
-            Back to the cards
+    <main className="lost">
+      <div className="mx-auto w-full max-w-[48rem] px-5 sm:px-6">
+        <div className="flex items-center justify-between gap-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
+          <Identity />
+          <Link href="/" className="plain press pack-tool text-[#272a29]">
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">Back to the cards</span>
+            <span className="sm:hidden">Back</span>
           </Link>
         </div>
-        <h1 className="mt-16 text-[32px] font-medium leading-[1.1] tracking-[-0.02em] sm:text-[40px]">
-          Page not found.
-        </h1>
-        <p className="mt-5 text-[15px] leading-[1.6] text-[#6a6e69]">
-          <Link href="/work">Work</Link>
-          <span aria-hidden="true"> · </span>
-          <Link href="/contact">Contact</Link>
-        </p>
+        <header>
+          <h1 className="paper-title">Page not found.</h1>
+          <p className="lost-links">
+            <Link href="/work">Work</Link>
+            <Link href="/contact">Write to me</Link>
+          </p>
+        </header>
       </div>
+
+      <LostPack />
     </main>
   );
 }
