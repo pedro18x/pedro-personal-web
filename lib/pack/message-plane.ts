@@ -255,16 +255,32 @@ function printWords(field: HTMLTextAreaElement, w: number, h: number, scale: num
   const node = copy.firstChild;
   if (node) {
     const range = document.createRange();
+    // An open keyboard moves even a fixed copy: its words are read from its own corner.
+    const corner = copy.getBoundingClientRect();
     const box = g.measureText("x");
     const up = box.fontBoundingBoxAscent;
     const down = box.fontBoundingBoxDescent;
+    /** Writes a piece of the message where it stands; false when it is broken over lines. */
+    const write = (at: number, text: string): boolean => {
+      range.setStart(node, at);
+      range.setEnd(node, at + text.length);
+      // Safari counts the end of the line before as part of a line's first word.
+      const boxes = [...range.getClientRects()].filter((r) => r.width > 0.1);
+      if (boxes.length > 1) return false;
+      const [r] = boxes;
+      if (!r) return true;
+      const line = (Math.min(r.height, up + down + 8) - up - down) / 2 + up;
+      const y = r.top - corner.top + line - field.scrollTop;
+      if (y > -20 && y < h + 20) g.fillText(text, r.left - corner.left, y);
+      return true;
+    };
     for (const word of field.value.matchAll(/\S+/g)) {
-      range.setStart(node, word.index);
-      range.setEnd(node, word.index + word[0].length);
-      const r = range.getBoundingClientRect();
-      const y = r.top + (Math.min(r.height, up + down + 8) - up - down) / 2 + up - field.scrollTop;
-      if (y > h + 20) break;
-      g.fillText(word[0], r.left, y);
+      if (write(word.index, word[0])) continue;
+      let at = word.index;
+      for (const letter of word[0]) {
+        write(at, letter);
+        at += letter.length;
+      }
     }
   }
   copy.remove();
@@ -300,7 +316,8 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
 
   const dpr = Math.min(2, window.devicePixelRatio || 1);
   const vw = document.documentElement.clientWidth;
-  const vh = window.innerHeight;
+  // The keyboard may still be open: the page behind it counts too.
+  const vh = Math.max(window.innerHeight, document.documentElement.clientHeight);
   root.width = Math.round(vw * dpr);
   root.height = Math.round(vh * dpr);
   root.setAttribute("aria-hidden", "true");
@@ -333,7 +350,8 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
 
   const wide = vw >= 600;
   const scale = (wide ? PLANE.length.wide : PLANE.length.narrow) / L;
-  const scrolled = window.scrollY;
+  /** How far the page has moved since: scrolled, or let down by a closing keyboard. */
+  const moved = () => field.getBoundingClientRect().top - start.top;
   const heading0 = upright ? -Math.PI / 2 : 0;
   const hoverHeading = -0.42;
 
@@ -358,27 +376,36 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     Math.max(90, start.top + Math.min(H, 220) * 0.4),
   ];
 
-  /* The way out: right, around, and into the picture's sky. */
-  const bar = document.querySelector(".pack-page-bar")?.getBoundingClientRect().bottom ?? 0;
-  const view = picture?.getBoundingClientRect();
-  const goal: V2 | null =
-    view && view.width && view.top + view.height * 0.4 > bar + 12
-      ? [view.left + view.width * 0.2, view.top + view.height * 0.42]
-      : null;
-  const reach = Math.min(W * 0.62, 460);
-  const path: [V2, V2, V2, V2] = goal
-    ? [
+  /**
+   * The way out: right, around, and into the picture's sky, or off the top of
+   * the window where the picture is out of sight. Chosen at take-off, once a
+   * keyboard has closed and the page is where it stays.
+   */
+  let goal: V2 | null = null;
+  let path: [V2, V2, V2, V2] = [hover, hover, hover, hover];
+  const plan = () => {
+    const by = moved();
+    const reach = Math.min(W * 0.62, 460);
+    const bar = document.querySelector(".pack-page-bar")?.getBoundingClientRect().bottom ?? 0;
+    const view = picture?.getBoundingClientRect();
+    if (view && view.width && view.top + view.height * 0.4 > bar + 12) {
+      goal = [view.left + view.width * 0.2, view.top + view.height * 0.42 - by];
+      path = [
         hover,
         [hover[0] + reach * 1.15, hover[1] - reach * 0.06],
         [goal[0] + reach * 1.2, goal[1] - reach * 0.4],
         goal,
-      ]
-    : [
+      ];
+    } else {
+      const top = -140 - by;
+      path = [
         hover,
         [hover[0] + reach * 0.7, hover[1] - reach * 0.25],
-        [hover[0] + reach * 0.75, hover[1] * 0.35],
-        [hover[0] + reach * 0.35, -140],
+        [hover[0] + reach * 0.75, mix(top, hover[1], 0.5)],
+        [hover[0] + reach * 0.35, top],
       ];
+    }
+  };
   const bezier = (t: number, k: 0 | 1): number => {
     const [a, b, c, d] = path;
     const u = 1 - t;
@@ -397,7 +424,7 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     const g = ctx;
     g.setTransform(1, 0, 0, 1, 0, 0);
     g.clearRect(0, 0, root.width, root.height);
-    const scroll = window.scrollY - scrolled;
+    const down = moved();
 
     // Where the paper is, how large, and how it is turned.
     const t = (performance.now() - began) / 1000;
@@ -469,12 +496,12 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     };
     const screen = (p: V3): V2 => {
       const k = PLANE.eye / (PLANE.eye - p[2]);
-      return [(x + p[0] * k) * dpr, (y - scroll + p[1] * k) * dpr];
+      return [(x + p[0] * k) * dpr, (y + down + p[1] * k) * dpr];
     };
 
     /** Still a flat page: one rounded shape, as it lay in the field. */
     if (s.corner0 <= 0 && s.corner1 <= 0) {
-      g.setTransform(dpr * size, 0, 0, dpr * size, x * dpr, (y - scroll) * dpr);
+      g.setTransform(dpr * size, 0, 0, dpr * size, x * dpr, (y + down) * dpr);
       g.rotate(heading - heading0);
       g.translate(-shownW / 2, -shownH / 2);
       g.beginPath();
@@ -650,6 +677,7 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     gsap.ticker.remove(draw);
     root.remove();
     delete field.dataset.lifted;
+    field.spellcheck = true;
     finish();
   };
 
@@ -673,6 +701,8 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
 
   document.body.append(root);
   field.dataset.lifted = "";
+  // Else the marks under misspelt words stay behind in the empty field.
+  field.spellcheck = false;
   draw();
   gsap.ticker.add(draw);
 
@@ -681,6 +711,7 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     fly() {
       if (gone || flight) return;
       fold.progress(1);
+      plan();
       flight = gsap.to(s, {
         fly: 1,
         duration: goal ? PLANE.flight.far : PLANE.flight.near,
