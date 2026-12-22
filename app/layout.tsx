@@ -78,6 +78,30 @@ const NO_SCRIPT_CSS =
   ".pack-poster~[data-pack-list]{position:relative;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;color:#272a29;min-height:100svh}" +
   ".pack-poster,.pack-poster~.pack-hud,.pack-status,.pack-page button,.pack-page form{display:none}";
 
+/**
+ * A page that loads whole (Work from the list, a card from the page for
+ * unknown addresses) is not swapped in one frame: the browser fades from one
+ * to the other, and Work and Write to me slide up, and back down, as they do
+ * over the stage. This only says which way (see "Whole page loads" in
+ * globals.css); a browser without these transitions swaps as before.
+ */
+const PAGE_TURN = `(function(){
+  var sheet=/^\\/(work|contact)\\/?$/,root=document.documentElement,key="page-turn";
+  addEventListener("pageswap",function(){
+    try{sessionStorage.setItem(key,location.pathname)}catch(e){}
+  });
+  addEventListener("pagereveal",function(e){
+    var from="",turn=e.viewTransition;
+    try{from=sessionStorage.getItem(key)||"";sessionStorage.removeItem(key)}catch(e){}
+    if(!turn||!from)return;
+    var here=sheet.test(location.pathname),there=sheet.test(from);
+    if(here===there)return;
+    root.dataset.turn=here?"up":"down";
+    var done=function(){delete root.dataset.turn};
+    turn.finished.then(done,done);
+  });
+})()`;
+
 /** The app's root layout: every page renders inside it. */
 export default function RootLayout({
   children,
@@ -96,6 +120,7 @@ export default function RootLayout({
         <noscript>
           <style dangerouslySetInnerHTML={{ __html: NO_SCRIPT_CSS }} />
         </noscript>
+        <script dangerouslySetInnerHTML={{ __html: PAGE_TURN }} />
         {/* Before the first paint: a direct card link or an already opened
             session must not show the sealed pack's poster at all. */}
         <script

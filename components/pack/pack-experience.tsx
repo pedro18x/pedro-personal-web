@@ -62,7 +62,7 @@ import {
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
-import { Identity, MiniPrint } from "./collection-tools";
+import { Identity, MiniPrint, StillPrint } from "./collection-tools";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { SceneBoundary } from "./scene-boundary";
 
@@ -213,6 +213,28 @@ const keptListMarks = (): ListEntry | null => {
   if (packPick) return { packPick, packListY };
   return packList ? { packList, packListY } : null;
 };
+
+/**
+ * Work and Write to me load whole from the list, and from the top bar while
+ * the stage is not up. The click leaves word, and the page notes on its own
+ * entry that this one lies under it (packUnder): its Back then returns here,
+ * the list where it was left, instead of loading the stage at the page's card.
+ */
+const UNDER = "pack-under";
+function leaveUnder(e: React.MouseEvent) {
+  // A new tab or window has nothing under it.
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  try {
+    sessionStorage.setItem(UNDER, "1");
+  } catch {}
+}
+function takeUnder() {
+  try {
+    if (!sessionStorage.getItem(UNDER)) return;
+    sessionStorage.removeItem(UNDER);
+    window.history.replaceState({ ...window.history.state, packUnder: true }, "");
+  } catch {}
+}
 
 /**
  * A control row's box without its own transform (the small rise of an entry
@@ -419,7 +441,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     const plan = !initialRoute && (!devState || devScene) && !returning && !mq.matches;
     arrivePlanRef.current = plan;
     setArrivePlan(plan);
-    if (initialRoute) return fetchCardsAhead();
+    if (initialRoute) {
+      takeUnder();
+      return fetchCardsAhead();
+    }
     document.documentElement.toggleAttribute("data-pack-skip", returning);
     const webgl2 = hasWebGL();
     let frame = 0;
@@ -618,8 +643,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       if (isDetailRoute(window.location.pathname)) {
         // A page swapped in from another page takes its place in history, so
         // Back and a refold both land on the card under it.
+        const { packPage, packUnder } = window.history.state ?? {};
         window.history.replaceState(
-          window.history.state?.packPage ? { packPage: true } : null,
+          packPage || packUnder ? { packPage, packUnder } : null,
           "",
           unfoldedRoute,
         );
@@ -1163,7 +1189,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
    */
   const visit = (e: React.MouseEvent<HTMLAnchorElement>, route: DetailRoute) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (state.phase === "loading" || state.phase === "fallback") return;
+    if (state.phase === "loading" || state.phase === "fallback") return leaveUnder(e);
     e.preventDefault();
     if (screen.phase === "unfolded") return;
     cardPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
@@ -1184,7 +1210,15 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     link?.focus({ preventScroll: true });
   }, [over, unfoldedRoute, screen.phase]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
+  const underAt = useRef(-Infinity);
   const onPageReturn = useCallback(() => {
+    if (window.history.state?.packUnder) {
+      // Once: a second press while the page under this one loads would go back past it.
+      if (performance.now() - underAt.current < 3000) return;
+      underAt.current = performance.now();
+      window.history.back();
+      return;
+    }
     // Returning from a direct page starts the scene at its own card,
     // just as refolding a page reached through the pack would.
     if (initialRoute) {
@@ -2478,6 +2512,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         aria-label="The five cards"
         aria-hidden={!listAccessible}
         onClickCapture={(e) => {
+          const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
+          if (link && isDetailRoute(link.pathname)) leaveUnder(e);
           if (!listOpen || !(e.target as Element).closest("a[href],button")) return;
           // A second tap on the list trigger must not activate a link
           // underneath it before the words have appeared.
@@ -2488,7 +2524,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
           }
           // A link here opens another page: Back from it finds the list where
           // it was left (see the mount effect).
-          if ((e.target as Element).closest("a[href]") && listEntry().packList)
+          if (link && listEntry().packList)
             window.history.replaceState({ ...listEntry(), packListY: window.scrollY }, "");
         }}
         className={
@@ -2532,7 +2568,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                       />
                     </button>
                   ) : (
-                    <MiniPrint card={card} />
+                    <StillPrint card={card} />
                   ))}
                 <h2 className="text-[22px] font-medium leading-tight tracking-[-0.03em]">
                   {card.title}

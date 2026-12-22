@@ -69,3 +69,25 @@ export function MiniPrint({ card }: { card: Card }) {
     </span>
   );
 }
+
+/**
+ * A card in the list until its print is drawn, and for good where there is no
+ * scene: a picture of the same front, in the same box.
+ */
+export function StillPrint({ card }: { card: Card }) {
+  return (
+    <span className="collection-still" aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        className="mini-print mini-card"
+        src={`/projects/card-${card.collectorNumber}.webp`}
+        loading="lazy"
+        fetchPriority="low"
+        alt=""
+        width={400}
+        height={559}
+        decoding="async"
+      />
+    </span>
+  );
+}
