@@ -1,6 +1,14 @@
 "use client";
 
-import { Canvas, useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
+import {
+  addAfterEffect,
+  Canvas,
+  flushSync,
+  useFrame,
+  useStore,
+  useThree,
+  type ThreeEvent,
+} from "@react-three/fiber";
 import gsap from "gsap";
 import {
   memo,
@@ -24,7 +32,9 @@ import {
   type CardBody,
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
+import { castOnStage, castUniforms } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
+import { createDensity, type Density } from "@/lib/pack/density";
 import {
   beginGesture,
   ClickSuppressor,
@@ -48,6 +58,7 @@ import { onDetail, type PrintDetail } from "@/lib/pack/illustrations";
 import { handOwner } from "@/lib/pack/hand-owner";
 import { deviceQuat, limitHeld, restHold, stepHold, turnHold } from "@/lib/pack/hold";
 import {
+  handParting,
   handPose,
   handStepPx,
   isMobile,
@@ -73,6 +84,7 @@ import {
 import {
   CAMERA,
   CARD,
+  CAST,
   ENTRANCE,
   FLEX,
   FORM,
@@ -91,11 +103,14 @@ import {
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
 import { Choreographer } from "./choreographer";
+import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
 import { usePackTextures } from "./textures-hook";
 
 /** How long a kite called over by a finger stays there. */
 const KITE_HOLD_MS = 4000;
+/** How long the art plays on once its fronts are turning or going away. */
+const ART_REST_MS = 900;
 
 /** A day on the printed calendar and who chose it. */
 export interface CalendarCell {
@@ -120,6 +135,8 @@ export interface SceneProps {
   calendarRange: 0 | 1;
   onCalendar: (cell: CalendarCell | null, source: "pointer" | "keyboard") => void;
   /** The kite on the Interests reverse went into a loop. */
+  /** Filled by the scene: draws the state it was last given now, not in a later task. */
+  takeState: MutableRefObject<(() => void) | null>;
   onLoop: () => void;
   onDetailPress: (u?: number) => void;
   printDetail: PrintDetail | null;
@@ -893,15 +910,59 @@ function GrazeLight({ rig }: { rig: Rig }) {
 /**
  * The stage behind everything: an invisible plane that only shows the
  * shadows falling on it. It sits just behind the pack's back, so the pouch
- * reads as grounded while lifted cards throw softer, wider shadows.
+ * reads as grounded while lifted cards throw softer, wider shadows. The
+ * cards' shadows are its own (lib/pack/cast.ts); the pack's come from the
+ * key light's map, and the one gives way to the other once the pack is gone.
  */
-function Wall() {
+function Wall({ rig }: { rig: Rig }) {
   const size = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
+  const uniforms = useMemo(() => castUniforms(cards.length), []);
+  const material = useMemo(() => {
+    const m = new THREE.ShadowMaterial({
+      transparent: true,
+      opacity: 0.13,
+      color: "#2b332a",
+      depthWrite: false,
+    });
+    m.onBeforeCompile = (shader) => castOnStage(shader, uniforms, cards.length);
+    m.customProgramCacheKey = () => "stage";
+    return m;
+  }, [uniforms]);
+  useEffect(() => () => material.dispose(), [material]);
+  // Just before the stage is drawn: every card's matrix is this frame's.
+  const cast = useMemo(() => {
+    const inverse = new THREE.Matrix4();
+    let last = -1;
+    return () => {
+      rig.objects.cardFlipGroups.forEach((group, i) => {
+        uniforms.uCastSolid.value[i] = group ? rig.opacity[i].v : 0;
+        if (group)
+          inverse
+            .copy(group.matrixWorld)
+            .invert()
+            .toArray(uniforms.uCast.value, 16 * i);
+      });
+      const now = performance.now();
+      const step = last < 0 ? 1 : (now - last) / 1000 / CAST.handover;
+      last = now;
+      let moving = false;
+      const ease = (u: { value: number }, to: number) => {
+        if (u.value === to) return;
+        const d = to - u.value;
+        u.value = Math.abs(d) <= step ? to : u.value + Math.sign(d) * step;
+        moving ||= u.value !== to;
+      };
+      // Behind the whole pack the map takes over at once: nothing of the cards shows.
+      ease(uniforms.uCastMix, rig.pouchOpacity > 0 ? 0 : 1);
+      ease(uniforms.uCastAbut, rig.transfer > 0 && rig.transfer < 1 ? 1 : 0);
+      if (moving) invalidate();
+    };
+  }, [rig, uniforms, invalidate]);
   return (
-    <mesh receiveShadow position={[0, 0, -1.05 * s]}>
+    <mesh receiveShadow position={[0, 0, -1.05 * s]} material={material} onBeforeRender={cast}>
       <planeGeometry args={[120, 90]} />
-      <shadowMaterial transparent opacity={0.13} color="#2b332a" depthWrite={false} />
     </mesh>
   );
 }
@@ -1110,30 +1171,60 @@ function SceneContent({
     [flatFace, bodies],
   );
 
-  // A single decoder while art can be seen. No need to play a loop
-  // behind the sealed pouch or while reading the reverse.
+  // The strip plays whenever a front can be seen, with the open card's own
+  // larger loop beside it: both follow the art's clock, so the card changes
+  // between them without a skip. Nothing plays behind the sealed pouch, while
+  // reading a reverse or under the list.
   const face = state.phase === "inspecting" && state.side === "front" ? state.index : -1;
-  const showFan = ["tearing", "opening", "hand"].includes(state.phase);
-  const playing = showFan ? textures.cards?.fan : textures.cards?.videos[face];
+  const showArt = face >= 0 || ["tearing", "opening", "hand"].includes(state.phase);
   useEffect(() => {
-    const connection = (navigator as Navigator & { connection?: { saveData?: boolean } })
-      .connection;
-    if (!playing || reducedMotion || covered || artPaused || connection?.saveData) return;
-    let stop: (() => void) | undefined;
-    const onVisibility = () => {
-      stop?.();
-      stop = document.hidden ? undefined : playing.start(invalidate);
-      if (!document.hidden) invalidate();
+    const art = textures.cards;
+    if (!art) return;
+    const { fan, videos, clock } = art;
+    const own = face < 0 ? null : videos[face];
+    const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+    const allowed = !reducedMotion && !covered && !connection?.saveData;
+    const rest = () => {
+      for (const loop of [fan, ...videos]) loop.stop();
+      clock.hold();
     };
-    onVisibility();
-    document.addEventListener("visibilitychange", onVisibility);
-    return () => {
-      document.removeEventListener("visibilitychange", onVisibility);
-      stop?.();
+    if (!allowed) return rest();
+    if (artPaused) {
+      // Paused, an opened card still gets its own larger picture: the same
+      // frame the hand stopped on, and then it rests too.
+      rest();
+      if (!own) return;
+      const settled = () => {
+        rest();
+        invalidate();
+      };
+      own.events.addEventListener("live", settled, { once: true });
+      own.start(invalidate);
+      return () => own.events.removeEventListener("live", settled);
+    }
+    if (!showArt) {
+      // The front is still in sight for the first half of a turn: the art
+      // goes on until it is not.
+      const turned = setTimeout(rest, ART_REST_MS);
+      return () => clearTimeout(turned);
+    }
+    // One draw for each new frame of the art: the open card's, or the strip's.
+    const play = () => {
+      if (document.hidden) return rest();
+      for (const loop of videos) if (loop !== own) loop.stop();
+      own?.start(invalidate);
+      fan.start(() => {
+        if (!own?.live) invalidate();
+      });
+      invalidate();
     };
-  }, [playing, reducedMotion, covered, artPaused, invalidate]);
+    play();
+    document.addEventListener("visibilitychange", play);
+    return () => document.removeEventListener("visibilitychange", play);
+  }, [textures.cards, face, showArt, reducedMotion, covered, artPaused, invalidate]);
 
-  const picked = state.phase === "inspecting" ? state.index : -1;
+  // A page swapped in from another (Write to me, from /work) picks its card too.
+  const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
   useEffect(() => {
     if (picked >= 0) textures.cards?.illustrate(picked);
   }, [picked, textures.cards]);
@@ -1144,13 +1235,15 @@ function SceneContent({
     if (face < 0 || !textures.cards || covered) return;
     const t = textures.cards.posters[face];
     const loop = textures.cards.videos[face];
-    if (!t || (t.image as HTMLImageElement).width > 420 || loop.ready) return;
+    // Any moving picture beats a still that starts the drawing over.
+    const moving = () => loop.ready || (!reducedMotion && textures.cards!.fan.ready);
+    if (!t || (t.image as HTMLImageElement).width > 420 || moving()) return;
     const img = new Image();
     const timer = setTimeout(
       () => {
-        if (loop.ready) return;
+        if (moving()) return;
         img.onload = () => {
-          if (loop.ready) return;
+          if (moving()) return;
           t.dispose();
           t.image = img;
           t.needsUpdate = true;
@@ -1431,7 +1524,7 @@ function SceneContent({
         g.lastX = target.x;
         g.lastT = e.timeStamp;
       }
-      return Math.max(0, Math.min(1, (target.x + W / 2 - 0.15) / (W - 0.15)));
+      return Math.max(0, Math.min(1, (target.x + W / 2 - TEAR.bite) / (W - TEAR.bite)));
     },
     [rig, handPoint],
   );
@@ -1716,18 +1809,10 @@ function SceneContent({
       const s = stateRef.current;
       if (s.phase !== "hand") return;
       hovered.current = h;
+      const parting = handParting(vp.current, h, s.focus);
       rig.cards.forEach((c, i) => {
-        const base = handPose(vp.current, i, s.focus);
-        let dx = 0;
-        if (h !== null && i !== h) {
-          // The hand opens at the lifted card: the card on its right slides
-          // off it, the one on its left eases away, less further out.
-          const d = i - h;
-          const part = d > 0 ? HAND.hoverPartRight : -HAND.hoverPartLeft;
-          dx = (part * CARD.width * base.s) / Math.abs(d);
-        }
         gsap.to(c, {
-          x: base.x + dx,
+          x: handPose(vp.current, i, s.focus).x + parting[i],
           duration: Math.min(TIMING.hover + 0.04, cap),
           ease: EASE.hover,
           overwrite: "auto",
@@ -2462,7 +2547,7 @@ function SceneContent({
       <KeyLight rig={rig} mapSize={shadowMap} blurSamples={lowPower ? 8 : 12} />
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
-      <Wall />
+      <Wall rig={rig} />
       <Choreographer
         state={state}
         dispatch={dispatch}
@@ -2518,6 +2603,7 @@ function SceneContent({
           />
         ))}
       </group>
+      <PagePictureFlight rig={rig} backs={textures.cards?.backs} />
       {state.phase === "hand" && (
         <HandProxies
           focus={state.focus}
@@ -2535,22 +2621,49 @@ function SceneContent({
   );
 }
 
+/**
+ * Holds the scene's pixels to what the device can draw in time
+ * (lib/pack/density.ts). Only gaps between frames that were asked for back
+ * to back count: a resting scene draws when its artwork does, not late.
+ */
+function DensityDriver({ density }: { density: Density }) {
+  const store = useStore();
+  const running = useRef(false);
+  useEffect(
+    () =>
+      addAfterEffect(() => {
+        running.current = store.getState().internal.frames > 0;
+      }),
+    [store],
+  );
+  // First in the frame, so a new size is drawn before it is ever shown.
+  useFrame((state, delta) => {
+    if (running.current && density.sample(delta * 1000)) state.setDpr(density.value);
+  });
+  return null;
+}
+
 // Memoized: the HTML layer commits often (hint morphs, presence timers) with
 // nothing the scene reads changed, and every commit would otherwise run the
 // whole tree again, sometimes in the middle of a move. Every prop it passes
 // is either stable or a value the scene draws.
 export const Scene = memo(function Scene(props: SceneProps) {
-  const { onFailed } = props;
+  const { onFailed, takeState } = props;
+  useLayoutEffect(() => {
+    takeState.current = () => flushSync(() => {});
+    return () => {
+      takeState.current = null;
+    };
+  }, [takeState]);
   // Bumped when a lost GPU context comes back: GPU-only resources rebuild.
   const [generation, setGeneration] = useState(0);
   const onRestored = useCallback(() => setGeneration((g) => g + 1), []);
+  const [density] = useState(() => createDensity(window.devicePixelRatio || 1, lowPowerDevice()));
   return (
     <Canvas
       frameloop="demand"
       shadows={{ type: THREE.VSMShadowMap }}
-      // Full density on retina desktops so the print stays crisp; phones
-      // keep 1.5 (their screens are small and the GPU is the budget).
-      dpr={[1, lowPowerDevice() ? 1.5 : 2]}
+      dpr={density.value}
       camera={{ fov: CAMERA.fov, position: [0, 0, CAMERA.distance], near: 1, far: 120 }}
       gl={{
         antialias: true,
@@ -2566,6 +2679,7 @@ export const Scene = memo(function Scene(props: SceneProps) {
       resize={{ scroll: false, debounce: 0 }}
     >
       <ContextGuard onFailed={onFailed} onRestored={onRestored} />
+      <DensityDriver density={density} />
       <SceneContent {...props} generation={generation} />
     </Canvas>
   );

@@ -1,8 +1,20 @@
-import { TEAR, TIMING } from "./tunables";
+import { PACK, TEAR, TIMING } from "./tunables";
 
 // The automatic pull takes up tension before the strip lets go. A tear
 // already moving under a finger keeps its own speed.
 export const pullSeal = (t: number) => t * (0.5 + 0.5 * t);
+
+/**
+ * Where a tap's pull starts: the corner already in the hand and moving at the
+ * pull's own first pace, its target the right distance ahead, so the seam
+ * parts on the first frame. From rest just off the edge, the hand spent the
+ * first three frames reaching the film.
+ */
+export function sealGrip(run: number, end: number) {
+  const x = -PACK.width / 2 + TEAR.bite;
+  const speed = (0.5 * (end - x)) / (run + 1 / TEAR.handFollow);
+  return { x, speed, target: x + (2 * speed) / TEAR.handFollow };
+}
 
 export function sealRelease(run: number, edge: number, auto: boolean): number {
   const crossing = auto ? (Math.sqrt(1 + 8 * edge) - 1) / 2 : edge;

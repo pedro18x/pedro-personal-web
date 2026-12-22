@@ -35,14 +35,17 @@ npm run dev
 
 ## Wrapper artwork
 
-The pack and the open hand share one small video. Picking up a card loads its full-size loop and its reverse illustration. Video pauses while you read the back or the text view. If the artwork changes, rebuild the wrapper loop in card order with FFmpeg.
+The open hand plays one strip that holds all five pictures. Picking up a card loads its full-size loop and its reverse illustration. Both follow one clock (`lib/pack/art-clock.ts`), so the full-size loop takes over on the frame the strip is showing. Video pauses while you read the back or the text view. If the artwork changes, rebuild the strip in card order with FFmpeg.
 
 ```bash
 ffmpeg -i public/art/desk.webm -i public/art/lecture.webm -i public/art/trail.webm \
   -i public/art/greenhouse.webm -i public/art/stack.webm \
-  -filter_complex "hstack=inputs=5,scale=1280:320:flags=lanczos" \
-  -an -c:v libx264 -crf 25 -preset slow -pix_fmt yuv420p -movflags +faststart public/art/cover-fan.mp4
+  -filter_complex "hstack=inputs=5,scale=2560:640:flags=lanczos,format=yuv420p,setparams=colorspace=smpte170m,colormatrix=bt601:bt709,setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709" \
+  -an -c:v libx264 -crf 32 -preset veryslow -refs 4 -level 4.1 -bf 2 -g 240 -sc_threshold 0 \
+  -movflags +faststart public/art/cover-fan.mp4
 ```
+
+Every loop says which colour matrix it was made with. Without that tag Chrome picks one by the video's height, and the full-size loops come out a few percent off their posters. The WebM loops are BT.601: `-c copy -bsf:v vp9_metadata=color_space=bt601 -colorspace smpte170m -color_primaries bt709 -color_trc bt709 -color_range tv` tags one without encoding it again. The MP4 loops, which phones decode frame by frame, are BT.709, because Safari reads those frames as BT.709 whatever the tag says.
 
 ## Accessibility and fallbacks
 

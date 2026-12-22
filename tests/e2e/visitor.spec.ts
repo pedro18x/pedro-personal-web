@@ -81,9 +81,14 @@ test("artwork pauses for reduced motion and the text view, then resumes", async 
   // Reading the reverse and the list should both leave all loops asleep.
   await expect.poll(playing).toEqual([]);
   await page.getByRole("button", { name: "Turn back" }).click();
+  // The open card's own loop, and the strip in step with it for the way back.
   await expect
-    .poll(playing)
-    .toEqual([isMobile ? "frames" : expect.stringMatching(/lecture(-60)?\.(mp4|webm)$/)]);
+    .poll(async () => (await playing()).sort())
+    .toEqual(
+      isMobile
+        ? ["frames", "frames"]
+        : ["/art/cover-fan.mp4", expect.stringMatching(/lecture(-60)?\.(mp4|webm)$/)],
+    );
   await page.getByRole("button", { name: "Pause artwork" }).press("Space");
   await expect.poll(playing).toEqual([]);
   await expect(page.getByRole("button", { name: "Turn card", exact: true })).toBeVisible();

@@ -44,6 +44,8 @@ export const TEAR = {
   twist: 0.25,
   /** Critical spring response, per second: carries velocity with about 22 ms of tracking lag. */
   handFollow: 90,
+  /** Where along the strip, cm from its left edge, the pinched corner starts to part. */
+  bite: 0.15,
   /** Tear progress that commits the opening on release. */
   commit: 0.58,
   /** Hand speed along the seam (cm/s) that commits regardless of progress. */
@@ -338,6 +340,23 @@ export const FORM = {
   strength: 1,
 };
 
+/**
+ * The cards' shadows on the stage (lib/pack/cast.ts). Distances in cm.
+ */
+export const CAST = {
+  /** The key lamp's size: how much wider a shadow's edge gets per cm the card stands off the stage. */
+  lamp: 0.09,
+  /** An edge's width where the card touches the stage. */
+  least: 0.05,
+  /** The room's light: how dark it gets right behind a card, how fast that spreads and how far it reaches. */
+  room: 0.12,
+  roomSpread: 0.3,
+  roomLeast: 0.12,
+  roomReach: 3.2,
+  /** Seconds over which the stage goes from the pack's shadow map to the cards' own shadows. */
+  handover: 0.35,
+};
+
 /** Choreography timings in seconds (GSAP). */
 export const TIMING = {
   /** Automatic tear (tap, button, keyboard): the hand crosses the seam. */
@@ -385,6 +404,25 @@ export const TIMING = {
   gestureSettle: 0.3,
   reducedMotion: 0.2,
 };
+
+/**
+ * The picture a card shares with its page's header, on its way between them
+ * (lib/pack/page-picture.ts). Seconds; a key's move is capped as ever.
+ */
+export const PAGE_TRIP = {
+  /** The travelling picture comes up over the print it stands on. */
+  lift: 0.08,
+  out: 0.54,
+  back: 0.4,
+  /** Home again, it hands over to the card's own print. */
+  land: 0.1,
+  /** Into Work the hand takes the card off the monitor first. */
+  afterReach: 0.3,
+  /** When the page comes in under the picture, and after the hand (ms). */
+  page: 250,
+  pageAfterReach: 440,
+  ease: "power2.inOut",
+} as const;
 
 /**
  * The put-away takes a shorter path than the opening. The hand
@@ -454,6 +492,8 @@ export const CSS_EASE_STRONG = "cubic-bezier(0.23, 1, 0.32, 1)";
 
 /** Hand hover and drag-to-flip feel. */
 export const HAND = {
+  /** How solid the cards set aside are while one is open (desktop). Real cards do not turn to glass. */
+  aside: 1,
   /** World units a hovered card lifts. */
   hoverLift: 0.55,
   /**

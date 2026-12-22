@@ -167,12 +167,29 @@ function fillStudio(preset: StudioPreset): Float32Array {
   return data;
 }
 
+/**
+ * The studio as half floats. Phones cannot filter 32-bit float textures: an
+ * iPhone reads one as black, and every metal and film on the page reflected
+ * an unlit room.
+ */
+function halved(data: Float32Array): Uint16Array {
+  const out = new Uint16Array(data.length);
+  for (let i = 0; i < data.length; i++) out[i] = THREE.DataUtils.toHalfFloat(data[i]);
+  return out;
+}
+
 /** Builds one PMREM-filtered environment. Caller disposes. */
 export function buildStudioEnvironment(
   pmrem: THREE.PMREMGenerator,
   preset: StudioPreset = "cards",
 ): THREE.Texture {
-  const tex = new THREE.DataTexture(fillStudio(preset), W, H, THREE.RGBAFormat, THREE.FloatType);
+  const tex = new THREE.DataTexture(
+    halved(fillStudio(preset)),
+    W,
+    H,
+    THREE.RGBAFormat,
+    THREE.HalfFloatType,
+  );
   tex.mapping = THREE.EquirectangularReflectionMapping;
   tex.colorSpace = THREE.LinearSRGBColorSpace;
   tex.minFilter = THREE.LinearFilter;

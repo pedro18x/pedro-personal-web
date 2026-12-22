@@ -32,7 +32,7 @@ import {
   settleEntrance,
   type EntranceBeat,
 } from "@/lib/pack/entrance";
-import { COAST, coastHoldAt, openingAt, pullSeal, sealRelease } from "@/lib/pack/opening";
+import { COAST, coastHoldAt, openingAt, pullSeal, sealGrip, sealRelease } from "@/lib/pack/opening";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
@@ -40,8 +40,10 @@ import {
   CARD,
   EASE,
   ENTRANCE,
+  HAND,
   IDLE,
   PACK,
+  PAGE_TRIP,
   PUT_AWAY,
   SPIN,
   TEAR,
@@ -243,6 +245,22 @@ export function Choreographer({
       rig.ink.forEach((ink) => {
         if (ink.v < 1) timeline.to(ink, { v: 1, duration: span - at, ease: "power1.out" }, at);
       });
+    }
+    // The picture a card shares with its page goes back to the card with it.
+    // A trip still under way turns round where it is; one cut short by a
+    // later move lets go of the picture over the card's own print.
+    const trip = rig.picture;
+    if (state.phase !== "unfolded") {
+      const home = d(PAGE_TRIP.back);
+      if (from?.phase === "unfolded" && !reducedMotion) {
+        if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
+        timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
+        timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
+      } else if (trip.at.v > 0 || trip.cover.v > 0) {
+        timeline.to(trip.cover, { v: 0, duration: 0.1, ease: "none" }, 0);
+        timeline.set(trip.at, { v: 0 }, 0.1);
+      }
+      trip.to = 0;
     }
 
     const pack = packPose(vp);
@@ -795,7 +813,9 @@ export function Choreographer({
         // After a put-away's last moments it starts from rest, wherever the
         // closing seam stands now.
         const p0 = hurried ? 0 : t.progress;
-        const handFrom = hurried ? handRest().x : t.handTarget.x;
+        const auto = p0 <= 0.02;
+        const grip0 = sealGrip(TIMING.autoTear, handEnd.x);
+        const handFrom = auto ? grip0.target : t.handTarget.x;
         // Opened while an opening scene cut short still settles: the settle
         // carries on (camera, pack, light and shadow land together) and a tap,
         // a button or a key sets the hand off just before it lands, in the
@@ -803,19 +823,18 @@ export function Choreographer({
         // under it; the stack leaves the pouch only once it has landed.
         if (resume) {
           settle(settleLeft);
-          if (p0 <= 0.02) runAt = Math.max(runAt, settleLeft - 0.1);
+          if (auto) runAt = Math.max(runAt, settleLeft - 0.1);
         }
         const remaining = Math.max(0, handEnd.x - handFrom);
-        const run =
-          p0 > 0.02
-            ? Math.max(
-                0.14,
-                Math.min(
-                  TIMING.tearRun + 0.16 * (1 - p0),
-                  remaining / Math.max(16, t.handVelocity.x),
-                ),
-              )
-            : TIMING.autoTear;
+        const run = auto
+          ? TIMING.autoTear
+          : Math.max(
+              0.14,
+              Math.min(
+                TIMING.tearRun + 0.16 * (1 - p0),
+                remaining / Math.max(16, t.handVelocity.x),
+              ),
+            );
         // Freeze the choice before moving. A late print must never switch
         // the choreography halfway through an opening.
         const coast = rig.coastReady;
@@ -824,11 +843,14 @@ export function Choreographer({
         timeline.call(
           () => {
             t.autoRun = true;
+            if (!auto) return;
+            t.hand.x = grip0.x;
+            t.handVelocity.x = grip0.speed;
+            t.handTarget.x = grip0.target;
           },
           undefined,
           "run",
         );
-        const auto = p0 <= 0.02;
         timeline.to(
           t.handTarget,
           { ...handEnd, duration: run, ease: auto ? pullSeal : "none" },
@@ -1059,7 +1081,7 @@ export function Choreographer({
           timeline.to(
             rig.opacity[i],
             {
-              v: i === state.index ? 1 : tuck ? 0 : 0.55,
+              v: i === state.index ? 1 : tuck ? 0 : HAND.aside,
               duration: direct ? 0 : d(tuck ? 0.16 : steppingIn ? TIMING.step * 0.35 : 0.4),
             },
             0,
@@ -1130,6 +1152,22 @@ export function Choreographer({
         const dur = direct ? 0 : d(TIMING.unfold);
         const reach =
           !direct && state.route === "/work" && !reducedMotion && state.via !== "keyboard";
+        // The picture leaves the card for the page's header. Where the hand
+        // takes the card off the monitor first, it leaves once he has it.
+        trip.index = state.index;
+        trip.route = state.route;
+        trip.to = 1;
+        if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
+        else {
+          const wait = reach ? PAGE_TRIP.afterReach : 0;
+          trip.at.v = trip.cover.v = 0;
+          timeline.to(trip.cover, { v: 1, duration: d(PAGE_TRIP.lift), ease: "none" }, wait);
+          timeline.to(
+            trip.at,
+            { v: 1, duration: d(PAGE_TRIP.out), ease: PAGE_TRIP.ease },
+            wait + d(PAGE_TRIP.lift) * 0.6,
+          );
+        }
         // The writing fades first. WorkMonitor holds the desk through contact.
         if (reach) timeline.to(rig.reach, { v: 1, duration: dur, ease: "none" }, 0);
         timeline.to(
@@ -1222,7 +1260,7 @@ export function Choreographer({
         break;
       case "inspecting":
         rig.cards.forEach((c, i) => {
-          if (i !== state.index) rig.opacity[i].v = isMobile(vp) ? 0 : 0.55;
+          if (i !== state.index) rig.opacity[i].v = isMobile(vp) ? 0 : HAND.aside;
           set(c, i === state.index ? heldCard(vp, state) : recededPose(vp, i, state.index));
         });
         break;

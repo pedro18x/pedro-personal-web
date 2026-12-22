@@ -4,10 +4,12 @@ import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { artSrc, cards, reverseScene } from "@/lib/cards";
+import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
 import { ArtLoop } from "./art-loop";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
+import { inksUnderLight, PAGE_PICTURE } from "@/lib/pack/page-picture";
 import {
   drawArtMask,
   drawBackScene,
@@ -35,8 +37,10 @@ export interface PouchTextures {
 
 /** Everything the cards need; drawn after the pack is on stage, a card at a time. */
 export interface CardTextures {
-  /** Five small panels in one video frame, in collector order. */
+  /** Five panels in one video frame, in collector order. */
   fan: ArtLoop;
+  /** Where the art is in its loop: the strip and every card's own loop follow it. */
+  clock: ArtClock;
   /** One looping, muted video per card (may still be loading). */
   videos: ArtLoop[];
   /** The poster frame of each video: the art until the video has a frame. */
@@ -281,6 +285,8 @@ export function usePackTextures(
         if (requested.has(index)) return;
         requested.add(index);
         const card = cards[index];
+        // The page's header picture with it: the print turns into it (page-picture).
+        if (card.detailRoute) void image(PAGE_PICTURE[card.detailRoute].src);
         image(`${reverseScene(card)}${small}.webp`).then((img) => {
           if (!alive || !img) return;
           for (const t of [backs[index], backsEarlier[index]]) {
@@ -291,6 +297,10 @@ export function usePackTextures(
             t.needsUpdate = true;
           }
           invalidate();
+          if (!card.detailRoute) return;
+          void idle().then(() => {
+            if (alive) backs[index].userData.print = inksUnderLight(img);
+          });
         });
       };
       for (const c of cards) {
@@ -331,12 +341,13 @@ export function usePackTextures(
         navigator.maxTouchPoints > 0 ||
         window.matchMedia("(any-pointer: coarse)").matches;
       const fast = forced === "60" || (forced !== "30" && refresh < 10);
-      const fan = new ArtLoop("/art/cover-fan.mp4", undefined, touch, aniso);
+      const clock = createArtClock();
+      const fan = new ArtLoop("/art/cover-fan.mp4", undefined, touch, aniso, clock);
       // Each front supplies its own slice on uv1, leaving uv free for the print.
       fan.texture.channel = 1;
       const videos = cards.map((c) => {
         const src = artSrc(c.artAsset);
-        return new ArtLoop(src.mp4, fast ? src.webmFast : src.webm, touch, aniso);
+        return new ArtLoop(src.mp4, fast ? src.webmFast : src.webm, touch, aniso, clock);
       });
       if (process.env.NODE_ENV !== "production") {
         (window as unknown as { __packVideos?: HTMLVideoElement[] }).__packVideos = videos.flatMap(
@@ -355,6 +366,7 @@ export function usePackTextures(
       const posters = images.map((img) => (img ? posterTexture(img) : null));
       cardsMade = {
         fan,
+        clock,
         videos,
         posters,
         artMasks,

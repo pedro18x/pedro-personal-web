@@ -345,11 +345,28 @@ export function CardMesh({
   // into the page and out once the page has gone, so the print never cuts.
   // The reverse's own finish with it, so it is one program with the reverse
   // as it fades, and a print it carries is as sharp as the one under it.
+  /** How clean the paper is over the picture, and how high up the card (uv) the picture reaches. */
+  const pictureVeil = useMemo(() => ({ value: new THREE.Vector2(0, 0) }), []);
   const veilMat = useMemo(() => {
     const m = Object.assign(mats.back.clone(), { transparent: true, depthWrite: false });
     finishFace(m, true);
+    if (!card.detailRoute) return m;
+    // The picture under the writing leaves for the page by itself, so the
+    // paper can be clean there while the writing is still going, or back.
+    const finish = m.onBeforeCompile;
+    m.onBeforeCompile = (shader, renderer) => {
+      finish.call(m, shader, renderer);
+      shader.uniforms.uPicture = pictureVeil;
+      shader.fragmentShader = shader.fragmentShader
+        .replace("void main() {", "uniform vec2 uPicture;\nvoid main() {")
+        .replace(
+          "#include <alphatest_fragment>",
+          "if ( vMapUv.y < uPicture.y ) diffuseColor.a = uPicture.x;\n#include <alphatest_fragment>",
+        );
+    };
+    m.customProgramCacheKey = () => "card-face-sharp-picture";
     return m;
-  }, [mats]);
+  }, [mats, card.detailRoute, pictureVeil]);
   const veil = useRef<THREE.Mesh>(null);
   useEffect(() => () => veilMat.dispose(), [veilMat]);
   useEffect(() => {
@@ -448,37 +465,41 @@ export function CardMesh({
     }
   }, [env, mats]);
 
-  // A paused strip still supplies the last frame while the large loop
-  // loads. A late full-size download must never take over a returned card.
+  // The strip's panel in the hand, the card's own loop once it is open. The
+  // two change places only while they show the same frame, so the picture
+  // never skips: until then the one on the card stays on it, stopped or not.
   useEffect(() => {
     if (!textures) return;
     const { fan, videos, posters } = textures;
     const large = videos[index];
     const update = () => {
       const poster = posters[index];
-      // Hold the exact frame the visitor picked up until a sharper
-      // replacement is ready. A small poster would jump back to frame one.
-      const sharp = poster && (poster.image as HTMLImageElement).width > 420;
+      const now = mats.art.map;
+      const own = onTop ? large : fan;
       const next =
-        onTop && large.ready
-          ? large.texture
-          : onTop && poster && (sharp || reducedMotion)
-            ? poster
-            : fan.ready
+        reducedMotion && onTop && poster
+          ? poster
+          : own.live || (now === own.texture && own.ready)
+            ? own.texture
+            : fan.live
               ? fan.texture
-              : poster;
-      if (mats.art.map === next) return;
+              : now === large.texture && large.ready
+                ? now
+                : fan.ready
+                  ? fan.texture
+                  : poster;
+      if (now === next) return;
       mats.art.map = next;
       mats.art.needsUpdate = true;
       invalidate();
     };
     update();
-    fan.events.addEventListener("loadeddata", update);
-    large.events.addEventListener("loadeddata", update);
+    fan.events.addEventListener("live", update);
+    large.events.addEventListener("live", update);
     large.events.addEventListener("posterready", update);
     return () => {
-      fan.events.removeEventListener("loadeddata", update);
-      large.events.removeEventListener("loadeddata", update);
+      fan.events.removeEventListener("live", update);
+      large.events.removeEventListener("live", update);
       large.events.removeEventListener("posterready", update);
     };
   }, [textures, index, onTop, reducedMotion, mats, invalidate]);
@@ -577,9 +598,17 @@ export function CardMesh({
     const printing = fade > 0.001 && k <= 0.001;
     const map = printing ? s.map : textures.blanks[index];
     const a = printing ? Math.max(k, fade) : k;
+    const trip = rig.picture;
+    const away = trip.index === index && trip.print !== "ink" ? +(trip.print === "gone") : a;
+    const print = textures.backs[index].userData.print as HTMLCanvasElement | undefined;
+    pictureVeil.value.set(
+      away * o,
+      print ? (CARD.width * print.height) / print.width / CARD.height : 0,
+    );
     const vm = veil.current;
-    if (vm && (vm.visible !== a > 0.001 || veilMat.opacity !== a * o || veilMat.map !== map)) {
-      vm.visible = a > 0.001;
+    const shown = Math.max(a, away) > 0.001;
+    if (vm && (vm.visible !== shown || veilMat.opacity !== a * o || veilMat.map !== map)) {
+      vm.visible = shown;
       veilMat.opacity = a * o;
       // Both maps are prints of the same size and kind: the program stays,
       // only the texture uniform changes, so no needsUpdate.

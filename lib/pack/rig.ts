@@ -10,6 +10,7 @@ import { bend, flex, type Bend, type Flex } from "./flex";
 import { hold, type Hold } from "./hold";
 import type { Kite } from "./kite";
 import { pose, type Pose } from "./layout";
+import { pictureTrip, type PictureTrip } from "./page-picture";
 import { PACK, TEAR } from "./tunables";
 
 export interface Tilt {
@@ -121,6 +122,8 @@ export interface Rig {
   souvenir: boolean;
   lastPick: number | null;
   reach: { v: number };
+  /** The printed picture on its way between a card and its page's header. */
+  picture: PictureTrip;
   /** 0..1 the pack giving under the stack as it lands back inside (PUT_AWAY.give). Boxed so GSAP can tween it. */
   give: { v: number };
   /**
@@ -190,6 +193,8 @@ export interface Rig {
    */
   ink: { v: number }[];
   objects: {
+    /** The layer over the page that the travelling picture is drawn in. */
+    picture: HTMLDivElement | null;
     pack: THREE.Group | null;
     strip: THREE.Group | null;
     keyLight: THREE.DirectionalLight | null;
@@ -240,6 +245,7 @@ export function createRig(count: number): Rig {
     souvenir: false,
     lastPick: null,
     reach: { v: 0 },
+    picture: pictureTrip(),
     give: { v: 0 },
     resealing: false,
     shadowSoft: 0,
@@ -260,6 +266,7 @@ export function createRig(count: number): Rig {
     cardsInPack: true,
     ink: Array.from({ length: count }, () => ({ v: 1 })),
     objects: {
+      picture: null,
       pack: null,
       strip: null,
       keyLight: null,

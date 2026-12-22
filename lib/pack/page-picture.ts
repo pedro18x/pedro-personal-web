@@ -1,0 +1,155 @@
+import type { DetailRoute } from "./routes";
+
+/**
+ * The picture a card and its page share. A reverse prints the front's art in
+ * two inks; the page's header shows the same drawing in all of its colours,
+ * a little wider. So the print never has to fade away under a page: it
+ * travels from the card to the header and gains its colours on the way, and
+ * goes back the same way (components/pack/page-picture.tsx).
+ */
+export interface PagePicture {
+  src: string;
+  width: number;
+  height: number;
+  /**
+   * Where the reverse's print lies on the header's picture, in that picture's
+   * own px. Measured by matching the two drawings' edges; the Contact print
+   * is a touch taller for its width than the header's, so the two axes are
+   * kept apart.
+   */
+  print: { x: number; y: number; w: number; h: number };
+}
+
+export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
+  "/work": {
+    src: "/art/city.webp",
+    width: 608,
+    height: 281,
+    print: { x: 284.62, y: 33.32, w: 313.97, h: 196.78 },
+  },
+  "/contact": {
+    src: "/art/sea.webp",
+    width: 608,
+    height: 281,
+    print: { x: 266.12, y: 104.37, w: 349.41, h: 251.05 },
+  },
+};
+
+/** The picture's trip, owned by the choreographer; the scene draws it. */
+export interface PictureTrip {
+  /** The card whose picture it is. */
+  index: number;
+  route: DetailRoute;
+  /** 0 on the card, 1 in the page's header. Boxed so GSAP can tween it. */
+  at: { v: number };
+  /** 0..1 how much the travelling picture covers the print it left. */
+  cover: { v: number };
+  /** Where it is headed: a trip that cannot be drawn is over at once. */
+  to: 0 | 1;
+  /**
+   * What the card's own print does meanwhile: "ink" follows the writing
+   * (no trip), "shown" stays under the picture as it lifts off or lands,
+   * "gone" leaves clean paper while the picture is away.
+   */
+  print: "ink" | "shown" | "gone";
+}
+
+export const pictureTrip = (): PictureTrip => ({
+  index: 0,
+  route: "/work",
+  at: { v: 0 },
+  cover: { v: 0 },
+  to: 0,
+  print: "ink",
+});
+
+/** Four corners on the screen, clockwise from the top left, in CSS px. */
+export type Quad = [number, number, number, number, number, number, number, number];
+
+/** The CSS matrix3d that lays a w × h box over a quad, perspective and all. */
+export function boxToQuad(w: number, h: number, q: Quad): string {
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = q;
+  const ax = x1 - x2;
+  const ay = y1 - y2;
+  const bx = x3 - x2;
+  const by = y3 - y2;
+  const cx = x0 - x1 + x2 - x3;
+  const cy = y0 - y1 + y2 - y3;
+  const det = ax * by - bx * ay || 1e-9;
+  const g = (cx * by - bx * cy) / det;
+  const k = (ax * cy - cx * ay) / det;
+  const m = [
+    (x1 - x0 + g * x1) / w,
+    (y1 - y0 + g * y1) / w,
+    0,
+    g / w,
+    (x3 - x0 + k * x3) / h,
+    (y3 - y0 + k * y3) / h,
+    0,
+    k / h,
+    0,
+    0,
+    1,
+    0,
+    x0,
+    y0,
+    0,
+    1,
+  ];
+  return `matrix3d(${m.map((v) => v.toFixed(8)).join(",")})`;
+}
+
+/** How brightly the stage lights a card held square to the view, over the print's own colours. */
+const CARD_LIGHT = 1.64;
+
+/**
+ * The print as it looks on the lit card, for a copy drawn outside the scene:
+ * the same light and the same tone curve (three's NeutralToneMapping), so the
+ * inks do not change where one hands over to the other. Fitted to the card's
+ * own pixels.
+ */
+export function inksUnderLight(scene: HTMLImageElement): HTMLCanvasElement {
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.min(945, scene.naturalWidth);
+  canvas.height = Math.round((canvas.width * scene.naturalHeight) / scene.naturalWidth);
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
+  if (!ctx) return canvas;
+  ctx.drawImage(scene, 0, 0, canvas.width, canvas.height);
+  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
+  const px = image.data;
+  const lit = Float32Array.from({ length: 256 }, (_, i) => {
+    const v = i / 255;
+    return CARD_LIGHT * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+  });
+  const steps = 4096;
+  const shown = Uint8ClampedArray.from({ length: steps + 1 }, (_, i) => {
+    const v = i / steps;
+    return 255 * (v <= 0.0031308 ? v * 12.92 : 1.055 * v ** (1 / 2.4) - 0.055);
+  });
+  const knee = 0.76;
+  const d = 1 - knee;
+  for (let i = 0; i < px.length; i += 4) {
+    let r = lit[px[i]];
+    let g = lit[px[i + 1]];
+    let b = lit[px[i + 2]];
+    const low = Math.min(r, g, b);
+    const offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
+    r -= offset;
+    g -= offset;
+    b -= offset;
+    const peak = Math.max(r, g, b);
+    if (peak >= knee) {
+      const top = 1 - (d * d) / (peak + d - knee);
+      const k = top / peak;
+      const white = 1 - 1 / (0.15 * (peak - top) + 1);
+      r = r * k * (1 - white) + top * white;
+      g = g * k * (1 - white) + top * white;
+      b = b * k * (1 - white) + top * white;
+    }
+    px[i] = shown[(r * steps) | 0];
+    px[i + 1] = shown[(g * steps) | 0];
+    px[i + 2] = shown[(b * steps) | 0];
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
