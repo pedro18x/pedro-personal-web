@@ -2,6 +2,7 @@
 
 import {
   addAfterEffect,
+  advance,
   Canvas,
   flushSync,
   useFrame,
@@ -134,9 +135,12 @@ export interface SceneProps {
   /** Which half year the On GitHub reverse prints (owned by the HTML layer). */
   calendarRange: 0 | 1;
   onCalendar: (cell: CalendarCell | null, source: "pointer" | "keyboard") => void;
+  /**
+   * Filled by the scene: takes the state it was last given now, not in a later
+   * task. Given a `move`, takes the state that sets, and is drawn in it at once.
+   */
+  takeState: MutableRefObject<((move?: () => void) => void) | null>;
   /** The kite on the Interests reverse went into a loop. */
-  /** Filled by the scene: draws the state it was last given now, not in a later task. */
-  takeState: MutableRefObject<(() => void) | null>;
   onLoop: () => void;
   onDetailPress: (u?: number) => void;
   printDetail: PrintDetail | null;
@@ -2650,7 +2654,10 @@ function DensityDriver({ density }: { density: Density }) {
 export const Scene = memo(function Scene(props: SceneProps) {
   const { onFailed, takeState } = props;
   useLayoutEffect(() => {
-    takeState.current = () => flushSync(() => {});
+    takeState.current = (move) => {
+      flushSync(move ?? (() => {}));
+      if (move) advance(performance.now());
+    };
     return () => {
       takeState.current = null;
     };

@@ -1207,6 +1207,12 @@ export function Choreographer({
         break;
       }
     }
+    // The browser has shown this move itself: it is over as it starts.
+    if (state.via === "browser") {
+      timeline.progress(1);
+      // The card is drawn before the picture's own frame would say so.
+      trip.print = trip.at.v >= 1 ? "gone" : "ink";
+    }
     if (process.env.NODE_ENV !== "production") {
       window.__packTimeline = timeline;
       const rate = window.__packRate;

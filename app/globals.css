@@ -77,7 +77,7 @@
   }
 
   body {
-    @apply antialiased bg-background text-foreground;
+    @apply antialiased text-foreground;
     text-rendering: optimizeLegibility;
     font-optical-sizing: auto;
   }
@@ -590,6 +590,11 @@ html[data-pack-skip] .pack-dealing {
 .pack-fade-in-place {
   animation: pack-fade-in-still 240ms var(--ease-strong) backwards;
 }
+/* A move the browser has already shown (a swipe back): nothing on the way. */
+.pack-stage[data-still],
+.pack-stage[data-still] * {
+  transition: none !important;
+}
 /* Reduced motion: both fades flat, on one curve and inside 0.2 s, so a row
    and the hint above it fade together. After the rules above on purpose. */
 @media (prefers-reduced-motion: reduce) {
@@ -836,6 +841,10 @@ html[data-pack-skip] .pack-dealing {
 @view-transition {
   navigation: auto;
 }
+/* The page's own colour, for the moment before the page underneath is drawn. */
+::view-transition {
+  background: #f7f8f3;
+}
 ::view-transition-old(root),
 ::view-transition-new(root) {
   animation-duration: 220ms;
@@ -846,11 +855,25 @@ html[data-pack-skip] .pack-dealing {
     mix-blend-mode: normal;
     animation: none;
   }
-  html[data-turn="up"]::view-transition-new(root) {
-    box-shadow:
-      0 -1px 0 #18211724,
-      0 -10px 26px #18211714;
+  html[data-turn="up"]::view-transition-new(root),
+  html[data-turn="up"]::view-transition-group(page-edge) {
     animation: page-turn 560ms cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  /* The shade over its edge travels with it as a picture of its own: Safari
+     on a phone draws a page with a shadow on it out of place. */
+  html[data-turn="up"] .pack-page-lip {
+    view-transition-name: page-edge;
+  }
+  html[data-turn="up"]::view-transition-group(page-edge) {
+    top: -36px;
+    width: 100%;
+    height: 100%;
+    transform: none;
+    background: linear-gradient(to top, #18211724 1px, #18211717 1px, #1821170a 40%, #18211700)
+      top / 100% 36px no-repeat;
+  }
+  html[data-turn="up"]::view-transition-image-pair(page-edge) {
+    display: none;
   }
   html[data-turn="down"]::view-transition-old(root) {
     z-index: 1;
@@ -860,7 +883,7 @@ html[data-pack-skip] .pack-dealing {
 }
 @keyframes page-turn {
   from {
-    translate: 0 calc(100% + 28px);
+    translate: 0 calc(100lvh + 28px);
   }
 }
 @keyframes page-turn-back {

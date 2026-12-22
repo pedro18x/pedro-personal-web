@@ -11,8 +11,12 @@ import type { DetailRoute } from "./routes";
 export type { DetailRoute } from "./routes";
 
 export type Side = "front" | "back";
-/** How a move was started, when it matters for pace: keys never wait on pointer-paced motion. */
-export type EventVia = "keyboard" | "gesture";
+/**
+ * How a move was started, when it matters for pace: keys never wait on
+ * pointer-paced motion, and one the browser has already shown (a swipe back on
+ * a phone moves the whole page) is not played again.
+ */
+export type EventVia = "keyboard" | "gesture" | "browser";
 
 /** The card whose reverse unfolds into a given route. */
 export const indexForRoute = (route: DetailRoute): number =>

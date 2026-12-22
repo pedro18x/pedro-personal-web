@@ -14,6 +14,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { flushSync } from "react-dom";
 import { cards, pack, rarityLabel, reverseText } from "@/lib/cards";
 import {
   countLabel,
@@ -214,6 +215,21 @@ const keptListMarks = (): ListEntry | null => {
   return packList ? { packList, packListY } : null;
 };
 
+/** The move under way is a swipe the browser has shown (see data-swiped in the layout). */
+const swiped = () => document.documentElement.dataset.swiped === "1";
+
+/** What is on the page is there: its entry fades are over. */
+const endFades = (page: HTMLElement | null) =>
+  page?.getAnimations({ subtree: true }).forEach((fade) => {
+    if (fade instanceof CSSAnimation && fade.animationName.startsWith("pack-fade-in"))
+      fade.finish();
+  });
+/** The same for a page about to be kept: Safari starts finished fades again as it brings one back. */
+const dropFades = (page: HTMLElement | null) =>
+  page
+    ?.querySelectorAll<HTMLElement>(".pack-fade-in, .pack-fade-in-place, .pack-list")
+    .forEach((part) => (part.style.animation = "none"));
+
 /**
  * Work and Write to me load whole from the list, and from the top bar while
  * the stage is not up. The click leaves word, and the page notes on its own
@@ -329,6 +345,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const listBackPending = useRef(false);
   /** Where a list opened again from history scrolls to; null opens it at its start. */
   const listReturnY = useRef<number | null>(null);
+  // The page itself loaded back onto the list (Back from Work).
+  const listLanded = useRef(false);
   /** The last pointer press that swapped the bottom row: when and where it landed. */
   const swapPress = useRef({ t: -Infinity, x: 0, y: 0 });
   const cardPress = useRef<{ t: number; x: number; y: number } | null>(null);
@@ -478,6 +496,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     }
     if (webgl2 && entry.packList) {
       listReturnY.current = entry.packListY ?? 0;
+      listLanded.current = true;
       listTracking.current = true;
       setListOpen(true);
     }
@@ -663,8 +682,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     }
   }, [unfoldedRoute]);
 
-  // URL → state (browser Back/Forward).
+  // URL → state (browser Back/Forward). The router hears of a swipe first, so
+  // one is left to onPop, which knows the browser has shown the move already.
   useEffect(() => {
+    if (swiped() && webgl === "yes") return;
     if (isDetailRoute(pathname)) {
       if (!(screen.phase === "unfolded" && screen.route === pathname))
         dispatch({ type: "UNFOLD", route: pathname });
@@ -866,6 +887,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     if (listEntry().packList) window.history.replaceState({ ...listEntry(), packList: false }, "");
     closeList();
   };
+  useEffect(() => {
+    const settle = (event: PageTransitionEvent) => {
+      if (event.persisted) dropFades(stage.current);
+    };
+    window.addEventListener("pagehide", settle);
+    return () => window.removeEventListener("pagehide", settle);
+  }, []);
   // The list's scroll, noted while it is open (see closeList).
   useEffect(() => {
     if (!listOpen) return;
@@ -877,9 +905,69 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     window.addEventListener("scroll", note, { passive: true });
     return () => window.removeEventListener("scroll", note);
   }, [listOpen]);
+  /** The scene's own way to take a state at once (see its props). */
+  const takeState = useRef<((move?: () => void) => void) | null>(null);
   // Back and Forward through the list's entry close and open it again.
   useEffect(() => {
+    /**
+     * A swipe back or forward on a phone: the browser has moved the pages
+     * across already, so the site goes straight to where its own move ends.
+     */
+    const land = (move: () => void) => {
+      const page = stage.current;
+      page?.setAttribute("data-still", "");
+      // Page and stage change in the same frame.
+      const now = () => flushSync(move);
+      if (takeState.current) takeState.current(now);
+      else now();
+      endFades(page);
+      void page?.offsetHeight;
+      page?.removeAttribute("data-still");
+    };
+    const onSwipe = () => {
+      const { packList: onList, packPick } = listEntry();
+      const route = window.location.pathname;
+      const id = new URLSearchParams(window.location.search).get("card");
+      const picked = packPick ? cards.findIndex((c) => c.id === id) : -1;
+      if (isDetailRoute(route)) {
+        if (screen.phase !== "unfolded" || screen.route !== route)
+          land(() => {
+            setPresence("present");
+            dispatch({ type: "UNFOLD", route, via: "browser" });
+          });
+      } else if (screen.phase === "unfolded") {
+        land(() => {
+          setPresence("gone");
+          dispatch({ type: "REFOLD", via: "browser" });
+        });
+      } else if (listOpen && !onList) {
+        land(() => {
+          listTracking.current = listBackPending.current = listPushed.current = false;
+          setListPick(null);
+          setListOpen(false);
+          if (picked >= 0) dispatch({ type: "PICK", index: picked, via: "browser" });
+        });
+        window.scrollTo({ top: 0, behavior: "instant" });
+      } else if (onList && !listOpen) {
+        land(() => {
+          listTracking.current = true;
+          listReturnY.current = listEntry().packListY ?? listScroll.current.y;
+          setListPick(null);
+          setListFromHand(false);
+          setListLeaving(false);
+          setCalendar(null);
+          setListOpen(true);
+          if (state.phase === "inspecting") dispatch({ type: "PUT_BACK", via: "browser" });
+          else listPushed.current = true;
+        });
+      }
+    };
     const onPop = () => {
+      if (swiped() && webgl === "yes") {
+        delete document.documentElement.dataset.swiped;
+        onSwipe();
+        return;
+      }
       const { packList: onList, packPick } = listEntry();
       if (listOpen && packPick) {
         const id = new URLSearchParams(window.location.search).get("card");
@@ -988,12 +1076,20 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       const y = listReturnY.current;
       listReturnY.current = null;
       if (y !== null) window.scrollTo({ top: y, behavior: "instant" });
+      // The list is back as it was left, so its bar is simply there: fading
+      // in over scrolled rows it would let them show through.
+      if (listLanded.current) {
+        listLanded.current = false;
+        endFades(stage.current);
+      }
       if (print) {
         const rect = print.getBoundingClientRect();
         if (rect.top < 80 || rect.bottom > window.innerHeight - 10)
           print.scrollIntoView({ block: "center", behavior: "instant" });
       }
     } else {
+      // Its next entry fades again (dropFades).
+      listSection.current?.style.removeProperty("animation");
       listOrigin.current?.focus({ preventScroll: true });
     }
   }, [listOpen, listOrigin, listPick]);
@@ -1216,6 +1312,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       // Once: a second press while the page under this one loads would go back past it.
       if (performance.now() - underAt.current < 3000) return;
       underAt.current = performance.now();
+      // Asked for on the page, so it slides away in Safari too (PAGE_TURN).
+      document.documentElement.dataset.leaving = "1";
       window.history.back();
       return;
     }
@@ -1574,7 +1672,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       (el) => !el.closest("[hidden]"),
     );
     const was = new Set(shownRows.current.map((r) => r.el));
-    const left = shownRows.current.filter((r) => !rows.includes(r.el));
+    // After a swipe the browser has shown they are gone already: no copies.
+    const left = host.hasAttribute("data-still")
+      ? []
+      : shownRows.current.filter((r) => !rows.includes(r.el));
     // On a phone the arrows carry over: the next row's own stand in their place.
     const carried = rowEntry.carry && rows.some((el) => el.querySelector("[data-carry]"));
     // Rows that come up while a copy has just begun to leave wait until its
@@ -1824,7 +1925,6 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   // until a frame has been drawn, so every tap lost a frame before anything
   // moved. It renders within the tap instead. Last of the effects here, so
   // the scene still follows everything they set.
-  const takeState = useRef<(() => void) | null>(null);
   useEffect(() => takeState.current?.(), [state]);
   const settleEarly = () => {
     if (state.phase === "arriving") dispatch({ type: "ARRIVED" });

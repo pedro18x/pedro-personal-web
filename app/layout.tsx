@@ -84,10 +84,24 @@ const NO_SCRIPT_CSS =
  * to the other, and Work and Write to me slide up, and back down, as they do
  * over the stage. This only says which way (see "Whole page loads" in
  * globals.css); a browser without these transitions swaps as before.
+ *
+ * Safari moves the pages itself on a swipe back, and then would run this move
+ * over it a second time, without a way to tell. So there (GestureEvent) only a
+ * link or the page's own Back starts one: they set data-leaving.
+ *
+ * Inside one page Safari does tell. data-swiped is set here, ahead of the
+ * router's own listener, for PackExperience to answer (see onPop there).
  */
 const PAGE_TURN = `(function(){
   var sheet=/^\\/(work|contact)\\/?$/,root=document.documentElement,key="page-turn";
-  addEventListener("pageswap",function(){
+  addEventListener("click",function(e){
+    var a=!e.defaultPrevented&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.target.closest&&e.target.closest("a[href]");
+    if(a&&!a.target&&a.origin===location.origin&&a.href.split("#")[0]!==location.href.split("#")[0])root.dataset.leaving="1";
+  });
+  addEventListener("pageshow",function(){delete root.dataset.leaving});
+  addEventListener("popstate",function(e){if(e.hasUAVisualTransition)root.dataset.swiped="1";else delete root.dataset.swiped});
+  addEventListener("pageswap",function(e){
+    if(window.GestureEvent&&!root.dataset.leaving&&e.viewTransition){e.viewTransition.skipTransition();return}
     try{sessionStorage.setItem(key,location.pathname)}catch(e){}
   });
   addEventListener("pagereveal",function(e){
