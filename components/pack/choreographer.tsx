@@ -32,7 +32,7 @@ import {
   settleEntrance,
   type EntranceBeat,
 } from "@/lib/pack/entrance";
-import { COAST, coastHoldAt, openingAt, pullSeal, sealRelease } from "@/lib/pack/opening";
+import { COAST, coastHoldAt, openingAt, pullSeal, sealGrip, sealRelease } from "@/lib/pack/opening";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
@@ -813,7 +813,9 @@ export function Choreographer({
         // After a put-away's last moments it starts from rest, wherever the
         // closing seam stands now.
         const p0 = hurried ? 0 : t.progress;
-        const handFrom = hurried ? handRest().x : t.handTarget.x;
+        const auto = p0 <= 0.02;
+        const grip0 = sealGrip(TIMING.autoTear, handEnd.x);
+        const handFrom = auto ? grip0.target : t.handTarget.x;
         // Opened while an opening scene cut short still settles: the settle
         // carries on (camera, pack, light and shadow land together) and a tap,
         // a button or a key sets the hand off just before it lands, in the
@@ -821,19 +823,18 @@ export function Choreographer({
         // under it; the stack leaves the pouch only once it has landed.
         if (resume) {
           settle(settleLeft);
-          if (p0 <= 0.02) runAt = Math.max(runAt, settleLeft - 0.1);
+          if (auto) runAt = Math.max(runAt, settleLeft - 0.1);
         }
         const remaining = Math.max(0, handEnd.x - handFrom);
-        const run =
-          p0 > 0.02
-            ? Math.max(
-                0.14,
-                Math.min(
-                  TIMING.tearRun + 0.16 * (1 - p0),
-                  remaining / Math.max(16, t.handVelocity.x),
-                ),
-              )
-            : TIMING.autoTear;
+        const run = auto
+          ? TIMING.autoTear
+          : Math.max(
+              0.14,
+              Math.min(
+                TIMING.tearRun + 0.16 * (1 - p0),
+                remaining / Math.max(16, t.handVelocity.x),
+              ),
+            );
         // Freeze the choice before moving. A late print must never switch
         // the choreography halfway through an opening.
         const coast = rig.coastReady;
@@ -842,11 +843,14 @@ export function Choreographer({
         timeline.call(
           () => {
             t.autoRun = true;
+            if (!auto) return;
+            t.hand.x = grip0.x;
+            t.handVelocity.x = grip0.speed;
+            t.handTarget.x = grip0.target;
           },
           undefined,
           "run",
         );
-        const auto = p0 <= 0.02;
         timeline.to(
           t.handTarget,
           { ...handEnd, duration: run, ease: auto ? pullSeal : "none" },

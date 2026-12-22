@@ -44,6 +44,8 @@ export const TEAR = {
   twist: 0.25,
   /** Critical spring response, per second: carries velocity with about 22 ms of tracking lag. */
   handFollow: 90,
+  /** Where along the strip, cm from its left edge, the pinched corner starts to part. */
+  bite: 0.15,
   /** Tear progress that commits the opening on release. */
   commit: 0.58,
   /** Hand speed along the seam (cm/s) that commits regardless of progress. */

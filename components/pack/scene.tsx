@@ -3,6 +3,7 @@
 import {
   addAfterEffect,
   Canvas,
+  flushSync,
   useFrame,
   useStore,
   useThree,
@@ -134,6 +135,8 @@ export interface SceneProps {
   calendarRange: 0 | 1;
   onCalendar: (cell: CalendarCell | null, source: "pointer" | "keyboard") => void;
   /** The kite on the Interests reverse went into a loop. */
+  /** Filled by the scene: draws the state it was last given now, not in a later task. */
+  takeState: MutableRefObject<(() => void) | null>;
   onLoop: () => void;
   onDetailPress: (u?: number) => void;
   printDetail: PrintDetail | null;
@@ -1521,7 +1524,7 @@ function SceneContent({
         g.lastX = target.x;
         g.lastT = e.timeStamp;
       }
-      return Math.max(0, Math.min(1, (target.x + W / 2 - 0.15) / (W - 0.15)));
+      return Math.max(0, Math.min(1, (target.x + W / 2 - TEAR.bite) / (W - TEAR.bite)));
     },
     [rig, handPoint],
   );
@@ -2645,7 +2648,13 @@ function DensityDriver({ density }: { density: Density }) {
 // whole tree again, sometimes in the middle of a move. Every prop it passes
 // is either stable or a value the scene draws.
 export const Scene = memo(function Scene(props: SceneProps) {
-  const { onFailed } = props;
+  const { onFailed, takeState } = props;
+  useLayoutEffect(() => {
+    takeState.current = () => flushSync(() => {});
+    return () => {
+      takeState.current = null;
+    };
+  }, [takeState]);
   // Bumped when a lost GPU context comes back: GPU-only resources rebuild.
   const [generation, setGeneration] = useState(0);
   const onRestored = useCallback(() => setGeneration((g) => g + 1), []);

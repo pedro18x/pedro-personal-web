@@ -1702,6 +1702,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const settleEarly = () => {
     if (state.phase === "arriving") dispatch({ type: "ARRIVED" });
   };
+  // The canvas is a React root of its own: it renders what this commit gave
+  // it in a task of its own, and Chrome holds such tasks back after a tap
+  // until a frame has been drawn, so every tap lost a frame before anything
+  // moved. It renders within the tap instead. Last of the effects here, so
+  // the scene still follows everything they set.
+  const takeState = useRef<(() => void) | null>(null);
+  useEffect(() => takeState.current?.(), [state]);
 
   return (
     <main
@@ -1838,6 +1845,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 onLoop={onLoop}
                 onDetailPress={onDetailPress}
                 printDetail={printDetail}
+                takeState={takeState}
                 tooltipRef={tooltip}
                 onHover={onHover}
                 willArrive={arrivePlan}

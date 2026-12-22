@@ -678,7 +678,7 @@ export function Pouch({
     // Carry velocity through moves, release and a re-grab of a returning strip.
     moving = followTearHand(t.hand, t.handVelocity, t.handTarget, dt, TEAR.handFollow);
     // The tear front trails the hand along the seam.
-    const p = clamp01((t.hand.x + W / 2 - 0.15) / (W - 0.15));
+    const p = clamp01((t.hand.x + W / 2 - TEAR.bite) / (W - TEAR.bite));
     // The seam sounds as it tears, under a hand or under the timeline; never on a reset.
     if (p !== t.progress && (t.holding || t.autoRun)) tearProgress(p);
     t.progress = p;
