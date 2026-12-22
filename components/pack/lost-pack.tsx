@@ -38,7 +38,14 @@ export function LostPack() {
             style={{ "--n": n, "--late": Math.abs(n) } as CSSProperties}
           >
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={`/projects/card-${i + 1}.webp`} alt={card.title} width={400} height={559} />
+            <img
+              src={`/projects/card-${i + 1}.webp`}
+              srcSet={`/projects/card-${i + 1}.webp 400w, /projects/card-${i + 1}@2x.webp 504w`}
+              sizes="min(34vw, 27vh, 262px)"
+              alt={card.title}
+              width={400}
+              height={559}
+            />
           </a>
         );
       })}
