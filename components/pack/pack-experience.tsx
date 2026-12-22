@@ -174,8 +174,8 @@ function fetchCardsAhead(): () => void {
   };
 }
 
-// The audio output starts while the pack loads, so the first touch of the
-// seal (the gesture that unlocks sound) does not pay for it mid-tear.
+// Sound gets ready while the pack loads, so the first touch of the pack (the
+// gesture that unlocks it) does not pay for it mid-tear.
 if (typeof window !== "undefined") warmAudio();
 
 /** sessionStorage can throw with cookies blocked; treat that as "not opened". */
@@ -875,9 +875,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   useEffect(() => {
     const arm = () => unlockSound();
     window.addEventListener("pointerdown", arm, { capture: true, passive: true });
+    // A finger may start sound only as it lifts; a mouse button as it goes down.
+    window.addEventListener("pointerup", arm, { capture: true, passive: true });
     window.addEventListener("keydown", arm, { capture: true });
     return () => {
       window.removeEventListener("pointerdown", arm, { capture: true });
+      window.removeEventListener("pointerup", arm, { capture: true });
       window.removeEventListener("keydown", arm, { capture: true });
     };
   }, []);
@@ -1699,9 +1702,6 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   // so the hand-over is a cut: a cross-fade would show the still frozen over
   // a pack that has already started to turn.
   const cutToScene = state.phase === "arriving";
-  const settleEarly = () => {
-    if (state.phase === "arriving") dispatch({ type: "ARRIVED" });
-  };
   // The canvas is a React root of its own: it renders what this commit gave
   // it in a task of its own, and Chrome holds such tasks back after a tap
   // until a frame has been drawn, so every tap lost a frame before anything
@@ -1709,6 +1709,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   // the scene still follows everything they set.
   const takeState = useRef<(() => void) | null>(null);
   useEffect(() => takeState.current?.(), [state]);
+  const settleEarly = () => {
+    if (state.phase === "arriving") dispatch({ type: "ARRIVED" });
+  };
 
   return (
     <main
@@ -1842,10 +1845,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 calendar={calendar}
                 calendarRange={calendarRange}
                 onCalendar={onCalendar}
+                takeState={takeState}
                 onLoop={onLoop}
                 onDetailPress={onDetailPress}
                 printDetail={printDetail}
-                takeState={takeState}
                 tooltipRef={tooltip}
                 onHover={onHover}
                 willArrive={arrivePlan}

@@ -16,7 +16,7 @@ import {
 } from "uisfx";
 import { BACK_RATE, gainFor, MASTER, MIX, riffleRate, type Hit } from "./sound-levels";
 import type { PackState } from "./state";
-import { COAST, sealRelease } from "./opening";
+import { COAST, sealGrip, sealRelease } from "./opening";
 import { PACK, TEAR, TIMING } from "./tunables";
 
 export const SOUND = {
@@ -45,7 +45,6 @@ const PACKS: readonly PackName[] = [
 ];
 
 let player: UISFXPlayer | null = null;
-let warming = false;
 let muting = 0;
 
 /** Development only: `?sound=<pack>` auditions another sound pack. */
@@ -64,6 +63,48 @@ function storedChoice(): boolean | null {
   }
 }
 
+let output: AudioContext | null = null;
+const openOutput = (): AudioContext =>
+  (output ??= new AudioContext({ latencyHint: "interactive" }));
+
+/**
+ * What the player renders into and plays through, in place of an AudioContext
+ * of its own: it gives a cue its buffer with no audio output open, so the
+ * cues are ready before the gesture that may open one. The output opens with
+ * the first call that needs it. A buffer at 48 kHz plays right on any output.
+ */
+function lateContext(): AudioContext | undefined {
+  if (typeof AudioContext === "undefined" || typeof AudioBuffer === "undefined") return undefined;
+  const late: Pick<
+    AudioContext,
+    | "sampleRate"
+    | "state"
+    | "currentTime"
+    | "destination"
+    | "createBuffer"
+    | "createBufferSource"
+    | "createGain"
+    | "resume"
+  > = {
+    sampleRate: 48000,
+    get state() {
+      return output?.state ?? "suspended";
+    },
+    get currentTime() {
+      return output?.currentTime ?? 0;
+    },
+    get destination() {
+      return openOutput().destination;
+    },
+    createBuffer: (numberOfChannels, length, sampleRate) =>
+      new AudioBuffer({ numberOfChannels, length, sampleRate }),
+    createBufferSource: () => openOutput().createBufferSource(),
+    createGain: () => openOutput().createGain(),
+    resume: () => openOutput().resume(),
+  };
+  return late as AudioContext;
+}
+
 /** The one player, created on first use in the browser. */
 export function soundPlayer(): UISFXPlayer | null {
   if (typeof window === "undefined") return null;
@@ -72,6 +113,7 @@ export function soundPlayer(): UISFXPlayer | null {
       pack: devPack() ?? SOUND.pack,
       volume: SOUND.volume,
       enabled: storedChoice() ?? SOUND.enabledByDefault,
+      context: lateContext(),
     });
   }
   return player;
@@ -80,22 +122,33 @@ export function soundPlayer(): UISFXPlayer | null {
 let warmed = false;
 
 /**
- * Starts the browser's audio output early, without an AudioContext: a muted
- * blip of silence, which media may play without a gesture. Otherwise
- * Chrome's first AudioContext opens its audio service inside the gesture
- * that unlocks sound, and that press (the first touch of the seal) froze the
- * tear for about 100 ms; after this it costs 1 ms, still 3 ms half a minute
- * later (measured). Nothing is audible and no AudioContext exists before the
- * gesture. Skipped on iOS (its audio session belongs to the visitor's own
- * music) and when the visitor turned sound off.
+ * Everything the first sound needs, made while the pack loads: the gesture
+ * that unlocks sound is the tap that opens the pack, and whatever is left to
+ * it holds the tear back. The cues are rendered ahead (warmCues), and the
+ * browser's audio output is started without a sound:
+ *
+ * - Chrome's first AudioContext opens its audio service, about 100 ms. A
+ *   muted blip of silence, which media may play without a gesture, opens it
+ *   here; the context then costs 1 ms in the gesture, still 3 ms half a
+ *   minute later (measured).
+ * - iOS takes about 30 ms to make one. It is made here and left suspended,
+ *   which plays nothing and leaves the visitor's own music alone; a blip
+ *   would not.
+ *
+ * Nothing at all when the visitor turned sound off.
  */
 export function warmAudio(): void {
   if (typeof window === "undefined" || warmed) return;
   warmed = true;
-  if ((storedChoice() ?? SOUND.enabledByDefault) === false) return;
+  const p = soundPlayer();
+  if (!p || !p.isEnabled()) return;
   const ios =
     /iP(hone|ad|od)/.test(navigator.userAgent) ||
     (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (typeof AudioContext !== "undefined" && typeof AudioBuffer !== "undefined") {
+    if (ios) whenIdle(openOutput);
+    warmCues(p);
+  }
   if (ios) return;
   try {
     // 50 ms of silence: a mono 16-bit WAV at 48 kHz, built here (no file).
@@ -129,6 +182,9 @@ export function warmAudio(): void {
   }
 }
 
+/** When a gesture first unlocked sound (performance.now). */
+let unlockedAt = -Infinity;
+
 /**
  * Call from every trusted gesture. The first one unlocks sound; a later one
  * takes it back after a call, Siri or the lock screen interrupted it (iOS
@@ -138,53 +194,73 @@ export function warmAudio(): void {
 export function unlockSound(): void {
   const p = soundPlayer();
   if (!p || !p.isEnabled()) return;
+  if (unlockedAt < 0) unlockedAt = performance.now();
   p.unlock()
     .then((ok) => {
-      if (!ok || warming) return;
-      warming = true;
-      warmCues(p);
+      if (ok) warmCues(p);
     })
     .catch(() => {});
 }
 
-/**
- * A cue is synthesised on the main thread the first time it plays, which can
- * cost a frame at the very moment it answers. Every cue in the mix is
- * rendered ahead, one per idle moment, once sound is unlocked. On a phone the
- * unlocking gesture is the tap that opens the pack, so all of it landed on
- * the opening (about 100 ms of synthesis here, four times that on a phone):
- * the opening's own cues go first, and the rest wait until it has played.
- */
-function warmCues(p: UISFXPlayer): void {
-  const opening = Object.values(MOMENTS).map((m) => m.hit.cue);
-  const first = Array.from(new Set(opening));
-  const rest = Array.from(new Set(Object.values(MIX).map((h: Hit) => h.cue))).filter(
-    (cue) => !first.includes(cue),
-  );
-  const later = (fn: () => void) => {
-    if (typeof window.requestIdleCallback === "function")
-      window.requestIdleCallback(fn, { timeout: 500 });
-    else setTimeout(fn, 50);
-  };
-  const run = (queue: CueName[], then?: () => void) => {
-    const next = () => {
-      const cue = queue.shift();
-      if (!cue) return then?.();
-      p.preload([cue])
-        .catch(() => {})
-        .finally(() => later(next));
-    };
-    later(next);
-  };
-  run(first, () => setTimeout(() => run(rest), WARM_REST_AFTER_MS));
+function whenIdle(fn: () => void): void {
+  if (typeof window.requestIdleCallback === "function")
+    window.requestIdleCallback(fn, { timeout: 500 });
+  else setTimeout(fn, 50);
 }
 
-/** The opening lasts about four seconds from its first gesture; the other cues are rendered after it. */
-const WARM_REST_AFTER_MS = 5000;
+let warming = false;
+
+/**
+ * A cue is synthesised on the main thread the first time it plays, which can
+ * cost a frame at the very moment it answers (2 to 12 ms each here, four
+ * times that on a slow phone). Every cue in the mix is rendered ahead, one
+ * per idle moment, the opening's own first. Should the first tap come before
+ * they are done, the others wait until the opening has played.
+ */
+function warmCues(p: UISFXPlayer): void {
+  if (warming) return;
+  warming = true;
+  const opening = new Set<CueName>([
+    ...Object.values(MOMENTS).map((m) => m.hit.cue),
+    MIX.fall.cue,
+    MIX.settle.cue,
+    MIX.settleClick.cue,
+  ]);
+  const queue = Array.from(
+    new Set<CueName>([...Array.from(opening), ...Object.values(MIX).map((h: Hit) => h.cue)]),
+  );
+  const next = () => {
+    const cue = queue[0];
+    if (!cue) return;
+    const wait = opening.has(cue) ? 0 : unlockedAt + OPENING_MS - performance.now();
+    if (wait > 0) {
+      setTimeout(next, wait);
+      return;
+    }
+    queue.shift();
+    p.preload([cue])
+      .catch(() => {})
+      .finally(() => whenIdle(next));
+  };
+  whenIdle(next);
+}
+
+/** The opening lasts about four seconds from its first gesture. */
+const OPENING_MS = 5000;
+
+/**
+ * Until the first tap or key the browser keeps the output silent, and a cue
+ * started then is not lost: it waits, and sounds when the output opens. On
+ * iPhones a drag does not count, so a pack torn open by hand saved its whole
+ * score up for the next tap, all at once. A cue is heard in its moment or not
+ * at all.
+ */
+const mayBeHeard = (): boolean =>
+  output?.state === "running" || navigator.userActivation?.hasBeenActive !== false;
 
 function playSound(cue: CueName, options?: PlayOptions): void {
   const p = soundPlayer();
-  if (!p || !p.isEnabled()) return;
+  if (!p || !p.isEnabled() || !mayBeHeard()) return;
   try {
     p.play(cue, options);
   } catch {
@@ -483,10 +559,16 @@ export function scorePutBack(tl: Scorable, landAt: number): void {
  */
 export function previewOpening(putAway: Parameters<typeof scorePutAway>[1]): void {
   resetSeam();
-  const edge = PACK.width / (PACK.width / 2 + TEAR.handEnd.x);
-  const run = sealRelease(TIMING.autoTear, edge, true) * 1000;
+  const from = sealGrip(TIMING.autoTear, TEAR.handEnd.x).target;
+  /** When the hand passes `p` of the seam. */
+  const passes = (p: number) => {
+    const x = -PACK.width / 2 + TEAR.bite + (PACK.width - TEAR.bite) * p;
+    const k = Math.max(0, (x - from) / (TEAR.handEnd.x - from));
+    return sealRelease(TIMING.autoTear, k, true);
+  };
+  const run = passes(1) * 1000;
   for (let i = 1; i < SEAM.steps; i++) {
-    const at = sealRelease(TIMING.autoTear, (edge * i) / SEAM.steps, true);
+    const at = passes(i / SEAM.steps);
     setTimeout(() => tearProgress(i / SEAM.steps), at * 1000);
   }
   const tl: Scorable = {
