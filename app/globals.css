@@ -795,10 +795,18 @@ html[data-pack-skip] .pack-dealing {
   .pack-page[data-sheet] {
     --sheet-away: 0 calc(100lvh + 48px);
     opacity: 1;
-    box-shadow:
-      0 -1px 0 #1821170d,
-      0 -14px 44px -12px #1821172e;
     transition: translate var(--sheet-ms) cubic-bezier(0.32, 0.72, 0, 1);
+  }
+  /* The shade over its edge is a strip of its own. As a box-shadow it was
+     blurred for the whole length of the page, which kept Safari on a phone
+     from drawing the sheet until most of its slide was over. */
+  .pack-page[data-sheet]::before {
+    content: "";
+    position: absolute;
+    inset: auto 0 100%;
+    height: 36px;
+    background: linear-gradient(to top, #18211724 1px, #18211717 1px, #1821170a 40%, #18211700);
+    pointer-events: none;
   }
   .pack-page[data-sheet][data-presence="entering"],
   .pack-page[data-sheet][data-presence="leaving"] {
