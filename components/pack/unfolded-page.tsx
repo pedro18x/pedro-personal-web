@@ -245,6 +245,7 @@ export function UnfoldedPage({
       style={sheet === null ? undefined : ({ "--sheet-ms": `${sheet}ms` } as CSSProperties)}
       onClickCapture={eatSecondClick}
     >
+      <span className="pack-page-lip" aria-hidden="true" />
       <div className="mx-auto max-w-[48rem] px-5 pb-16 sm:px-6">
         <div
           className={`pack-page-bar sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#f7f8f3] pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] ${MONO_LABEL}`}

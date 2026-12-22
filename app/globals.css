@@ -1186,6 +1186,20 @@ html[data-pack-skip] .pack-dealing {
   z-index: -1;
   background: #f7f8f3;
 }
+/* Paper above the bar. On a phone Safari moves a sticky bar a pixel or two late
+   while the page scrolls, and what passes under it showed in the gap. A bar of
+   its own, not part of the other, so it never stands out above the sheet. */
+.pack-page-lip {
+  position: sticky;
+  top: -16px;
+  z-index: 10;
+  display: block;
+  /* Reaches under the bar, so no seam opens between the two either. */
+  height: 28px;
+  margin-bottom: -28px;
+  background: #f7f8f3;
+  pointer-events: none;
+}
 .pack-page-bar::after {
   content: "";
   position: absolute;
