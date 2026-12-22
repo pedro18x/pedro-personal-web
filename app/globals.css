@@ -82,6 +82,11 @@
     font-optical-sizing: auto;
   }
 
+  /* No single word alone on the last line, where the browser can help it. */
+  p {
+    text-wrap: pretty;
+  }
+
   ::selection {
     background: var(--foreground);
     color: var(--background);
