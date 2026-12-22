@@ -785,6 +785,8 @@ html[data-pack-skip] .pack-dealing {
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default;
+  /* The bar and the project pictures run past the column. */
+  overflow-x: clip;
 }
 /* An arrow at the end of the row is off but keeps its focus (aria-disabled,
    never native disabled: that would drop a keyboard visitor's focus). */
@@ -1129,10 +1131,19 @@ html[data-pack-skip] .pack-dealing {
   animation: none;
   transition: none;
 }
+/* The bar reaches the window's edges: the project pictures are wider than the
+   column and pass under it. */
+.pack-page-bar::before {
+  content: "";
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
+  z-index: -1;
+  background: #f7f8f3;
+}
 .pack-page-bar::after {
   content: "";
   position: absolute;
-  inset: 100% 0 auto 0;
+  inset: 100% calc(50% - 50vw) auto;
   height: 14px;
   background: linear-gradient(#f7f8f3, rgba(247, 248, 243, 0));
   pointer-events: none;
@@ -1289,102 +1300,242 @@ html[data-pack-skip] .pack-dealing {
   }
 }
 
-/* Small illustrated prints in the timeline's date column. */
+/* The projects on the Work page: a large print each, moved by the page's own
+   scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. */
 .project-entry {
-  display: grid;
-  grid-template-columns: 10.5rem minmax(0, 1fr);
-  gap: 1.5rem;
-  align-items: center;
   position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
 }
 .project-link::after {
   content: "";
   position: absolute;
   inset: 0;
 }
-.project-print {
-  grid-area: 1 / 1;
-  width: 9.5rem;
-  aspect-ratio: 10 / 7;
-  background: #fffefa;
-  transform: rotate(-3deg);
-  border-radius: 4px;
-  box-shadow:
-    0 0 0 1px #18211712,
-    0 7px 14px -8px #18211755;
+.project-link > [aria-hidden] {
+  display: inline-block;
+  transition: transform 260ms var(--ease-strong);
 }
-.project-entry:nth-child(even) .project-print {
-  transform: rotate(3deg);
+.project-entry:is(:hover, :focus-within) .project-link > [aria-hidden] {
+  transform: translate(2px, -2px);
 }
-.project-fan {
+.project-figure {
+  --p: 0;
+  --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.72'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
+  position: relative;
+  width: min(100vw - 48px, 64rem);
+  left: 50%;
+  translate: -50%;
+  aspect-ratio: 16 / 9;
+  overflow: clip;
+  border-radius: 14px;
+  outline: 1px solid #18211714;
+  outline-offset: -1px;
+  container-type: inline-size;
+  user-select: none;
+}
+.project-figure img {
+  max-width: none;
+}
+/* No scrolling to follow: the picture stands finished. */
+@media (prefers-reduced-motion: reduce), (scripting: none) {
+  .project-figure {
+    --p: 1;
+  }
+}
+
+.figure-dive,
+.figure-dive img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  background: #3f6b2c;
+}
+.figure-dive img {
+  background: none;
+  object-fit: cover;
+  /* The one point the whole dive turns around, on the wide cut of the map. */
+  transform-origin: 89.838% 51.167%;
+  will-change: transform, opacity;
+}
+.figure-dive picture:not(:first-child) img {
+  visibility: hidden;
+}
+
+.figure-ruling {
+  background: var(--grain), #34356f;
+  background-blend-mode: overlay;
   display: grid;
   place-items: center;
-  background: transparent;
-  box-shadow: none;
 }
-.project-fan img {
-  grid-area: 1/1;
-  width: 43%;
-  border: 3px solid #fffefa;
-  border-radius: 5px;
+.ruling-sheet {
+  grid-area: 1 / 1;
+  position: relative;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  width: 62cqw;
+  padding: 3.4cqw 3cqw 3.4cqw 5cqw;
+  background: #fffdf6;
+  border-radius: 3px;
   box-shadow:
-    0 0 0 1px #18211718,
-    0 6px 8px -4px #1821174a;
-  transform-origin: 50% 100%;
+    0 1px 1px #14143a33,
+    0 1.6cqw 3.4cqw -1cqw #14143a99;
+  transform: translateY(calc((1 - min(var(--p) * 2.4, 1)) * 16cqw))
+    rotate(calc(-1.4deg - (1 - min(var(--p) * 2.4, 1)) * 3deg));
 }
-.project-fan img:nth-child(1) {
-  transform: translate(-24%, 3%) rotate(-16deg);
+.ruling-sheet[data-under] {
+  height: 46cqw;
+  background: #dcd8ea;
+  transform: translate(1.6cqw, calc((1 - min(var(--p) * 2, 1)) * 24cqw + 1cqw)) rotate(3.2deg);
 }
-.project-fan img:nth-child(2) {
-  z-index: 1;
-  transform: translateY(-5%);
+.ruling-sheet ol {
+  font:
+    400 2.35cqw / 1 Charter,
+    "Iowan Old Style",
+    "Source Serif 4",
+    Georgia,
+    serif;
+  letter-spacing: -0.01em;
+  color: #22233c;
 }
-.project-fan img:nth-child(3) {
-  transform: translate(24%, 3%) rotate(16deg);
+.ruling-sheet li {
+  height: 5.3cqw;
+  display: flex;
+  align-items: center;
+  white-space: nowrap;
 }
-.project-fan {
-  pointer-events: none;
+.ruling-words {
+  position: relative;
+  isolation: isolate;
 }
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .project-print,
-  .project-fan img {
-    transition: transform 280ms var(--ease-strong);
-  }
-  .project-entry:hover .project-print {
-    transform: translateY(-3px);
-  }
-  .project-entry:hover .project-fan img:first-child {
-    transform: translate(-30%, 3%) rotate(-23deg);
-  }
-  .project-entry:hover .project-fan img:last-child {
-    transform: translate(30%, 3%) rotate(23deg);
-  }
+.ruling-sheet li[data-ink] .ruling-words::before {
+  content: "";
+  position: absolute;
+  inset: -0.24em -0.38em -0.2em;
+  z-index: -1;
+  background: var(--ink);
+  border-radius: 0.5em 0.18em 0.42em 0.22em / 0.3em 0.5em 0.24em 0.46em;
+  --t: clamp(0, (var(--p) - var(--from)) / 0.07, 1);
+  clip-path: inset(0 calc(100% - var(--t) * 100%) 0 0);
+}
+/* From the end of the marked words to where the tie turns. */
+.ruling-sheet li[data-ink]::after {
+  content: "";
+  flex: 1;
+  height: max(2px, 0.42cqw);
+  margin-left: 0.3em;
+  background: var(--ink);
+  transform-origin: 0 50%;
+  --t: clamp(0, (var(--p) - var(--from) - 0.065) / 0.025, 1);
+  transform: scaleX(var(--t));
+}
+.ruling-sheet li[data-back] .ruling-words::before {
+  --t: clamp(0, (var(--p) - var(--from) - 0.165) / 0.07, 1);
+  clip-path: inset(0 0 0 calc(100% - var(--t) * 100%));
+}
+.ruling-sheet li[data-back]::after {
+  transform-origin: 100% 50%;
+  --t: clamp(0, (var(--p) - var(--from) - 0.145) / 0.025, 1);
+}
+[data-ink="sun"] {
+  --ink: #ffd84d;
+}
+[data-ink="sea"] {
+  --ink: #8fd3ea;
+}
+[data-ink="coral"] {
+  --ink: #ff9d80;
+}
+.ruling-ties {
+  /* As tall as the sentences beside it, never as its own drawing would like. */
+  contain: size;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.ruling-ties path {
+  stroke: var(--ink);
+  stroke-width: max(2px, 0.42cqw);
+  stroke-dasharray: 1 1;
+  --t: clamp(0, (var(--p) - var(--from) - 0.085) / 0.065, 1);
+  stroke-dashoffset: calc(1 - var(--t));
+}
+/* Pointing at a sentence leaves only its pair inked. */
+.ruling-ties path,
+.ruling-sheet li::after,
+.ruling-words::before {
+  opacity: var(--dim, 1);
+  transition: opacity 180ms;
+}
+.figure-ruling[data-pair="0"] [data-pair]:not([data-pair="0"]),
+.figure-ruling[data-pair="1"] [data-pair]:not([data-pair="1"]),
+.figure-ruling[data-pair="2"] [data-pair]:not([data-pair="2"]) {
+  --dim: 0.16;
+}
+
+.figure-pack {
+  background: var(--grain), #f4c83f;
+  background-blend-mode: overlay;
+}
+.figure-pack > img {
+  position: absolute;
+  height: auto;
+}
+.figure-pouch {
+  width: 54cqw;
+  left: 23cqw;
+  top: 13.5cqw;
+}
+.figure-card {
+  --t: clamp(0, (var(--p) - 0.08 - var(--late) * 0.05) / 0.72, 1);
+  --up: calc(var(--t) * (2 - var(--t)));
+  width: 19cqw;
+  left: 40.5cqw;
+  top: 19cqw;
+  transform-origin: 50% 128%;
+  transform: translateX(calc(var(--n) * var(--up) * 11.5cqw))
+    rotate(calc(var(--n) * var(--up) * 9deg)) translateY(calc(var(--up) * -11cqw));
+  filter: drop-shadow(0 0.5cqw 0.7cqw #5a3a0a55);
 }
 @media (max-width: 639px) {
   .project-entry {
-    grid-template-columns: minmax(0, 1fr) 25%;
-    gap: 10px 14px;
+    gap: 16px;
   }
-  .project-entry > div {
-    display: contents;
-  }
-  .project-print {
-    grid-area: 1 / 2 / 3 / 3;
+  .project-figure {
     width: 100%;
+    left: 0;
+    translate: none;
+    aspect-ratio: 4 / 5;
+    border-radius: 10px;
   }
-  .project-entry h3 {
-    grid-area: 1 / 1;
-    align-self: end;
+  .figure-dive img {
+    transform-origin: 83.339% 51.331%;
   }
-  .project-entry p:first-of-type {
-    grid-area: 2 / 1;
-    align-self: start;
-    margin-top: 0;
-    letter-spacing: 0.07em;
+  .ruling-sheet {
+    width: 89cqw;
+    padding: 7cqw 3cqw 7cqw 6cqw;
   }
-  .project-entry p:last-of-type {
-    grid-column: 1/-1;
-    margin-top: 0;
+  .ruling-sheet[data-under] {
+    height: 98cqw;
+  }
+  .ruling-sheet ol {
+    font-size: 4.05cqw;
+  }
+  .ruling-sheet li {
+    height: 12cqw;
+  }
+  .figure-pouch {
+    width: 96cqw;
+    left: 2cqw;
+    top: 36cqw;
+  }
+  .figure-card {
+    width: 33cqw;
+    left: 33.5cqw;
+    top: 48cqw;
+    transform: rotate(calc(var(--n) * var(--up) * 16deg)) translateY(calc(var(--up) * -23cqw));
   }
 }
 /* The contact form on the paper page: fields need an edge on paper. */

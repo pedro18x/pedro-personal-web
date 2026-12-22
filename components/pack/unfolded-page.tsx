@@ -10,7 +10,7 @@ import {
   workEntries,
   type TimelineEntry,
 } from "@/lib/content";
-import { ProjectPrint } from "./project-print";
+import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import type { DetailRoute } from "@/lib/pack/routes";
@@ -327,29 +327,38 @@ export function UnfoldedPage({
                 <Section label="Projects">
                   {projects.map((item) => (
                     <article key={item.name} className="project-entry">
-                      <ProjectPrint kind={item.art} />
-                      <div>
-                        <h3 className="text-[19px] font-medium leading-[1.35] tracking-[-0.025em]">
-                          <a
-                            className="project-link"
-                            href={item.url}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {item.name}
-                            <span
-                              aria-hidden="true"
-                              className="ml-1.5 text-[0.85em] text-[#6a6e69]"
-                            >
-                              ↗
+                      <ProjectFigure kind={item.art} />
+                      <div className={ENTRY_GRID}>
+                        <Meta>
+                          {item.tags.map((tag, k) => (
+                            <span key={tag} className="sm:block">
+                              {k > 0 && <span className="sm:hidden"> · </span>}
+                              {tag}
                             </span>
-                            <span className="sr-only"> (opens in a new tab)</span>
-                          </a>
-                        </h3>
-                        <p className={`mt-1 ${MONO_LABEL}`}>{item.tags.join(" · ")}</p>
-                        <p className="mt-1.5 text-[16px] leading-[1.55] text-[#4d524c]">
-                          {item.description}
-                        </p>
+                          ))}
+                        </Meta>
+                        <div>
+                          <h3 className="text-[22px] font-medium leading-[1.3] tracking-[-0.03em]">
+                            <a
+                              className="project-link"
+                              href={item.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              {item.name}
+                              <span
+                                aria-hidden="true"
+                                className="ml-1.5 text-[0.8em] text-[#6a6e69]"
+                              >
+                                ↗
+                              </span>
+                              <span className="sr-only"> (opens in a new tab)</span>
+                            </a>
+                          </h3>
+                          <p className="mt-1.5 text-balance text-[16px] leading-[1.55] text-[#4d524c]">
+                            {item.description}
+                          </p>
+                        </div>
                       </div>
                     </article>
                   ))}
