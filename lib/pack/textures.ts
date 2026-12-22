@@ -34,7 +34,8 @@ const INK = "#272a29";
  * was about 5:1). Sized for the smallest the hand gets: a card about 200 css px
  * wide on a 1x screen is 0.4 px a unit, so a 12 unit label came out about 5 px
  * tall and pale (Pedro, 2026-11-13: "you cant barely read some of the text";
- * at 14 to 15 units, "text still looks iffy"). The front's labels are 17 to 19.
+ * at 14 to 15 units, "text still looks iffy"). The front's labels are 17 to 19,
+ * the reverse's 16 and its calendar's 15: a phone shows a reverse at 0.66 px a unit.
  */
 const LABEL = "#4c5648";
 
@@ -584,9 +585,21 @@ export function calendarCellCentre(layout: CalendarLayout, week: number, day: nu
   return { u, v };
 }
 
-/** Word-wrap in the current font to `maxWidth`, returning the lines. */
+/**
+ * Word-wrap in the current font to `maxWidth`, returning the lines. A last line
+ * left with a word on its own gets company: the lines are set a little
+ * narrower, never more of them.
+ */
 function wrapLines(ctx: CanvasRenderingContext2D, str: string, maxWidth: number): string[] {
-  return wrap(ctx, str, maxWidth);
+  const lines = wrap(ctx, str, maxWidth);
+  const last = (set: string[]) => ctx.measureText(set[set.length - 1]).width / maxWidth;
+  if (lines.length < 2 || last(lines) > 0.36) return lines;
+  for (let w = maxWidth - 8; w > maxWidth * 0.5; w -= 8) {
+    const set = wrap(ctx, str, w);
+    if (set.length > lines.length) break;
+    if (last(set) > 0.5) return set;
+  }
+  return lines;
 }
 
 /** Where a reverse's printed action lies, as fractions of the card (x right, y down from the top-left). */
@@ -684,29 +697,29 @@ export function drawCardBack(
   // Header: mark and name, collector number and rarity.
   drawMark(ctx, x0, 38, 52, fonts.sans);
   text(ctx, pack.name, x0 + 68, 64, {
-    font: mono(fonts, 13, 500),
+    font: mono(fonts, 16, 500),
     color: INK,
     baseline: "middle",
-    spacing: 1.2,
+    spacing: 0.8,
     upper: true,
   });
-  text(ctx, collectorString(card), x1, 48, {
-    font: mono(fonts, 13, 500),
+  text(ctx, collectorString(card), x1, 45, {
+    font: mono(fonts, 16, 500),
     color: INK,
     align: "right",
     baseline: "top",
-    spacing: 1.2,
+    spacing: 0.8,
   });
   const rw = text(ctx, rarityLabel[card.rarity], x1, 67, {
-    font: mono(fonts, 13, 500),
+    font: mono(fonts, 16, 500),
     color: LABEL,
     align: "right",
     baseline: "top",
-    spacing: 1.2,
+    spacing: 0.8,
     upper: true,
   });
-  text(ctx, rarityMark[card.rarity], x1 - rw - 8, 67, {
-    font: mono(fonts, 12),
+  text(ctx, rarityMark[card.rarity], x1 - rw - 8, 68, {
+    font: mono(fonts, 14),
     color: INK,
     align: "right",
     baseline: "top",
@@ -724,7 +737,7 @@ export function drawCardBack(
     y += 36;
   }
   y += 12;
-  const bodySize = card.id === "interests" ? 18 : 20;
+  const bodySize = 20;
   for (const [pi, para] of card.reverseBody.entries()) {
     if (pi > 0) y += 10;
     for (const line of wrapLines(withFont(ctx, sans(fonts, bodySize)), para, inner)) {
@@ -758,39 +771,39 @@ function drawRows(
   for (const row of rows) {
     const rowTop = y;
     let w = text(ctx, row.title, x0, y + 2, {
-      font: sans(fonts, 20, 500),
+      font: sans(fonts, 21, 500),
       color: INK,
       baseline: "top",
     });
-    text(ctx, row.note, x1, y + 6, {
-      font: mono(fonts, 13),
+    text(ctx, row.note, x1, y + 5, {
+      font: mono(fonts, 16, 500),
       color: LABEL,
       align: "right",
       baseline: "top",
-      spacing: 1,
+      spacing: 0.4,
       upper: true,
     });
     if (row.href) {
       ctx.fillStyle = "rgba(39,42,41,0.45)";
-      ctx.fillRect(x0, y + 25, w, 1);
+      ctx.fillRect(x0, y + 26, w, 1);
       w +=
         5 +
         text(ctx, "↗", x0 + w + 5, y + 4, {
-          font: sans(fonts, 14),
+          font: sans(fonts, 15),
           color: LABEL,
           baseline: "top",
         });
       y += 2;
     }
-    y += 28;
+    y += 30;
     for (const line of row.text
-      ? wrapLines(withFont(ctx, sans(fonts, 18)), row.text, x1 - x0)
+      ? wrapLines(withFont(ctx, sans(fonts, 20)), row.text, x1 - x0)
       : []) {
       w = Math.max(
         w,
-        text(ctx, line, x0, y + 2, { font: sans(fonts, 18), color: "#41483f", baseline: "top" }),
+        text(ctx, line, x0, y + 2, { font: sans(fonts, 20), color: "#41483f", baseline: "top" }),
       );
-      y += 24;
+      y += 26;
     }
     if (row.href)
       links.push({ x: x0 / DW, y: rowTop / DH, w: w / DW, h: (y - rowTop) / DH, href: row.href });
@@ -823,9 +836,9 @@ function drawCalendar(
   let lastLabelX = -Infinity;
   for (const { week, label } of monthLabels(github, range)) {
     const lx = x0 + week * step;
-    if (lx - lastLabelX < 34) continue;
+    if (lx - lastLabelX < 42) continue;
     text(ctx, label, lx, y, {
-      font: mono(fonts, 11),
+      font: mono(fonts, 15, 500),
       color: LABEL,
       baseline: "top",
       spacing: 1,
@@ -833,7 +846,7 @@ function drawCalendar(
     });
     lastLabelX = lx;
   }
-  y += 16;
+  y += 21;
   // Remember where the cells are (card UV space) so the live card can hit-test them.
   calendarLayouts.set(`${card.id}:${range}`, {
     x: x0 / DW,
@@ -854,51 +867,25 @@ function drawCalendar(
       ctx.fill();
     });
   }
-  y += 7 * step + 8;
-  text(ctx, `${github.total} contributions in the last year`, x0, y, {
-    font: mono(fonts, 11),
-    color: LABEL,
-    baseline: "top",
-    spacing: 1.2,
-    upper: true,
-  });
+  y += 7 * step + 9;
+  const label = { font: mono(fonts, 15, 500), color: LABEL, baseline: "top", upper: true } as const;
+  text(ctx, `${github.total} contributions in the last year`, x0, y, { ...label, spacing: 0.4 });
+  y += 21;
+  text(ctx, rangeLabel(github, range), x0, y, { ...label, color: INK, spacing: 0.4 });
   // Legend, right-aligned: less ▢▢▢▢▢ more.
-  const sw = 9;
+  const sw = 11;
   let lx = x1;
-  const moreW = text(ctx, "more", lx, y, {
-    font: mono(fonts, 11),
-    color: LABEL,
-    align: "right",
-    baseline: "top",
-    spacing: 1,
-    upper: true,
-  });
-  lx -= moreW + 6;
+  lx -= text(ctx, "more", lx, y, { ...label, align: "right" }) + 6;
   for (let l = 4; l >= 0; l--) {
     lx -= sw;
     ctx.fillStyle = CALENDAR_INK[l];
     ctx.beginPath();
-    ctx.roundRect(lx, y + 1, sw, sw, 2);
+    ctx.roundRect(lx, y + 1, sw, sw, 2.5);
     ctx.fill();
     lx -= 2;
   }
-  text(ctx, "less", lx - 4, y, {
-    font: mono(fonts, 11),
-    color: LABEL,
-    align: "right",
-    baseline: "top",
-    spacing: 1,
-    upper: true,
-  });
-  y += 15;
-  text(ctx, rangeLabel(github, range), x0, y, {
-    font: mono(fonts, 11),
-    color: INK,
-    baseline: "top",
-    spacing: 1.2,
-    upper: true,
-  });
-  return y + 30;
+  text(ctx, "less", lx - 4, y, { ...label, align: "right" });
+  return y + 34;
 }
 
 /** Seeded pixel field for the pouch (design: seed 7, LCG, 28 px grid, 20 × 25 cells). */
