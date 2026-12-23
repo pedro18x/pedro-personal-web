@@ -1057,6 +1057,12 @@ html[data-pack-skip] .pack-dealing {
 .pack-hand-actions button ~ button {
   animation-delay: 45ms;
 }
+/* What has just come under a mouse that has not moved since its click takes
+   neither the light nor the next click (restMouse in pack-experience). */
+[data-still] .pack-hand-actions button,
+[data-still] .pack-links a {
+  pointer-events: none;
+}
 .pack-pill svg {
   flex: none;
   stroke-width: 1.65;

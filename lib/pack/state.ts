@@ -85,6 +85,13 @@ const clampIndex = (i: number): number => Math.max(0, Math.min(SET_SIZE - 1, i))
 export const initialPackState: PackState = { phase: "loading" };
 
 /**
+ * The face a card picked up from the hand shows. Where the hand holds one card
+ * at a time its picture is already read there, so it turns to its words as it
+ * comes up; in the wide hand the picture comes close first.
+ */
+export const pickSide = (oneCard: boolean): Side => (oneCard ? "back" : "front");
+
+/**
  * Pure transition function. Unknown (state, event) pairs return the same
  * state object so callers can detect "nothing happened" by identity.
  */

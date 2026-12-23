@@ -76,7 +76,7 @@ import {
 } from "@/lib/pack/layout";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
 import { ensureSpin, packFacing, spinBy } from "@/lib/pack/spin";
-import type { PackEvent, PackState } from "@/lib/pack/state";
+import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
 import { loopKite, onSail, skyAt } from "@/lib/pack/kite";
 import {
@@ -2088,7 +2088,12 @@ function SceneContent({
             sw.lastT = e.timeStamp;
           }
           const last = rig.cards.length - 1;
-          let at = sw.from - gestureDelta(cg.g).dx / stepPx;
+          // The first card goes with the finger; the ones after it take more
+          // of a pull, so an ordinary wide swipe brings the next card and not
+          // the one after.
+          const went = -gestureDelta(cg.g).dx / stepPx;
+          const extra = Math.max(0, Math.abs(went) - 1) * (1 - HAND.farther);
+          let at = sw.from + went - Math.sign(went) * extra;
           const past = at < 0 ? -at : at > last ? at - last : 0;
           if (past > 0) {
             const give = HAND.overdrag * (1 - Math.exp(-past / HAND.overdrag));
@@ -2158,7 +2163,7 @@ function SceneContent({
       // The card that is highlighted is the card a tap picks: same owner, same
       // index (handOwner). Released over another card, the tap picks nothing.
       if (handOwner(e, hovered.current) !== i) return;
-      dispatch({ type: "PICK", index: i });
+      dispatch({ type: "PICK", index: i, side: pickSide(oneCardHand(vp.current)) });
     },
     [dispatch, suppressor, rig, settleHand, invalidate],
   );

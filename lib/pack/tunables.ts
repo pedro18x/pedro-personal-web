@@ -617,6 +617,8 @@ export const HAND = {
   flipSnapMin: 0.2,
   /** How far past either end a phone's fan can be pulled, in cards. */
   overdrag: 0.5,
+  /** Beyond the next card, how much of the finger's travel the fan still takes. */
+  farther: 0.4,
   /** Milliseconds for a fan caught mid-step to come under the finger. */
   grabEase: 70,
   /** Degrees a card in a phone's fan gives under a finger, at its edge (the open card leans TILT.card). */

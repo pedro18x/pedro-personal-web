@@ -32,6 +32,7 @@ import {
   indexForRoute,
   initialPackState,
   packReducer,
+  pickSide,
   type EventVia,
   type PackState,
 } from "@/lib/pack/state";
@@ -835,9 +836,19 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       },
     };
   };
+  /**
+   * A click that brings other words under the mouse: they neither light up nor
+   * take a click until the mouse moves, so a second click never undoes the
+   * first. Only the mouse rests anywhere; a finger's next tap is always meant.
+   */
+  const restMouse = useCallback(() => {
+    if (lastInput.current === "pointer" && lastPress.current.mouse && stage.current)
+      stage.current.dataset.still = "";
+  }, []);
   /** A pointer press that swaps the bottom row. Enter and Space (detail 0) are never stamped. */
   const stampSwap = (e: React.MouseEvent<HTMLElement>) => {
     if (e.detail === 0) return;
+    restMouse();
     swapPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
     holdPressed(e);
   };
@@ -1088,6 +1099,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   );
   // The last kind of input, so moved focus draws a ring only for keyboards.
   const lastInput = useRef<"pointer" | "keyboard">("pointer");
+  /** Where the last press was, on the screen, and whether a mouse made it (see restMouse). */
+  const lastPress = useRef({ mouse: false, x: 0, y: 0 });
   useLayoutEffect(() => {
     if (wasKeyed()) lastInput.current = "keyboard";
     const leave = () => noteKeyed(lastInput.current === "keyboard");
@@ -1258,8 +1271,18 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
             }
           : null;
     };
+    const onMove = (e: PointerEvent) => {
+      const { x, y } = lastPress.current;
+      // Chrome also sends moves of nothing when what is under the mouse changes.
+      if (
+        stage.current?.dataset.still !== undefined &&
+        Math.hypot(e.screenX - x, e.screenY - y) > 3
+      )
+        delete stage.current.dataset.still;
+    };
     const onPointer = (e: PointerEvent) => {
       lastInput.current = "pointer";
+      lastPress.current = { mouse: e.pointerType === "mouse", x: e.screenX, y: e.screenY };
       // A press on the control that shows the ring leaves it on through the
       // click, so the copy its row leaves keeps it too.
       if (!(e.target instanceof Node && focusRing.current?.el.contains(e.target)))
@@ -1287,11 +1310,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       noteHover();
     };
     window.addEventListener("pointerdown", onPointer, true);
+    window.addEventListener("pointermove", onMove, { capture: true, passive: true });
     window.addEventListener("keydown", onKey, true);
     window.addEventListener("focusin", noteRing, true);
     window.addEventListener("click", noteHover, true);
     return () => {
       window.removeEventListener("pointerdown", onPointer, true);
+      window.removeEventListener("pointermove", onMove, true);
       window.removeEventListener("keydown", onKey, true);
       window.removeEventListener("focusin", noteRing, true);
       window.removeEventListener("click", noteHover, true);
@@ -1332,6 +1357,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const underAt = useRef(-Infinity);
   const onPageReturn = useCallback(() => {
+    restMouse();
     if (window.history.state?.packUnder) {
       // Once: a second press while the page under this one loads would go back past it.
       if (performance.now() - underAt.current < 3000) return;
@@ -1350,7 +1376,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     }
     if (cardsDrawn.current || sheetUp.current) dispatch({ type: "REFOLD", via: keyed() });
     else router.push(HOME_ROUTE);
-  }, [initialRoute, keyed, router]);
+  }, [initialRoute, keyed, restMouse, router]);
   const onPageSwap = useCallback((route: DetailRoute) => dispatch({ type: "UNFOLD", route }), []);
 
   // The hand's and the open card's hints would otherwise
@@ -2241,6 +2267,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
               onClick={(event) => {
                 if (onSwapSpot(event)) return;
                 openedByButton.current = true;
+                if (event.detail > 0) restMouse();
                 if (state.phase === "arriving") {
                   openQueued.current = true;
                   dispatch({ type: "ARRIVED" });
@@ -2266,7 +2293,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                     cardButtons.current[i] = el;
                   }}
                   aria-label={`Pick up ${card.title}, ${rarityLabel[card.rarity]}`}
-                  onClick={() => dispatch({ type: "PICK", index: i, via: keyed() })}
+                  onClick={() =>
+                    dispatch({ type: "PICK", index: i, side: pickSide(narrow), via: keyed() })
+                  }
                   onFocus={() => dispatch({ type: "FOCUS", index: i, via: "keyboard" })}
                 >
                   {card.title}
@@ -2340,7 +2369,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
               onClick={(e) => {
                 if (onSwapSpot(e)) return;
                 stampSwap(e);
-                dispatch({ type: "PICK", index: state.focus, via: keyed() });
+                dispatch({
+                  type: "PICK",
+                  index: state.focus,
+                  side: pickSide(narrow),
+                  via: keyed(),
+                });
               }}
             >
               Pick up
@@ -2556,7 +2590,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
               <button
                 type="button"
                 className="press pack-tool pack-fade-in-place"
-                onClick={leaveList}
+                onClick={(e) => {
+                  if (e.detail > 0) restMouse();
+                  leaveList();
+                }}
               >
                 <ArrowLeft size={15} aria-hidden="true" />
                 Back to the pack
