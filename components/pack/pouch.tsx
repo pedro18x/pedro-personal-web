@@ -16,6 +16,7 @@ import {
 import { linksSettled } from "@/lib/pack/compile";
 import { lowPowerDevice } from "@/lib/pack/layout";
 import { leafShader, leafSpot, leafUniforms } from "@/lib/pack/leaves";
+import { printShader, printUniforms } from "@/lib/pack/print-wind";
 import { tearY, type Rig } from "@/lib/pack/rig";
 import { LEAVES, PACK, TEAR } from "@/lib/pack/tunables";
 import { tearProgress } from "@/lib/pack/sound";
@@ -489,8 +490,18 @@ export function Pouch({
   const sealSweep = useRef({ value: 0 });
 
   useEffect(() => {
-    mats.front.onBeforeCompile = (shader) => filmPatch(shader, false);
-    mats.front.customProgramCacheKey = () => "pouch-front-film";
+    mats.front.onBeforeCompile = (shader) => {
+      filmPatch(shader, false);
+      // The wind in the picture: the lid's own sheet has only sky on it.
+      Object.assign(shader.uniforms, printUniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\n${printShader()}`)
+        .replace(
+          "#include <map_fragment>",
+          THREE.ShaderChunk.map_fragment.replace("vMapUv", "printAt( vMapUv )"),
+        );
+    };
+    mats.front.customProgramCacheKey = () => "pouch-front-film-wind";
     mats.front.needsUpdate = true;
     mats.back.onBeforeCompile = (shader) => filmPatch(shader, true);
     mats.back.customProgramCacheKey = () => "pouch-back-film";

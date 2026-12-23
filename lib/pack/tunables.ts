@@ -410,6 +410,19 @@ export const LEAVES = {
   ],
 };
 
+/** The wind in the wrapper's picture (lib/pack/print-wind.ts). Lengths in thousands of the print's pixels: 1 is 5 cm. */
+export const PRINT_WIND = {
+  /** Seconds for the wind to get up once the pack is there, and to drop as it opens. */
+  rise: 2.2,
+  drop: 0.4,
+  /** The kite's swing about the hands and its own rock (radians), and its pull along the string. */
+  kite: { swing: 0.05, rock: 0.08, pull: 0.012 },
+  tail: 0.024,
+  water: 0.02,
+  wash: 0.011,
+  grass: 0.02,
+};
+
 /** Depth in the cards' pictures as they turn (lib/pack/art-depth.ts). */
 export const DEPTH = {
   /**

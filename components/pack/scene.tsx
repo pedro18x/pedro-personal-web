@@ -34,6 +34,7 @@ import {
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
 import { frondTexture, leafUniforms } from "@/lib/pack/leaves";
+import { kiteAt, printUniforms } from "@/lib/pack/print-wind";
 import { SHADE_OVER } from "./list-transition";
 import { castOnStage, castUniforms } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
@@ -99,6 +100,7 @@ import {
   IDLE,
   LEAVES,
   PACK,
+  PRINT_WIND,
   PUT_AWAY,
   SPIN,
   TEAR,
@@ -985,14 +987,18 @@ function Leaves({
   on,
   phase,
   still,
+  paused,
   rig,
 }: {
   on: boolean;
   phase: PackState["phase"];
   still: boolean;
+  /** The visitor has stopped the art: the wind waits with it. */
+  paused: boolean;
   rig: Rig;
 }) {
   const shown = useRef(0);
+  const wind = useRef(0);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
@@ -1010,13 +1016,26 @@ function Leaves({
     return () => {
       leafUniforms.uFrond.value = null;
       leafUniforms.uLeaves.value = shown.current = 0;
+      printUniforms.uPrintWind.value = wind.current = 0;
       texture.dispose();
     };
   }, [on, invalidate]);
   useFrame((_, delta) => {
     if (!leafUniforms.uFrond.value) return;
     const dt = Math.min(delta, 0.05);
-    if (!still) leafUniforms.uLeafTime.value += dt;
+    if (!still && !paused) {
+      leafUniforms.uLeafTime.value += dt;
+      // The same wind in the wrapper's picture. It drops as the pack opens:
+      // the picture is as printed when the cards take it over.
+      const blows = phase === "sealed" || phase === "tearing" ? 1 : 0;
+      const w = printUniforms.uPrintWind;
+      const most = dt / (blows > w.value ? PRINT_WIND.rise : PRINT_WIND.drop);
+      const eased = Math.min(1, Math.max(0, wind.current + Math.sign(blows - wind.current) * most));
+      wind.current = eased;
+      w.value = eased * eased * (3 - 2 * eased);
+      printUniforms.uPrintTime.value += dt;
+      kiteAt(printUniforms.uPrintTime.value, printUniforms.uPrintKite.value);
+    }
     const to = LEAVES.shows[phase];
     const d = to - shown.current;
     if (d !== 0) {
@@ -2612,7 +2631,13 @@ function SceneContent({
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
       <Wall rig={rig} />
-      <Leaves on={afterReady} phase={state.phase} still={reducedMotion} rig={rig} />
+      <Leaves
+        on={afterReady}
+        phase={state.phase}
+        still={reducedMotion}
+        paused={artPaused}
+        rig={rig}
+      />
       <Choreographer
         state={state}
         dispatch={dispatch}
