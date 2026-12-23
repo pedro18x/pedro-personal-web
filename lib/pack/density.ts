@@ -1,7 +1,9 @@
 /**
  * How many pixels the scene is drawn at per CSS pixel. A phone's screen has
  * three; drawn at half of that, the print on an open card is visibly softer
- * than the page's own type beside it. So the scene starts where nearly every
+ * than the page's own type beside it. A plain monitor has one: drawn at that,
+ * small type on the pack breaks up and its cut edges step, where two drawn
+ * for each one shown come out clean. So the scene starts where nearly every
  * device keeps up, goes a step finer once a run of frames has come in on
  * time, and a step coarser when they do not. It only ever goes back once: a
  * device that was too slow for a step is not asked again.
@@ -23,9 +25,12 @@ export interface Density {
 
 export function createDensity(screen: number, phone: boolean): Density {
   const native = Math.max(1, screen);
-  const steps = [...new Set((phone ? [1.5, 2, 2.5] : [1, 1.5, 2]).map((s) => Math.min(s, native)))];
-  // A computer starts at its best and can only go down from there.
-  let at = phone ? Math.min(1, steps.length - 1) : steps.length - 1;
+  const own = Math.min(2, native);
+  const steps = phone
+    ? [...new Set([1.5, 2, 2.5].map((s) => Math.min(s, native)))]
+    : [...new Set([1, 1.5, 2, own])].sort((a, b) => a - b);
+  // A computer starts at its screen's own density.
+  let at = phone ? Math.min(1, steps.length - 1) : steps.indexOf(own);
   let top = steps.length - 1;
   let frames = 0;
   let late = 0;
