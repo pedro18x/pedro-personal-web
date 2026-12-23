@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { Bow } from "@/components/pack/sky";
 
 // A pulse travels down the tail. The first segment of the line is always
 // level, even while the sail is moving or a second phone is held alongside.
@@ -12,7 +13,6 @@ const bows = [
 ];
 const wave = (seconds: number) =>
   seconds < 0 ? 0 : Math.sin(seconds * 5.3) * Math.exp(-seconds * 1.4);
-const tie = "M0 0L-15 -8L-12 0L-17 7L-1 2L18 9L14 1L17 -7Z";
 export function Wind({ joined, hidden }: { joined: boolean; hidden: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
   useEffect(() => {
@@ -80,20 +80,18 @@ export function Wind({ joined, hidden }: { joined: boolean; hidden: boolean }) {
   }, [hidden, joined]);
   return (
     <svg ref={svg} viewBox="0 0 504 704" width="100%" height="100%" aria-hidden>
-      <g fill="none" stroke="#4f244f" strokeWidth="2" strokeLinecap="round">
+      <g fill="none" stroke="var(--ink)" strokeWidth="2" strokeLinecap="round">
         <path data-line d="M-3 352H24C135 352 190 242 290 207" />
         <path data-tail d="M213 327C225 365 118 388 110 463C106 498 120 534 80 561" />
       </g>
-      {bows.map(([x, y, a, s]) => (
+      {bows.map(([x, y, a, s], i) => (
         <g key={y} data-knot transform={`translate(${x},${y}) rotate(${a}) scale(${s})`}>
-          <path d={tie} fill="#4f244f" />
-          <path d="M1 0L13 -4L11 0L14 6ZM-14 4L-12 2L-4 1Z" fill="#995586" />
-          <path d="M-3 -2L1 -2L4 3L-1 3Z" fill="#ffda27" />
+          <Bow filled={i % 2 === 1} />
         </g>
       ))}
       <g data-sail transform="translate(291,201) rotate(32) scale(1.23)">
         <image
-          href="/backs/kite.webp"
+          href="/backs/kite-lit.webp"
           x="-61"
           y="-45"
           width="122"

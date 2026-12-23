@@ -464,7 +464,7 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
     }
     if (shadow.current) {
       // The key light is up and to the right.
-      shadow.current.position.set(px(k.x + 7), py(k.y + 16), 0.006);
+      shadow.current.position.set(px(k.x - 7), py(k.y + 16), 0.006);
       shadow.current.rotation.z = -k.a;
       shadow.current.scale.x = Math.cos(Math.max(-0.5, Math.min(0.5, k.slip * 0.0017)));
       if (bend.d !== 0 || !shadeFlat.current) {

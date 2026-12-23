@@ -22,8 +22,8 @@ export const metadata: Metadata = {
 export default function PostcardPage() {
   return (
     <>
-      <link rel="preload" as="image" href="/kite/coast.webp" fetchPriority="high" />
-      <link rel="preload" as="image" href="/kite/beacon.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href="/kite/coast-lit.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href="/kite/beacon-lit.webp" fetchPriority="high" />
       <Postcard />
     </>
   );

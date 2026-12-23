@@ -451,6 +451,14 @@ const directions: Record<string, Point> = {
   ArrowDown: { x: 0, y: 1 },
 };
 
+/** A bow of the card's own kite (kite.tsx), in the inks around it (--bow, --yellow). */
+export const Bow = ({ filled }: { filled: boolean }) => (
+  <>
+    <path d="M0 0L14.8 7.5V-7.5ZL-14.8 -7.5V7.5Z" fill="var(--bow)" />
+    {filled && <path d="M5.3 0L12.1 3.5V-3.5ZM-5.3 0L-12.1 -3.5V3.5Z" fill="var(--yellow)" />}
+  </>
+);
+
 export function Sky({
   paper,
   lines,
@@ -464,7 +472,7 @@ export function Sky({
   lines: Flight;
   playing: boolean;
   readOnly: boolean;
-  /** Drawn over the card's own print, which stays in view under it, in the inks the lit card has. */
+  /** Drawn over the card's own print, which stays in view under it. */
   onCard?: boolean;
   onStroke: (line: Point[]) => void;
   onEnd: () => void;
@@ -639,7 +647,7 @@ export function Sky({
           <image
             data-gulls=""
             y="396"
-            href={onCard ? "/kite/gulls.webp" : "/kite/coast.webp"}
+            href={onCard ? "/kite/gulls.webp" : "/kite/coast-lit.webp"}
             width="552"
             height={onCard ? (704 * 544) / 1090 : 704}
             preserveAspectRatio="none"
@@ -647,7 +655,7 @@ export function Sky({
           <image
             x="456"
             y="396"
-            href={onCard ? "/kite/beacon-lit.webp" : "/kite/beacon.webp"}
+            href="/kite/beacon-lit.webp"
             width="552"
             height="704"
             preserveAspectRatio="none"
@@ -672,29 +680,10 @@ export function Sky({
         />
         {BOWS.map((at, i) => (
           <g key={at} data-bow="" transform={bowAt(ribbon, at)}>
-            {onCard ? (
-              // The bows of the card's own kite (kite.tsx).
-              <>
-                <path d="M0 0L14.8 7.5V-7.5ZL-14.8 -7.5V7.5Z" fill="var(--bow)" />
-                {i % 2 === 1 && (
-                  <path d="M5.3 0L12.1 3.5V-3.5ZM-5.3 0L-12.1 -3.5V3.5Z" fill="var(--yellow)" />
-                )}
-              </>
-            ) : (
-              <>
-                <path d="M0 0L-15 -8L-12 0L-17 7L-1 2L18 9L14 1L17 -7Z" fill="var(--bow)" />
-                <path d="M-3 -2L1 -2L4 3L-1 3Z" fill="var(--yellow)" />
-              </>
-            )}
+            <Bow filled={i % 2 === 1} />
           </g>
         ))}
-        <image
-          href={onCard ? "/backs/kite-lit.webp" : "/backs/kite.webp"}
-          x="-61"
-          y="-45"
-          width="122"
-          height="167"
-        />
+        <image href="/backs/kite-lit.webp" x="-61" y="-45" width="122" height="167" />
       </g>
       {!readOnly && (
         <g data-cursor="" transform={`translate(${cursor.x} ${cursor.y})`} aria-hidden="true">

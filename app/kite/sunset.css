@@ -1,4 +1,8 @@
 .sunset {
+  /* The inks as the lit card shows them (see postcard.css). */
+  --ink: #5f1262;
+  --bow: #5b105b;
+  --yellow: #f9d855;
   position: relative;
   height: 100dvh;
   min-height: 280px;
@@ -52,7 +56,7 @@
 .shore {
   position: relative;
   flex: 1;
-  background: #fafaf5 center / cover no-repeat;
+  background: #f8f8f4 center / cover no-repeat;
   box-shadow:
     0 1px 3px #2013341a,
     0 5px 10px #20133414,
@@ -68,10 +72,10 @@
   border-radius: inherit;
 }
 .coast {
-  background-image: url(/kite/coast.webp);
+  background-image: url(/kite/coast-lit.webp);
 }
 .beacon {
-  background-image: url(/kite/beacon-joined.webp);
+  background-image: url(/kite/beacon-joined-lit.webp);
   border-radius: 0 4.8% 4.8% 0 / 0 3.44% 3.44% 0;
 }
 .bay[data-side="left"] .beacon,
@@ -114,7 +118,7 @@
   background: center / 100% 100% no-repeat;
 }
 .coast .thread {
-  background-image: url(/kite/spool.webp);
+  background-image: url(/kite/spool-lit.webp);
 }
 .bay[data-side="left"] .coast .thread::after,
 .bay[data-side="right"] .beacon .thread::after {
@@ -124,7 +128,7 @@
   top: calc(50% - 1px);
   width: var(--distance);
   height: 2px;
-  background: #512751;
+  background: var(--ink);
   transition: width var(--travel);
 }
 .bay[data-side="right"] .beacon .thread::after {

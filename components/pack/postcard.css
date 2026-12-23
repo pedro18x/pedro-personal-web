@@ -1,7 +1,10 @@
+/* The inks as the lit card shows them (inksUnderLight in lib/pack/page-picture.ts),
+   so the kite is one print wherever it is flown. The "-lit" pictures and gulls
+   are the same drawings put through it. */
 .flight-table {
-  --ink: #53204e;
-  --bow: #4f244f;
-  --yellow: #ffda27;
+  --ink: #5f1262;
+  --bow: #5b105b;
+  --yellow: #f9d855;
 }
 .postcard {
   position: relative;
@@ -36,7 +39,7 @@
   top: 25%;
   left: 30%;
   transform: translate(-50%, -50%);
-  color: #613b5b;
+  color: #6e3266;
   font-size: clamp(14px, 1.9vmin, 17px);
   letter-spacing: -0.015em;
   pointer-events: none;
@@ -56,7 +59,7 @@
   inset: 0;
   align-items: center;
   justify-content: center;
-  color: #613b5b;
+  color: #6e3266;
   font-size: 14px;
 }
 .flight-paper:focus:not(:focus-visible) {
@@ -90,7 +93,7 @@
   display: block;
   width: 100%;
   aspect-ratio: 1008/1100;
-  background: #f9faf3;
+  background: #f8f8f2;
   border-radius: 4.5% / 4.12%;
   overflow: hidden;
   box-shadow:
@@ -107,7 +110,8 @@
   cursor: crosshair;
 }
 .flight-paper [data-sail] image {
-  filter: drop-shadow(-5px 11px 7px #39143629);
+  /* The light stands up and to the right, as over the cards. The sail lies turned. */
+  filter: drop-shadow(1px 13px 8px #3914362e);
 }
 .flight-actions {
   min-height: 44px;
@@ -120,8 +124,8 @@
   min-width: 96px;
 }
 .flight-actions button:last-child {
-  color: #51254f;
-  border-color: #51254f47;
+  color: var(--ink);
+  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
 }
 @media (max-width: 599px) {
   .flight-table {
@@ -182,11 +186,6 @@
   }
 }
 
-/* Lit as the card's own kite is. */
-.flight-card .flight-paper [data-sail] image {
-  filter: drop-shadow(10px 9px 8px #3914362e);
-}
-
 /* The top of the original card, its edge, the table and the other
    four cards remain in the scene. Only the space below the stamp changes. */
 .flight-card {
@@ -205,13 +204,6 @@
 }
 .flight-card .flight-print[data-ready] {
   visibility: visible;
-}
-/* The inks as the lit card shows them (inksUnderLight in lib/pack/page-picture.ts);
-   gulls, beacon-lit and kite-lit are the same drawings put through it. */
-.flight-card {
-  --ink: #5f1262;
-  --bow: #5b105b;
-  --yellow: #f9d855;
 }
 /* Clean paper over the reverse. It always covers the card's own picture, and
    rises over the words with the sky (--open). */

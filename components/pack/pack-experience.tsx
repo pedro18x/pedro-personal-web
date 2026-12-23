@@ -3007,7 +3007,7 @@ function KiteMark() {
       width="29"
       height="22"
       fill="none"
-      stroke="#562952"
+      stroke="#5f1262"
       strokeLinecap="round"
       strokeLinejoin="round"
       strokeWidth="1.35"
@@ -3015,8 +3015,8 @@ function KiteMark() {
     >
       <path d="M1 20C6 21 13 13 9 11S5 22 16 17Q22 14 22 11" />
       <g transform="rotate(23 24 8)">
-        <path fill="#ffdf35" d="M24 1l6 5-6 10-6-10Z" />
-        <path fill="#562952" d="M24 1l6 5H18l6 10Z" stroke="none" />
+        <path fill="#f9d855" d="M24 1l6 5-6 10-6-10Z" />
+        <path fill="#5f1262" d="M24 1l6 5H18l6 10Z" stroke="none" />
       </g>
     </svg>
   );
