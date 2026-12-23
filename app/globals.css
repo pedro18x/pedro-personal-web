@@ -956,6 +956,13 @@ html[data-pack-skip] .pack-dealing {
 .pack-stage[data-list] .pack-status::before {
   background-size: 100% 100dvh;
 }
+/* The cards on their way back to the hand pass up here too: the paper under the
+   bar lets them through whole. The rows it hid are cut at its edge meanwhile. */
+.pack-stage[data-list="leaving"] .pack-status::before,
+.pack-stage[data-list="leaving"] .pack-status::after {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
 @media (pointer: coarse) {
   .pack-stage[data-list] .pack-status::after {
     mask-image:

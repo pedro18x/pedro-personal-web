@@ -1064,12 +1064,17 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     if (list) {
       list.style.paddingRight = gutter ? `${gutter}px` : "";
       list.style.transform = y ? `translateY(${-y}px)` : "";
+      // The bar gives up its paper at once, for the cards that pass under it
+      // on their way back. The rows it was covering stay out of sight.
+      const bar = document.querySelector(".pack-status")?.getBoundingClientRect().bottom ?? 0;
+      list.style.clipPath = y ? `inset(${y + bar + 12}px 0 0 0)` : "";
     }
     const id = dealing ? undefined : setTimeout(() => setListLeaving(false), 200);
     return () => {
       clearTimeout(id);
       if (list) {
         list.style.transform = "";
+        list.style.clipPath = "";
         list.style.paddingRight = "";
       }
     };
@@ -1995,7 +2000,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       }}
       className="pack-stage relative min-h-[100svh] overflow-x-clip bg-[#f7f8f3] text-[#272a29]"
       data-phase={state.phase}
-      data-list={listDrawn ? "" : undefined}
+      data-list={listLeaving ? "leaving" : listDrawn ? "" : undefined}
     >
       {/* The scene's views have no visible heading; this names the page for
           heading navigation. The list and the pages bring their own. */}
