@@ -2247,6 +2247,18 @@ html[data-arriving] .project-figure img {
   position: absolute;
   max-width: none;
 }
+/* Printed on what lies under it. Its paper is lifted to white, so the page's
+   own stays as it is. */
+.page-stain {
+  position: fixed;
+  z-index: 30;
+  pointer-events: none;
+  mix-blend-mode: multiply;
+  filter: brightness(1.049);
+  opacity: 0;
+  /* Ready before it shows. */
+  will-change: transform, opacity;
+}
 .paper-light {
   position: relative;
   display: flex;

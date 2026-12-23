@@ -10,6 +10,8 @@ import { CARD } from "@/lib/pack/tunables";
 
 interface Flight {
   root: HTMLDivElement;
+  /** The same picture as ink on the page: see .page-stain. */
+  stain: HTMLDivElement;
   /** The header's own picture, hidden while this one stands in for it. */
   header: HTMLImageElement;
   /** Where the header's picture was last seen: a leaving page drops it mid-trip. */
@@ -80,6 +82,7 @@ export function PagePictureFlight({
     f.header.style.visibility = "";
     if (f.words) f.words.style.opacity = "";
     f.root.remove();
+    f.stain.remove();
     flight.current = null;
   };
   useEffect(() => land, []);
@@ -117,8 +120,13 @@ export function PagePictureFlight({
     colour.src = header.currentSrc || header.src;
     place(colour, 0, 0, picture.width, picture.height);
     layer.append(root);
+    const stain = root.cloneNode(false) as HTMLDivElement;
+    stain.classList.add("page-stain");
+    stain.append(colour.cloneNode());
+    layer.before(stain);
     return {
       root,
+      stain,
       header,
       seen,
       inks,
@@ -182,9 +190,14 @@ export function PagePictureFlight({
     // The header's edges are soft: no ink is left under them when it lands.
     f.inks.style.opacity = (1 - smoothstep(e, 0.55, 0.95)).toFixed(3);
     if (f.words) f.words.style.opacity = smoothstep(e, 0.45, 0.95).toFixed(3);
-    f.root.style.opacity = cover.v.toFixed(3);
-    f.root.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round 0 0 ${round}px ${round}px)`;
-    f.root.style.transform = boxToQuad(width * unit, height * unit, quad);
+    // From half way there is only paper underneath. The picture's own paper
+    // goes, so it hides neither the writing nor the palm's shade.
+    const paper = 1 - smoothstep(e, 0.5, 0.86);
+    f.root.style.opacity = (cover.v * paper).toFixed(3);
+    f.stain.style.opacity = paper < 1 ? "1" : "0";
+    f.root.style.clipPath =
+      f.stain.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round 0 0 ${round}px ${round}px)`;
+    f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     // The header's own picture goes once this one has been painted over it.
     if (++f.frames === (trip.to === 1 ? 1 : 2)) f.header.style.visibility = "hidden";
     trip.print = cover.v < 1 ? "shown" : "gone";

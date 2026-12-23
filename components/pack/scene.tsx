@@ -121,6 +121,8 @@ import { usePackTextures } from "./textures-hook";
 const KITE_HOLD_MS = 4000;
 /** How long the art plays on once its fronts are turning or going away. */
 const ART_REST_MS = 900;
+/** Between two draws of the palm alone: as often as the art's own frames. */
+const PALM_DRAW_MS = 1000 / 30;
 
 /** A day on the printed calendar and who chose it. */
 export interface CalendarCell {
@@ -965,8 +967,8 @@ function Wall({ rig }: { rig: Rig }) {
 /**
  * The sun through the palm (lib/pack/leaves.ts): draws the frond once the
  * scene is showing, lets the sun out over the first moments, and moves the
- * wind on. It wakes nothing by itself: the resting pack's sway and the cards'
- * art are what draw the frames it rides on.
+ * wind on. It wakes nothing by itself: the resting pack's sway, the cards'
+ * art and, over a reverse, a clock are what draw the frames it rides on.
  */
 function Leaves({
   on,
@@ -1290,9 +1292,17 @@ function SceneContent({
     }
     if (!showArt) {
       // The front is still in sight for the first half of a turn: the art
-      // goes on until it is not.
-      const turned = setTimeout(rest, ART_REST_MS);
-      return () => clearTimeout(turned);
+      // goes on until it is not. Then the palm is all that moves, and nothing
+      // else draws it while the reverse is read.
+      let palm = 0;
+      const turned = window.setTimeout(() => {
+        rest();
+        if (state.phase === "inspecting") palm = window.setInterval(invalidate, PALM_DRAW_MS);
+      }, ART_REST_MS);
+      return () => {
+        clearTimeout(turned);
+        clearInterval(palm);
+      };
     }
     // One draw for each new frame of the art: the open card's, or the strip's.
     const play = () => {
@@ -1307,7 +1317,7 @@ function SceneContent({
     play();
     document.addEventListener("visibilitychange", play);
     return () => document.removeEventListener("visibilitychange", play);
-  }, [textures.cards, face, showArt, reducedMotion, covered, artPaused, invalidate]);
+  }, [textures.cards, face, showArt, state.phase, reducedMotion, covered, artPaused, invalidate]);
 
   // A page swapped in from another (Write to me, from /work) picks its card too.
   const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
