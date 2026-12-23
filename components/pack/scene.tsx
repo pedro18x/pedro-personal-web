@@ -111,6 +111,7 @@ import {
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
 import { Choreographer, heldCard } from "./choreographer";
+import { besideCard } from "@/lib/pack/page-picture";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
 import { usePackTextures } from "./textures-hook";
@@ -671,6 +672,7 @@ function FrameDriver({
       const g = rig.objects.cards[i];
       if (g) {
         applyPose(g, p);
+        if (i === rig.picture.index) g.position.x += besideCard(rig.picture);
         // The hover's lift, along the card's own tilt (liftAlong).
         const up = liftAlong(p.rz, rig.lift[i].v);
         g.position.x += up.x;

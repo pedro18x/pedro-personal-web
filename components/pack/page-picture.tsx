@@ -19,7 +19,7 @@ interface Flight {
   inks: HTMLCanvasElement;
   colour: HTMLImageElement;
   /** The page's writing, which comes in as the picture clears it. */
-  words: HTMLElement | null;
+  words: Words | null;
   picture: PagePicture;
   /** CSS px per picture px the layer is drawn at. */
   unit: number;
@@ -28,10 +28,47 @@ interface Flight {
   frames: number;
 }
 
+interface Words {
+  root: HTMLElement;
+  /** Each piece of the page, and whether it stands right beside the header's picture. */
+  blocks: { el: HTMLElement; box: DOMRect; beside: boolean }[];
+  from: DOMRect;
+  /** The header, for the line the picture comes to stand on. */
+  line: HTMLElement | null;
+}
+
 const point = new THREE.Vector3();
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
-const headerImage = () => document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
+export const headerImage = () =>
+  document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
+
+/** Px between two boxes; less than none where they overlap. */
+const apart = (a: Edges, b: Edges) =>
+  Math.max(b.left - a.right, a.left - b.right, a.top - b.bottom, b.top - a.bottom);
+
+type Edges = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
+
+/** Writing this close to the picture's place waits for it to land: it would be passed over again. */
+const BESIDE = 28;
+
+/** The title, the intro, the links and the page under them, each to come in by itself. */
+function pageWords(from: DOMRect): Words | null {
+  const root = document.querySelector<HTMLElement>(".pack-page-words");
+  if (!root) return null;
+  const blocks = [
+    ...root.querySelectorAll<HTMLElement>(
+      ".paper-title, .paper-lede, .pack-page-words > div > :not(header)",
+    ),
+  ].map((el) => {
+    // The writing itself, not its column: a short title is clear long before.
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const box = range.getBoundingClientRect();
+    return { el, box, beside: apart(box, from) < BESIDE };
+  });
+  return { root, blocks, from, line: root.querySelector<HTMLElement>(".paper-intro") };
+}
 
 /** The picture's corners on the card, reaching past the card where the picture is wider. */
 function cornersOnCard(picture: PagePicture, scene: HTMLCanvasElement): THREE.Vector3[] {
@@ -80,7 +117,11 @@ export function PagePictureFlight({
     // It arrived as this very picture: the header has no entrance to add.
     f.header.dataset.landed = "";
     f.header.style.visibility = "";
-    if (f.words) f.words.style.opacity = "";
+    if (f.words) {
+      const { root, blocks, line } = f.words;
+      for (const el of [root, ...blocks.map((b) => b.el)]) el.style.opacity = "";
+      line?.style.removeProperty("border-color");
+    }
     f.root.remove();
     f.stain.remove();
     flight.current = null;
@@ -131,7 +172,7 @@ export function PagePictureFlight({
       seen,
       inks,
       colour,
-      words: trip.to === 1 ? document.querySelector<HTMLElement>(".pack-page-words") : null,
+      words: trip.to === 1 ? pageWords(seen) : null,
       picture,
       unit,
       corners: cornersOnCard(picture, inks),
@@ -170,11 +211,16 @@ export function PagePictureFlight({
     const to = f.seen;
     const end = [to.left, to.top, to.right, to.top, to.right, to.bottom, to.left, to.bottom];
     const e = clamp(at.v, 0, 1);
-    const quad = project(mesh, f.corners, camera, size.width, size.height).map((v, i) =>
-      lerp(v, end[i], e),
-    ) as Quad;
     const { width, height, print } = f.picture;
     const { unit } = f;
+    const card = project(mesh, f.corners, camera, size.width, size.height);
+    const quad = card.map((v, i) => lerp(v, end[i], e)) as Quad;
+    // On the way back it is over the card before it is down on it: ahead to
+    // the side, so the paper it belongs to is always under it.
+    if (trip.to === 0) {
+      const ahead = (e - e * e) * (to.right - (card[2] + card[4]) / 2);
+      for (let i = 0; i < 8; i += 2) quad[i] -= ahead;
+    }
     // What the print has past the header's edge is trimmed first. Then the
     // colours come up through the inks, and the card's window opens to the
     // rest of the header's picture, which the print never had.
@@ -183,13 +229,41 @@ export function PagePictureFlight({
     const inset = (past: number) => past * (1 - (past < 0 ? trim : open)) * unit;
     const top = inset(print.y);
     const left = inset(print.x);
-    const right = inset(width - print.x - print.w);
+    let right = inset(width - print.x - print.w);
+    if (trip.to === 0) {
+      // The print's right edge is the card's: nothing hangs past it.
+      const l = (quad[0] + quad[6]) / 2;
+      const r = (quad[2] + quad[4]) / 2;
+      const cardL = (card[0] + card[6]) / 2;
+      const cardR = (card[2] + card[4]) / 2;
+      const edge = lerp(cardL, cardR, (print.x + print.w) / width);
+      right = Math.max(right, ((r - edge) / (r - l)) * width * unit);
+    }
     const bottom = inset(height - print.y - print.h);
     const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
     f.colour.style.opacity = smoothstep(e, 0.08, 0.5).toFixed(3);
     // The header's edges are soft: no ink is left under them when it lands.
     f.inks.style.opacity = (1 - smoothstep(e, 0.55, 0.95)).toFixed(3);
-    if (f.words) f.words.style.opacity = smoothstep(e, 0.45, 0.95).toFixed(3);
+    if (f.words) {
+      const { root, blocks, from, line } = f.words;
+      root.style.opacity = smoothstep(e, 0.36, 0.8).toFixed(3);
+      // What is left of the picture on the screen, and the page's scroll since.
+      const px = (quad[2] - quad[0]) / (width * unit);
+      const py = (quad[7] - quad[1]) / (height * unit);
+      const r = quad[2] - right * px;
+      // Its left end is a mist by then: writing reads through that.
+      const l = lerp(quad[0] + left * px, r, 0.14 * open);
+      const t = quad[1] + top * py;
+      const b = quad[7] - bottom * py;
+      const scrolled = to.top - from.top;
+      const home = smoothstep(e, 0.92, 0.995);
+      if (line) line.style.borderColor = `rgb(173 181 174 / ${smoothstep(e, 0.8, 1).toFixed(3)})`;
+      const now = { left: l, right: r, top: t - scrolled, bottom: b - scrolled };
+      for (const { el, box, beside } of blocks) {
+        const clear = beside ? 0 : smoothstep(apart(box, now), -8, 6);
+        el.style.opacity = Math.max(home, clear).toFixed(3);
+      }
+    }
     // From half way there is only paper underneath. The picture's own paper
     // goes, so it hides neither the writing nor the palm's shade.
     const paper = 1 - smoothstep(e, 0.5, 0.86);

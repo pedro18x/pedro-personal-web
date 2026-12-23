@@ -18,6 +18,7 @@ import {
   recededPose,
   stackPose,
   wideDealPose,
+  worldPerPx,
   zoomPose,
   type Pose,
   type Viewport,
@@ -48,7 +49,9 @@ import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
+import { headerImage } from "./page-picture";
 import {
+  CAMERA,
   CARD,
   EASE,
   ENTRANCE,
@@ -108,6 +111,15 @@ declare global {
 }
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
+
+/** How far right of the card's edge the page's header picture ends, world units at the card. */
+function headerBeside(vp: Viewport, card: Pose) {
+  const seen = headerImage()?.getBoundingClientRect();
+  if (!seen?.width || seen.bottom <= 0) return 0;
+  const depth = 1 - card.z / CAMERA.distance;
+  const edge = (seen.right - vp.width / 2) * worldPerPx(vp) * depth;
+  return Math.max(0, edge - card.x - (card.s * CARD.width) / 2);
+}
 
 /** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
 export function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
@@ -267,8 +279,11 @@ export function Choreographer({
     // in after the card stops. A refold cut short by the next move picks the
     // print up at that move's pace, so it never snaps in under a fading page.
     if (state.phase !== "unfolded") {
-      const span = d(0.36);
-      const at = Math.min(0.12, span / 3);
+      // Its picture lands first, where it comes back too: the lines above it
+      // are printed once it has passed them.
+      const under = from?.phase === "unfolded" && !reducedMotion;
+      const span = d(under ? PAGE_TRIP.back : 0.36);
+      const at = under ? span * 0.6 : Math.min(0.12, span / 3);
       rig.ink.forEach((ink) => {
         if (ink.v < 1) timeline.to(ink, { v: 1, duration: span - at, ease: "power1.out" }, at);
       });
@@ -281,10 +296,13 @@ export function Choreographer({
       const home = d(PAGE_TRIP.back);
       if (from?.phase === "unfolded" && !reducedMotion) {
         if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
+        // Whole on the page: the card comes back under it, wherever it stands.
+        if (state.phase === "inspecting" && trip.at.v >= 1)
+          trip.beside.v = headerBeside(vp, heldCard(vp, state));
         timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
         timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
       } else if (trip.at.v > 0 || trip.cover.v > 0) {
-        timeline.to(trip.cover, { v: 0, duration: 0.1, ease: "none" }, 0);
+        timeline.to([trip.cover, trip.beside], { v: 0, duration: 0.1, ease: "none" }, 0);
         timeline.set(trip.at, { v: 0 }, 0.1);
       }
       trip.to = 0;
@@ -1301,6 +1319,7 @@ export function Choreographer({
         trip.index = state.index;
         trip.route = state.route;
         trip.to = 1;
+        timeline.to(trip.beside, { v: 0, duration: 0.12 }, 0);
         if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
         else {
           const wait = reach ? PAGE_TRIP.afterReach : 0;
