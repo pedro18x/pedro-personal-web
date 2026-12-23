@@ -58,11 +58,13 @@ export function fetchCardsAhead(): () => void {
   };
 }
 
-/** The page left behind holds this long at most: after that the loader shows. */
-const CARRY_MS = 1000;
+/** The page left behind holds this long at most once the stage is there: after that the loader shows. */
+const CARRY_MS = 1200;
+/** And this long for the stage itself, on a connection that keeps the link waiting. */
+const CROSS_MS = 6000;
 
 /**
- * A link inside the app from a page of its own (the kite's two) to the cards.
+ * A link inside the app from a page of its own (the kite's two, the 404) to the cards.
  * On a whole page load the root layout reads off the address that the sealed
  * pack is not next; here the link says it, or the pack shows for a moment.
  *
@@ -77,8 +79,9 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   if (!page) return;
   const copy = page.cloneNode(true) as HTMLElement;
   const from = [page, ...page.querySelectorAll("*")];
-  const to = [copy, ...copy.querySelectorAll("*")];
+  const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
   to.forEach((el) => el.removeAttribute("id"));
+  to[from.indexOf(e.currentTarget)].dataset.picked = "";
   copy.inert = true;
   copy.setAttribute("aria-hidden", "true");
   copy.classList.add("page-carry");
@@ -96,11 +99,19 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   for (const a of twins) {
     const at = times.get(place(a, to));
     if (at != null) a.currentTime = at;
+    // An entrance that is over does not play again.
+    else if (!(a as CSSAnimation).animationName.startsWith("page-carry")) a.finish();
   }
-  const since = performance.now();
+  let until = performance.now() + CROSS_MS;
+  let there = false;
   const wait = () => {
-    const { phase } = document.querySelector<HTMLElement>(".pack-stage")?.dataset ?? {};
-    if ((!phase || phase === "loading") && performance.now() - since < CARRY_MS)
+    const stage = document.querySelector<HTMLElement>(".pack-stage");
+    if (stage && !there) {
+      there = true;
+      until = performance.now() + CARRY_MS;
+    }
+    const { phase } = stage?.dataset ?? {};
+    if ((!phase || phase === "loading") && performance.now() < until)
       return requestAnimationFrame(wait);
     copy.dataset.over = "";
     setTimeout(() => copy.remove(), 400);

@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { cards } from "@/lib/cards";
+import { fetchCardsAhead, towardCards } from "./cards-ahead";
 
 /**
  * The pack at the foot of the 404 page, with the five cards coming out of it;
@@ -11,6 +13,7 @@ import { cards } from "@/lib/cards";
 export function LostPack() {
   const box = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
+  useEffect(() => fetchCardsAhead(), []);
 
   useEffect(() => {
     let gone = false;
@@ -29,10 +32,11 @@ export function LostPack() {
       {cards.map((card, i) => {
         const n = i - (cards.length - 1) / 2;
         return (
-          // A whole page load: the first screen reads ?card= before it paints.
-          <a
+          // The card goes on from here: the page holds until the scene has it.
+          <Link
             key={card.id}
             href={`/?card=${card.id}`}
+            onClick={towardCards}
             className="plain lost-card"
             style={{ "--n": n, "--late": Math.abs(n) } as CSSProperties}
           >
@@ -45,7 +49,7 @@ export function LostPack() {
               width={400}
               height={559}
             />
-          </a>
+          </Link>
         );
       })}
       {/* eslint-disable-next-line @next/next/no-img-element */}

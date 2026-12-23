@@ -20,6 +20,7 @@ import {
   wideDealPose,
   worldPerPx,
   zoomPose,
+  pose,
   type Pose,
   type Viewport,
 } from "@/lib/pack/layout";
@@ -145,6 +146,24 @@ function carriedPose(vp: Viewport): Pose | null {
     z: 0,
     s: (seen.height * wpp) / CARD.height,
   };
+}
+
+/** The five cards where the 404 page left with them, or null when the cards are not come from there. */
+function carriedFan(vp: Viewport): Pose[] | null {
+  const prints = [...document.querySelectorAll<HTMLElement>(".page-carry .lost-card img")];
+  if (prints.length !== cards.length) return null;
+  const wpp = worldPerPx(vp);
+  return prints.map((img, i) => {
+    const box = img.getBoundingClientRect();
+    const { a, b } = new DOMMatrix(getComputedStyle(img.parentElement!).transform);
+    return pose({
+      x: (box.left + box.width / 2 - vp.width / 2) * wpp,
+      y: (vp.height / 2 - box.top - box.height / 2) * wpp,
+      z: i * 0.05,
+      rz: -Math.atan2(b, a),
+      s: (img.offsetHeight * wpp) / CARD.height,
+    });
+  });
 }
 
 /**
@@ -1200,8 +1219,16 @@ export function Choreographer({
 
       case "inspecting": {
         rig.pulled = null;
-        const direct = !from || from.phase === "loading" || from.phase === "sealed";
-        if (direct) hidePouch();
+        const alone = !from || from.phase === "loading" || from.phase === "sealed";
+        if (alone) hidePouch();
+        // Picked on the 404 page: a pick like one from the hand, from where they stood there.
+        const fan = from?.phase === "loading" && !reducedMotion ? carriedFan(vp) : null;
+        fan?.forEach((stood, i) => {
+          set(rig.cards[i], stood);
+          rig.flip[i].v = 0;
+          rig.opacity[i].v = 1;
+        });
+        const direct = alone && !fan;
         const sameCard = from?.phase === "inspecting" && from.index === state.index;
         const flipOnly = sameCard && from?.phase === "inspecting" && from.side !== state.side;
         const target = state.side === "back" ? 1 : 0;

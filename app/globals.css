@@ -406,6 +406,39 @@ html[data-pack-skip] .pack-dealing {
     translate: 0 10px;
   }
 }
+/* From the 404 the picked card starts out of the pack at once. The scene then
+   has all five where they stood (carriedFan), and the empty pack drops away. */
+.page-carry.lost {
+  transition-duration: 340ms;
+}
+.page-carry.lost :is(.page-bar, header) {
+  animation: page-carry-out 160ms ease-out forwards;
+}
+.page-carry .lost-card {
+  transition: opacity 80ms linear;
+}
+.page-carry[data-over] .lost-card {
+  opacity: 0;
+}
+.page-carry .lost-pouch {
+  transition: translate 340ms cubic-bezier(0.5, 0, 0.9, 0.5);
+}
+.page-carry[data-over] .lost-pouch {
+  translate: 0 34%;
+}
+.lost-card[data-picked] img {
+  translate: 0 -6%;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-carry .lost-card[data-picked] {
+    animation: page-carry-pick 1100ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+  }
+}
+@keyframes page-carry-pick {
+  to {
+    translate: 0 -9%;
+  }
+}
 /* The cards are drawn whole under it. */
 body:has(.page-carry) .pack-canvas {
   transition: none;
