@@ -79,6 +79,9 @@ export const CAMERA = {
   distance: 34, // cm from the z = 0 plane
 };
 
+/** The sealed pack at rest: its turn (degrees) and its height above the stage's middle (cm). */
+export const PACK_REST = { y: 0.4, rx: -6, ry: -14, rz: -4 };
+
 /**
  * The opening scene: one continuous product shot from the whole suspended
  * pack seen at three quarters to the interactive framing. Seconds from
@@ -95,7 +98,7 @@ export const ENTRANCE = {
   weightDuration: 0.61,
   /** The highlight travels with the turn. */
   lightDuration: 0.92,
-  /** The drift of the first beat: a slow move that eases in at the cut, under the still's push-in. */
+  /** The drift of the first beat: a slow move that eases in at the cut, under the still's own. */
   driftDuration: 0.55,
   /**
    * A camera arc during the pull-back. Both ends meet their authored framing
@@ -164,18 +167,25 @@ export const ENTRANCE = {
   /** A press or a key during the sequence finishes it from where it is. */
   earlySettle: 0.2,
   /**
-   * The still's push-in. The page shows the shot's first frame while the
+   * The still's own move. The page shows the shot's first frame while the
    * scene loads (0.3 s on a fast laptop, seconds on a phone), and a frozen
    * frame followed by a shot that starts at speed read as stuck, then
-   * started. So the still moves from its first paint: a slow lens zoom about
-   * the frame's centre (CSS, on the compositor, so loading cannot stall it),
-   * and the scene takes the same zoom over on the same pixels at the cut,
-   * then hands it back to 1 over the reveal. `zoom` is the zoom reached at
-   * the end of `duration` (s) along `ease` (a cubic-bezier): 2.8 % in the
-   * first second, then gentler and gentler (1 % a second at 3 s, 0.5 % at
-   * 5 s) so a slow phone load still sees it move; at rest only by 8 s.
+   * started. A slow lens zoom alone still read as stuck, with the pack turned
+   * away. So from its first paint the still comes round toward the visitor
+   * (`turn`, degrees) and closer (`zoom`): lib/pack/preroll.ts. The scene
+   * takes both over on the same pixels at the cut, wherever they have got to.
+   * Fastest on the first frame and gentler from there (`pace`, seconds: two
+   * thirds of it are gone after one, 95 % after three), at rest by `duration`.
+   * `knots`: the seconds the CSS has keyframes at.
    */
-  preroll: { zoom: 0.08, duration: 8, ease: [0.12, 0.4, 0.35, 1] as const },
+  preroll: {
+    duration: 8,
+    pace: 1.5,
+    knots: [0, 0.25, 0.5, 0.75, 1, 1.4, 1.8, 2.3, 3, 4, 5.5, 8],
+    desktop: { turn: 24, zoom: { from: 1, to: 1.08 } },
+    // (A phone's pack began at a third of the screen's width.)
+    mobile: { turn: 19, zoom: { from: 1.15, to: 1.4 } },
+  },
   /**
    * Show the ink as soon as it decodes. The focus pull supplies the arrival
    * without fading the paper up from an empty frame. The lens and the
@@ -183,24 +193,6 @@ export const ENTRANCE = {
    */
   appear: { duration: 0.32, blur: 8, ease: [0.4, 0, 0.2, 1] as const },
 };
-
-/**
- * The still's arrival and push-in as CSS, from `ENTRANCE.appear` and
- * `ENTRANCE.preroll`. Declared together, in the poster's own markup, so the
- * two start on the same frame, and held on their first frame until the image
- * is in (`html[data-pack-still]`, set by STILL_READY_JS).
- */
-export const PREROLL_CSS = (() => {
-  const p = ENTRANCE.preroll;
-  const a = ENTRANCE.appear;
-  return (
-    `@keyframes pack-preroll{from{transform:scale(1)}to{transform:scale(${1 + p.zoom})}}` +
-    `.pack-poster-motion img{animation:pack-preroll ${p.duration}s cubic-bezier(${p.ease.join(",")}) both}` +
-    `@keyframes pack-focus{from{filter:blur(${a.blur}px)}to{filter:blur(0)}}` +
-    `.pack-poster-motion{animation:pack-focus ${a.duration}s cubic-bezier(${a.ease.join(",")}) both}` +
-    `html:not([data-pack-still]) .pack-poster-motion,html:not([data-pack-still]) .pack-poster-motion img{animation-play-state:paused}`
-  );
-})();
 
 /** Breakpoint below which the hand becomes a centred carousel. */
 export const MOBILE_MAX_WIDTH = 600;

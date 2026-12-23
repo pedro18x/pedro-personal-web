@@ -23,6 +23,7 @@ import {
   drawPouch,
   loadFonts,
   pouchAlpha,
+  type PouchPrint,
 } from "@/lib/pack/textures";
 
 /** What the sealed pack needs before it may be seen: its two prints. */
@@ -185,9 +186,10 @@ export function usePackTextures(
       // The prints start loading alongside the scene module.
       const [fonts, first] = await Promise.all([loadFonts(), requestFirstImages()]);
       if (!alive) return;
-      const front = drawPouch(fonts, dpr, true, first.print, souvenir);
+      let print = first.print;
+      const front = drawPouch(fonts, dpr, true, print, souvenir);
       const back = drawPouch(fonts, dpr, false, first.backPrint);
-      pouchMade = {
+      const skin: PouchTextures = {
         map: wrap(front.map),
         surface: wrap(front.surface, false),
         film: wrap(front.film, false),
@@ -196,9 +198,35 @@ export function usePackTextures(
         backFilm: wrap(back.film, false),
         alpha: wrap(pouchAlpha(), false),
       };
-      for (const t of Object.values(pouchMade)) gl.initTexture(t);
-      setPouch(pouchMade);
+      pouchMade = skin;
+      for (const t of Object.values(skin)) gl.initTexture(t);
+      setPouch(skin);
       invalidate();
+      // The cards did not wait for a slow wrapper. Its print is laid over the
+      // plain film when it comes, before the pack is next in sight.
+      if (!print || !first.backPrint)
+        void first.wrapper.then(async ([lateFront, lateBack]) => {
+          await idle();
+          if (!alive) return;
+          const lay = (sheet: PouchPrint, [map, surface, film]: THREE.Texture[]) => {
+            map.image = sheet.map;
+            surface.image = sheet.surface;
+            film.image = sheet.film;
+            map.needsUpdate = surface.needsUpdate = film.needsUpdate = true;
+          };
+          if (lateFront && !print) {
+            print = lateFront;
+            lay(drawPouch(fonts, dpr, true, print, souvenir), [skin.map, skin.surface, skin.film]);
+            void loadCoast();
+          }
+          if (lateBack && !first.backPrint)
+            lay(drawPouch(fonts, dpr, false, lateBack), [
+              skin.backMap,
+              skin.backSurface,
+              skin.backFilm,
+            ]);
+          invalidate();
+        });
 
       // A first tap can beat the card drawings. The reverse sheet is a
       // single upload, independent of those drawings and ready during arrival.
@@ -208,14 +236,14 @@ export function usePackTextures(
       let wantedPortrait: boolean | undefined;
       const loadCoast = async () => {
         const tall = portraitCoast(store.getState().size);
-        if (!first.print || tall === wantedPortrait) return;
+        if (!print || tall === wantedPortrait) return;
         wantedPortrait = tall;
         const name = `/art/coast-${tall ? "tall" : "wide"}`;
-        const [print, wind] = await Promise.all([
+        const [picture, wind] = await Promise.all([
           image(`${name}.webp`),
           image(`${name}-wind.webp`),
         ]);
-        if (!alive || !print || tall !== wantedPortrait) return;
+        if (!alive || !picture || tall !== wantedPortrait) return;
         // Where its wind blows (lib/pack/coast-wind.ts). Without it the picture stands still.
         coastUniforms.uCoastMap.value?.dispose();
         coastUniforms.uCoastMap.value = null;
@@ -226,7 +254,7 @@ export function usePackTextures(
           map.needsUpdate = true;
           coastUniforms.uCoastMap.value = map;
         }
-        layCoast(print);
+        layCoast(picture);
         finer.name = "";
         refine.current?.();
       };

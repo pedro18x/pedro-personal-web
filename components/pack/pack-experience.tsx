@@ -54,10 +54,10 @@ import {
   GESTURE,
   PAGE_TRIP,
   SHEET,
-  PREROLL_CSS,
   STILL_READY_JS,
   TIMING,
 } from "@/lib/pack/tunables";
+import { PREROLL_CSS } from "@/lib/pack/preroll";
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { EntranceScrubber } from "@/components/pack/entrance-scrubber";
 import { SoundLab } from "@/components/pack/sound-lab";
@@ -585,7 +585,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const params = entryParams.current ?? new URLSearchParams();
     const devState = process.env.NODE_ENV !== "production" ? params.get("state") : null;
     if (devState === "hold") {
-      // Exactly frame one: no push-in on the lens.
+      // Exactly frame one: without the still's own move.
       rig.preroll = false;
       setHold(true);
       return;
@@ -2010,11 +2010,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const showPoster =
     !listOpen && !initialRoute && webgl !== "no" && state.phase === "loading" && !hold;
   /**
-   * A slow load. The still is the opening shot's first frame, and its
-   * push-in rests at ENTRANCE.preroll's end (8 s). Over 3G the scene came 40
-   * to 55 s later, and the visitor watched a frozen frame (then a sliver of
-   * the pack edge-on).
-   * So once the push-in has run out with no scene, the pack turns to the
+   * A slow load. The still is the opening shot's first frame, and its own
+   * move rests at ENTRANCE.preroll's end (8 s). Over 3G the scene came 40 to
+   * 55 s later, and the visitor watched a frozen frame (then a sliver of the
+   * pack edge-on).
+   * So once that move has run out with no scene, the pack turns to the
    * visitor: the still cross-fades to the settled pack, which floats and
    * turns slowly (the sealed sway, in CSS) until the live pack takes over,
    * settled, without the opening shot (as on a return visit). Decided here,
@@ -2055,7 +2055,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         img.loading = "eager";
       }
     };
-    // When the push-in has run out on its own clock, which starts with the
+    // When the still's move has run out on its own clock, which starts with the
     // image (STILL_READY_JS), not at the first paint.
     run.finished.then(whenRestShows, () => {});
     return () => {
@@ -2099,20 +2099,18 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       });
   }, [slowLoad, showPoster]);
   // The poster never shows again once it has gone (nothing returns to
-  // "loading"): 300 ms after it hides, when even the reduced-motion hand-over
-  // is over, its stills are dropped, and with them the push-in's layer and
-  // the decoded images. The element itself stays, hidden, as it was. Not
-  // while the opening shot's lens still runs on the push-in's clock
+  // "loading"): once it has hidden, and the palm behind it has given way to
+  // the scene's, its stills are dropped, and with them its layer and the
+  // decoded images. The element itself stays, hidden, as it was. Not
+  // while the opening shot's camera still runs on the still's clock
   // (`rig.preroll`, see entranceZoom): removing the still would stop that
-  // clock and cut the zoom in one frame. Checked again every 300 ms.
+  // clock and cut the zoom in one frame. Checked again every 700 ms.
   const [posterGone, setPosterGone] = useState(false);
   useEffect(() => {
     if (showPoster || posterGone) return;
-    // The palm over the first cards takes longer to give way to the scene's.
-    const every = "packDeal" in document.documentElement.dataset ? 700 : 300;
     const id = setInterval(() => {
       if (!rig.preroll) setPosterGone(true);
-    }, every);
+    }, 700);
     return () => clearInterval(id);
   }, [showPoster, posterGone, rig]);
   // The pictures of the first cards leave under the ones that take them over.
@@ -2180,6 +2178,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           reduced motion), from the moment the HTML arrives until the live
           scene has rendered the same pose. Hidden up front for card links and
           opened sessions (see the inline script in the layout). */}
+      {!initialRoute && !posterGone && (
+        // Behind the still, the sun comes out as it does in the scene, which takes it up from there.
+        <div className="pack-poster-shade" data-shown={showPoster ? "1" : "0"}>
+          <PalmShade />
+        </div>
+      )}
       {!initialRoute && (
         <div
           ref={poster}
@@ -2218,7 +2222,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
               {/* Releases the arrival once the image is in (see STILL_READY_JS). */}
               <script dangerouslySetInnerHTML={{ __html: STILL_READY_JS }} />
               {/* The settled pack: the still under reduced motion, and on a slow
-                  load once the push-in has run out (slowLoad), where it floats
+                  load once that move has run out (slowLoad), where it floats
                   and turns slowly, one wrapper per motion. */}
               <div className="pack-poster-rest">
                 <div className="pack-poster-turn">

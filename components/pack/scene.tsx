@@ -539,9 +539,9 @@ function FrameDriver({
     camera.position.set(c.x, c.y, c.z);
     camTarget.set(c.tx, c.ty, c.tz);
     camera.lookAt(camTarget);
-    // The lens: 1 except while the opening shot carries the still's push-in,
+    // The lens: 1 except while the opening shot carries the still's move,
     // read at this frame's time so the cut from the still changes no pixel.
-    const zoom = entranceZoom(rig);
+    const zoom = entranceZoom(rig, size);
     if ((camera as THREE.PerspectiveCamera).zoom !== zoom) {
       (camera as THREE.PerspectiveCamera).zoom = zoom;
       camera.updateProjectionMatrix();
@@ -1004,6 +1004,13 @@ function Wall({ rig }: { rig: Rig }) {
  * wind on. It wakes nothing by itself: the resting pack's sway, the cards'
  * art and, over a reverse, a clock are what draw the frames it rides on.
  */
+/** How much of the palm's shade has come up behind the still (.pack-poster-shade), 0 to 1. */
+function stillShade(): number {
+  const palm = document.querySelector(".pack-poster-shade .palm");
+  const t = palm?.getAnimations()[0]?.currentTime;
+  return Math.min(1, Number(t ?? 0) / 1000 / LEAVES.appear);
+}
+
 function Leaves({
   on,
   phase,
@@ -1019,6 +1026,7 @@ function Leaves({
   rig: Rig;
 }) {
   const shown = useRef(0);
+  const before = useRef<number>();
   const wind = useRef(0);
   const gust = useRef({ x: 0, v: 0, from: 0 });
   const pointer = useThree((s) => s.pointer);
@@ -1077,9 +1085,13 @@ function Leaves({
     const to = LEAVES.shows[phase];
     const d = to - shown.current;
     if (d !== 0) {
-      // Over a card or a hand the visit starts on, the page's own shade is there already.
-      const dealt = d > 0 && (phase === "hand" || phase === "inspecting");
-      const step = still ? 1 : dt / (dealt ? DEALT.palm : LEAVES.appear);
+      // Over a card or a hand the visit starts on, the page's own shade is
+      // there already, and behind the still some of it is.
+      if (d > 0) before.current ??= stillShade();
+      const there =
+        d > 0 &&
+        (phase === "hand" || phase === "inspecting" || shown.current < (before.current ?? 0));
+      const step = still ? 1 : dt / (there ? DEALT.palm : LEAVES.appear);
       shown.current = Math.abs(d) <= step ? to : shown.current + Math.sign(d) * step;
       invalidate();
     }

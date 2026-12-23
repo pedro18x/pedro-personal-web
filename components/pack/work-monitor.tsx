@@ -52,7 +52,8 @@ export function WorkMonitor({
       invalidate();
     };
     image.src = "/art/reach.webp";
-    void requestFirstImages().then(({ print }) => {
+    const wrapper = requestFirstImages().then((first) => first.wrapper);
+    void wrapper.then(([print]) => {
       if (alive) {
         cover.current = print;
         stamp.current = "";

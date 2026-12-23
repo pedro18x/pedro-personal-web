@@ -95,7 +95,7 @@ export interface Rig {
   camera: CameraRig;
   entrance: EntranceParams;
   /**
-   * True while the opening shot carries the still's push-in: from the first
+   * True while the opening shot carries the still's own move: from the first
    * frame behind the still until the shot hands over. The camera's lens zoom
    * then follows the still's own animation clock (see `entranceZoom`).
    */

@@ -734,6 +734,32 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 .pack-poster[data-cut="1"] {
   transition: none;
 }
+/* The palm's shade behind the still. It asks for its two small pictures once the
+   still is in, comes up in the scene's own time (LEAVES.appear), and gives way
+   to the scene's palm (DEALT.palm). */
+.pack-poster-shade {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+html:not([data-pack-still]) .pack-poster-shade,
+html[data-pack-skip] .pack-poster-shade {
+  display: none;
+}
+.pack-poster-shade[data-shown="0"] {
+  opacity: 0;
+  transition: opacity 500ms linear;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pack-poster-shade .palm {
+    animation: pack-shade-in 2.4s linear both;
+  }
+}
+@keyframes pack-shade-in {
+  from {
+    opacity: 0;
+  }
+}
 /* The still's own box, so it can carry its arrival (the focus pull, in PREROLL_CSS). */
 .pack-poster-motion {
   position: absolute;
@@ -833,7 +859,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
     transition: none;
   }
 }
-/* A slow load (slowLoad): once the opening still's push-in has run out with
+/* A slow load (slowLoad): once the opening still's own move has run out with
    no scene, the settled pack comes in over it (blurred to sharp), and the
    opening one blurs out once the new one is half in: blurred, the two read
    as one change; sharp, the opening pack showed through as a second object,

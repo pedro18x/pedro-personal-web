@@ -5,7 +5,15 @@
  * like a 2D layout while staying real 3D.
  */
 import { SET_SIZE } from "../cards";
-import { CAMERA, CARD, HAND, MOBILE_MAX_WIDTH, PACK, SHORT_SCREEN_MAX_HEIGHT } from "./tunables";
+import {
+  CAMERA,
+  CARD,
+  HAND,
+  MOBILE_MAX_WIDTH,
+  PACK,
+  PACK_REST,
+  SHORT_SCREEN_MAX_HEIGHT,
+} from "./tunables";
 
 export interface Pose {
   x: number;
@@ -161,7 +169,8 @@ function metrics(vp: Viewport) {
 export function packPose(vp: Viewport): Pose {
   const m = metrics(vp);
   const s = (m.packPx * m.wpp) / PACK.height;
-  return pose({ y: 0.4, rx: deg(-6), ry: deg(-14), rz: deg(-4), s });
+  const r = PACK_REST;
+  return pose({ y: r.y, rx: deg(r.rx), ry: deg(r.ry), rz: deg(r.rz), s });
 }
 
 /**
