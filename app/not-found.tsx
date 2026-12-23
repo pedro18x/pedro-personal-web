@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 import { Identity } from "@/components/pack/collection-tools";
 import { LostPack } from "@/components/pack/lost-pack";
+import { PalmShade } from "@/components/pack/palm-shade";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -35,6 +36,7 @@ export default function NotFound() {
       </div>
 
       <LostPack />
+      <PalmShade />
     </main>
   );
 }

@@ -7,6 +7,8 @@ export const COPY_START = 0.5;
 export const RETURN_MS = 550;
 const STAGGER = 0.044;
 const LAND = 0.75;
+/** The stage's palm shade has given way to the page's by here. */
+export const SHADE_OVER = 0.88;
 
 /**
  * One reversible timeline. The cards lead the heading and each row of
@@ -98,6 +100,13 @@ export function dealList(
     { opacity: 0, offset: 0.96 },
     { opacity: 0 },
   ]);
+
+  // The page's palm comes in as the stage's goes (see Leaves in scene.tsx).
+  const palm = list.parentElement?.querySelector(":scope > .palm");
+  if (palm) {
+    const { opacity } = getComputedStyle(palm);
+    run(palm, [{ opacity: 0 }, { opacity, offset: SHADE_OVER }, { opacity }]);
+  }
 
   const progress = () => Number(clock.currentTime) / duration;
   rig.listFlight = {

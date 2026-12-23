@@ -34,6 +34,7 @@ import {
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
 import { frondTexture, leafUniforms } from "@/lib/pack/leaves";
+import { SHADE_OVER } from "./list-transition";
 import { castOnStage, castUniforms } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
 import { createDensity, type Density } from "@/lib/pack/density";
@@ -980,7 +981,18 @@ function Wall({ rig }: { rig: Rig }) {
  * wind on. It wakes nothing by itself: the resting pack's sway and the cards'
  * art are what draw the frames it rides on.
  */
-function Leaves({ on, phase, still }: { on: boolean; phase: PackState["phase"]; still: boolean }) {
+function Leaves({
+  on,
+  phase,
+  still,
+  rig,
+}: {
+  on: boolean;
+  phase: PackState["phase"];
+  still: boolean;
+  rig: Rig;
+}) {
+  const shown = useRef(0);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
@@ -997,7 +1009,7 @@ function Leaves({ on, phase, still }: { on: boolean; phase: PackState["phase"]; 
     invalidate();
     return () => {
       leafUniforms.uFrond.value = null;
-      leafUniforms.uLeaves.value = 0;
+      leafUniforms.uLeaves.value = shown.current = 0;
       texture.dispose();
     };
   }, [on, invalidate]);
@@ -1005,13 +1017,16 @@ function Leaves({ on, phase, still }: { on: boolean; phase: PackState["phase"]; 
     if (!leafUniforms.uFrond.value) return;
     const dt = Math.min(delta, 0.05);
     if (!still) leafUniforms.uLeafTime.value += dt;
-    const { uLeaves } = leafUniforms;
     const to = LEAVES.shows[phase];
-    const d = to - uLeaves.value;
-    if (d === 0) return;
-    const step = still ? 1 : dt / LEAVES.appear;
-    uLeaves.value = Math.abs(d) <= step ? to : uLeaves.value + Math.sign(d) * step;
-    invalidate();
+    const d = to - shown.current;
+    if (d !== 0) {
+      const step = still ? 1 : dt / LEAVES.appear;
+      shown.current = Math.abs(d) <= step ? to : shown.current + Math.sign(d) * step;
+      invalidate();
+    }
+    // Over the list the shade is the page's own: one gives way to the other.
+    const listed = rig.listFlight ? Math.min(1, rig.listFlight.progress() / SHADE_OVER) : 0;
+    leafUniforms.uLeaves.value = shown.current * (1 - listed);
   });
   return null;
 }
@@ -2597,7 +2612,7 @@ function SceneContent({
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
       <Wall rig={rig} />
-      <Leaves on={afterReady} phase={state.phase} still={reducedMotion} />
+      <Leaves on={afterReady} phase={state.phase} still={reducedMotion} rig={rig} />
       <Choreographer
         state={state}
         dispatch={dispatch}

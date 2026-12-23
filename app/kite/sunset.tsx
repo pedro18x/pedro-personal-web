@@ -4,6 +4,7 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { PEMark } from "@/components/pack/pe-mark";
 import { Identity } from "@/components/pack/collection-tools";
+import { PalmShade } from "@/components/pack/palm-shade";
 import { SoundToggle } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
 import { soundEnabled, setSoundEnabled, unlockSound, playHit, SOUND } from "@/lib/pack/sound";
@@ -135,6 +136,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
           Put away
         </Link>
       </div>
+      <PalmShade />
     </main>
   );
 }

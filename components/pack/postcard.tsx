@@ -12,6 +12,7 @@ import {
 import { ArrowLeft, PenLine, Play, RotateCcw, SkipForward, Undo2 } from "lucide-react";
 import { Identity } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
+import { PalmShade } from "@/components/pack/palm-shade";
 import {
   printFlight,
   decodeFlight,
@@ -246,6 +247,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
       </header>
       <h1 className="sr-only">{received ? "A flight for you." : "Draw with the kite."}</h1>
       {editor}
+      <PalmShade />
     </main>
   );
 }

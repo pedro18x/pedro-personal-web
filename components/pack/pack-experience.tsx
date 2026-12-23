@@ -65,6 +65,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
 import { Identity, MiniPrint, StillPrint } from "./collection-tools";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
+import { PalmShade } from "./palm-shade";
 import { SceneBoundary } from "./scene-boundary";
 
 /**
@@ -2752,6 +2753,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
           </ol>
         </div>
       </section>
+      {/* The stage goes and its light with it: over the list the shade is the
+          page's own (dealList crosses the one into the other). */}
+      {listDrawn && <PalmShade />}
       {process.env.NODE_ENV !== "production" &&
         entryParams.current?.get("debug") === "entrance" && <EntranceScrubber />}
       {process.env.NODE_ENV !== "production" && entryParams.current?.get("soundlab") && (

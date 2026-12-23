@@ -1,4 +1,5 @@
 .postcard {
+  position: relative;
   min-height: 100dvh;
   background: #f7f8f3;
   color: #272a29;
