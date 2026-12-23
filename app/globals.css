@@ -1126,11 +1126,41 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   /* The bar and the project pictures run past the column. */
   overflow-x: clip;
 }
+/* The bar and the paper under it share one cell: the bar stays where it is, as
+   the stage's own (see .pack-status), and the paper comes and goes below it. */
+.pack-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+.pack-page > :is(.pack-page-bar, .page-paper) {
+  grid-area: 1 / 1;
+}
+.pack-page:is([data-presence="entering"], [data-presence="leaving"]) {
+  pointer-events: none;
+}
+.page-paper {
+  transition: opacity 240ms var(--ease-strong);
+}
+.pack-page[data-presence="entering"] .page-paper {
+  opacity: 0;
+}
+.pack-page[data-presence="leaving"] .page-paper {
+  opacity: 0;
+  transition-duration: 200ms;
+}
+.page-body {
+  min-height: 100svh;
+  padding-top: calc(var(--bar-top) + 52px);
+  background: #f7f8f3;
+}
 /* Opened from the top bar, a page is a sheet of paper that slides up over the
    stage and back down. Its place is kept in `translate`: `transform` holds the
    scroll position of a page on its way out. Reduced motion keeps the fade. */
 @media (prefers-reduced-motion: no-preference) {
   .pack-page[data-sheet] {
+    --bar-paper: var(--sheet-ms);
+  }
+  .pack-page[data-sheet] .page-paper {
     --sheet-away: 0 calc(100lvh + 48px);
     opacity: 1;
     transition: translate var(--sheet-ms) cubic-bezier(0.32, 0.72, 0, 1);
@@ -1138,7 +1168,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   /* The shade over its edge is a strip of its own. As a box-shadow it was
      blurred for the whole length of the page, which kept Safari on a phone
      from drawing the sheet until most of its slide was over. */
-  .pack-page[data-sheet]::before {
+  .pack-page[data-sheet] .page-paper::before {
     content: "";
     position: absolute;
     inset: auto 0 100%;
@@ -1146,20 +1176,14 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
     background: linear-gradient(to top, #18211724 1px, #18211717 1px, #1821170a 40%, #18211700);
     pointer-events: none;
   }
-  .pack-page[data-sheet][data-presence="entering"],
-  .pack-page[data-sheet][data-presence="leaving"] {
+  .pack-page[data-sheet]:is([data-presence="entering"], [data-presence="leaving"]) .page-paper {
     translate: var(--sheet-away);
-    pointer-events: none;
   }
-  .pack-page[data-sheet][data-presence="leaving"] {
+  .pack-page[data-sheet][data-presence="leaving"] .page-paper {
     transition-timing-function: cubic-bezier(0.4, 0.14, 0.6, 1);
   }
-  /* --cut: how much of the bar is above the window (see pack-experience.tsx). */
-  .pack-page[data-sheet][data-presence="leaving"] .pack-page-bar {
-    box-shadow: inset 0 calc(1px + var(--cut, 0px)) 0 #1821171f;
-  }
   @starting-style {
-    .pack-page[data-sheet] {
+    .pack-page[data-sheet] .page-paper {
       translate: var(--sheet-away);
     }
   }
@@ -1169,6 +1193,31 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
    the new page the sheet above. */
 @view-transition {
   navigation: auto;
+}
+/* The bar is a picture of its own on every page: it stays where it is and only
+   what differs in it changes. One bar at a time may carry the name, or the
+   browser drops the whole move. */
+.page-bar,
+.pack-status {
+  view-transition-name: page-bar;
+}
+.page-carry .page-bar,
+.pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status,
+.pack-page[data-presence="leaving"] .pack-page-bar {
+  view-transition-name: none;
+}
+::view-transition-group(page-bar) {
+  z-index: 2;
+}
+::view-transition-group(page-bar),
+::view-transition-old(page-bar),
+::view-transition-new(page-bar) {
+  animation-duration: 220ms;
+}
+/* Without its paper, so the sheet and its palm shade show through. */
+html[data-turn] .pack-page[data-presence] .pack-page-bar,
+html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
+  background: none;
 }
 /* The page's own colour, for the moment before the page underneath is drawn. */
 ::view-transition {
@@ -1650,7 +1699,21 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   position: sticky;
   top: min(0px, var(--tucked) - var(--bar-top));
   z-index: 10;
+  align-self: start;
+}
+/* Paper of its own only once the page has come under it: words scroll by
+   behind it then. */
+.pack-page[data-presence="present"] .pack-page-bar {
   background: #f7f8f3;
+}
+.pack-page[data-presence="present"]:not([data-direct]) .pack-page-bar,
+.pack-page[data-presence="present"]:not([data-direct]) .pack-page-bar::after {
+  animation: bar-paper 1ms var(--bar-paper, 240ms) backwards;
+}
+@keyframes bar-paper {
+  from {
+    background: transparent;
+  }
 }
 .page-bar {
   display: flex;
@@ -1700,6 +1763,58 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   height: 14px;
   background: linear-gradient(#f7f8f3, rgba(247, 248, 243, 0));
   pointer-events: none;
+}
+.pack-page:not([data-presence="present"]) .pack-page-bar::after {
+  background: none;
+}
+/* One bar in both places. The page's takes over from the stage's the moment it
+   is there, and gives way again on Back: the name, the links and the sound do
+   not blink. What only one of them has fades. */
+.pack-stage:has(> .pack-page) > .pack-status {
+  z-index: 25;
+  transition: none;
+}
+.pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status,
+.pack-page[data-presence="leaving"] .pack-page-bar {
+  visibility: hidden;
+}
+.pack-status .pack-pause,
+.pack-page-bar .pack-back {
+  transition:
+    opacity 160ms 80ms ease-out,
+    visibility 0s;
+}
+/* One is gone before the other comes: two words never lie over each other. */
+.pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status .pack-pause,
+.pack-page[data-presence="leaving"] .pack-back {
+  opacity: 0;
+  transition:
+    opacity 90ms ease-out,
+    visibility 0s 90ms;
+}
+.pack-page-bar .pack-back.pack-fade-in-place {
+  animation-delay: 80ms;
+}
+/* A phone's bar names the other page only, so its links change places too. */
+@media (max-width: 599px) {
+  .pack-status [data-visit] {
+    transition:
+      opacity 160ms 80ms ease-out,
+      visibility 0s;
+  }
+  .pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status [data-visit] {
+    opacity: 0;
+    transition:
+      opacity 90ms ease-out,
+      visibility 0s 90ms;
+  }
+  .pack-page:not([data-direct])[data-route="/contact"] .pack-page-bar .pack-links a {
+    animation: pack-fade-in-still 160ms 80ms ease-out backwards;
+  }
+  .pack-stage:has(> .pack-page[data-route="/work"]) > .pack-status [data-visit="/contact"] {
+    opacity: 1;
+    transition: none;
+  }
 }
 
 /* The repeated controls never move when a face, action or calendar changes.

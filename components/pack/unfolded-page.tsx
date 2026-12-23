@@ -249,14 +249,15 @@ export function UnfoldedPage({
 
   return (
     <div
-      className="pack-page relative z-20 min-h-[100svh] w-full bg-[#f7f8f3] text-[#272a29] transition-opacity duration-[240ms] [transition-timing-function:var(--ease-strong)] data-[presence=entering]:pointer-events-none data-[presence=entering]:opacity-0 data-[presence=leaving]:opacity-0 data-[presence=leaving]:duration-200"
+      className="pack-page relative z-20 w-full text-[#272a29]"
       data-presence={presence}
+      data-route={route}
+      data-direct={direct ? "" : undefined}
       data-sheet={sheet === null ? undefined : ""}
       style={sheet === null ? undefined : ({ "--sheet-ms": `${sheet}ms` } as CSSProperties)}
       onClickCapture={eatSecondClick}
     >
-      <span className="pack-page-lip" aria-hidden="true" />
-      <PalmShade />
+      {/* The bar is the stage's own, in its place: the paper comes and goes under it. */}
       <div className="page-bar pack-page-bar">
         <Identity
           href="/"
@@ -268,7 +269,11 @@ export function UnfoldedPage({
           }}
         />
         <span className="pack-tools">
-          <button type="button" onClick={onReturn} className="press pack-tool text-[#272a29]">
+          <button
+            type="button"
+            onClick={onReturn}
+            className={`press pack-tool pack-back text-[#272a29]${direct ? "" : " pack-fade-in-place"}`}
+          >
             <ArrowLeft size={15} aria-hidden="true" />
             <span className="hidden sm:inline">Back to the {backTo}</span>
             <span className="sm:hidden">Back</span>
@@ -297,172 +302,181 @@ export function UnfoldedPage({
           {soundToggle}
         </span>
       </div>
-      <div
-        className={`mx-auto max-w-[48rem] px-5 sm:px-6 ${route === "/contact" ? "pb-8" : "pb-16"}`}
-      >
-        <div className="pack-page-words">
-          <div ref={words}>
-            <header className="paper-intro">
-              <h1 ref={heading} tabIndex={-1} className="paper-title outline-none">
-                {route === "/contact" ? "Write to me." : card.reverseHeading}
-              </h1>
+      <div className="page-paper">
+        <div className="page-body">
+          <span className="pack-page-lip" aria-hidden="true" />
+          <PalmShade />
+          <div
+            className={`mx-auto max-w-[48rem] px-5 sm:px-6 ${route === "/contact" ? "pb-8" : "pb-16"}`}
+          >
+            <div className="pack-page-words">
+              <div ref={words}>
+                <header className="paper-intro">
+                  <h1 ref={heading} tabIndex={-1} className="paper-title outline-none">
+                    {route === "/contact" ? "Write to me." : card.reverseHeading}
+                  </h1>
 
-              <div className="paper-lede">
-                {route === "/contact" ? (
-                  <>
-                    <p>I read everything and reply from</p>
-                    <div className="flex items-center">
-                      <a className="min-w-0 [overflow-wrap:anywhere]" href={`mailto:${site.email}`}>
-                        {site.email}
+                  <div className="paper-lede">
+                    {route === "/contact" ? (
+                      <>
+                        <p>I read everything and reply from</p>
+                        <div className="flex items-center">
+                          <a
+                            className="min-w-0 [overflow-wrap:anywhere]"
+                            href={`mailto:${site.email}`}
+                          >
+                            {site.email}
+                          </a>
+                          <CopyButton />
+                        </div>
+                      </>
+                    ) : (
+                      <p>{(card.pageIntro ?? card.reverseBody).join(" ")}</p>
+                    )}
+                  </div>
+                  <div
+                    className="paper-view"
+                    data-view={route === "/work" ? "city" : "sea"}
+                    aria-hidden="true"
+                  >
+                    {/* In the document so the browser can fetch the horizon with the first line of text. */}
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={PAGE_PICTURE[route].src}
+                      width="720"
+                      height="333"
+                      alt=""
+                      fetchPriority="high"
+                    />
+                  </div>
+                </header>
+
+                {/* The section links are controls: the text actions' sans, not the labels' mono. */}
+                {route === "/work" && (
+                  <nav
+                    aria-label="Work sections"
+                    className="mb-5 mt-4 flex flex-wrap gap-x-3.5 min-[360px]:gap-x-5 sm:mb-7 sm:mt-6 sm:gap-x-7"
+                  >
+                    {["Experience", "Projects", "Education"].map((label) => (
+                      <a
+                        key={label}
+                        href={`#work-${label.toLowerCase()}`}
+                        className="collection-link font-medium text-[#272a29]"
+                        onClick={(event) => {
+                          // Section shortcuts do not add a history entry between the page and its card.
+                          event.preventDefault();
+                          const section = document.getElementById(`work-${label.toLowerCase()}`);
+                          section?.querySelector("h2")?.focus({ preventScroll: true });
+                          section?.scrollIntoView({ block: "start" });
+                        }}
+                      >
+                        {label}
+                        <span aria-hidden="true"> ↓</span>
                       </a>
-                      <CopyButton />
-                    </div>
-                  </>
-                ) : (
-                  <p>{(card.pageIntro ?? card.reverseBody).join(" ")}</p>
+                    ))}
+                  </nav>
+                )}
+
+                {route === "/work" && (
+                  <div className="flex flex-col gap-12">
+                    <Section label="Experience">
+                      {workEntries.map((e) => (
+                        <Entry key={`${e.org}-${e.period}`} entry={e} />
+                      ))}
+                    </Section>
+                    <Section label="Projects">
+                      {projects.map((item) => (
+                        <article key={item.name} className="project-entry">
+                          <ProjectFigure kind={item.art} />
+                          <div className={ENTRY_GRID}>
+                            <Meta>
+                              {item.tags.map((tag, k) => (
+                                <span key={tag} className="sm:block">
+                                  {k > 0 && <span className="sm:hidden"> · </span>}
+                                  {tag}
+                                </span>
+                              ))}
+                            </Meta>
+                            <div>
+                              <h3 className="text-[22px] font-medium leading-[1.3] tracking-[-0.03em]">
+                                <a
+                                  className="project-link"
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {item.name}
+                                  <span
+                                    aria-hidden="true"
+                                    className="ml-1.5 text-[0.8em] text-[#5f635e]"
+                                  >
+                                    ↗
+                                  </span>
+                                  <span className="sr-only"> (opens in a new tab)</span>
+                                </a>
+                              </h3>
+                              <p className="mt-1.5 text-balance text-[16px] leading-[1.55] text-[#4d524c]">
+                                {item.description}
+                              </p>
+                            </div>
+                          </div>
+                        </article>
+                      ))}
+                    </Section>
+                    <Section label="Education">
+                      {[...educationEntries, ...collegeEntries].map((e) => (
+                        <Entry key={`${e.org}-${e.period}`} entry={e} />
+                      ))}
+                    </Section>
+                  </div>
+                )}
+
+                {route === "/contact" && (
+                  <div className="mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
+                    <ContactForm />
+                    <p className="text-[15px] leading-[1.55] text-[#5f635e]">
+                      I’m also on{" "}
+                      <a
+                        href={site.github}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#272a29]"
+                      >
+                        GitHub
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>{" "}
+                      and{" "}
+                      <a
+                        href={site.linkedin}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="text-[#272a29]"
+                      >
+                        LinkedIn
+                        <span className="sr-only"> (opens in a new tab)</span>
+                      </a>
+                      .
+                    </p>
+                  </div>
+                )}
+
+                {/* The page a recruiter reads last leads on to the form; the way
+                back is the bar's, always on screen. */}
+                {route === "/work" && (
+                  <p className="paper-light mt-14 border-t border-[#dfe3dd]">
+                    <span className="paper-shade" aria-hidden="true" />
+                    <a
+                      href="/contact"
+                      onClick={(e) => toPage(e, "/contact")}
+                      className="collection-link font-medium text-[#272a29]"
+                    >
+                      {CONTACT_LABEL}
+                      <span aria-hidden="true"> →</span>
+                    </a>
+                  </p>
                 )}
               </div>
-              <div
-                className="paper-view"
-                data-view={route === "/work" ? "city" : "sea"}
-                aria-hidden="true"
-              >
-                {/* In the document so the browser can fetch the horizon with the first line of text. */}
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src={PAGE_PICTURE[route].src}
-                  width="720"
-                  height="333"
-                  alt=""
-                  fetchPriority="high"
-                />
-              </div>
-            </header>
-
-            {/* The section links are controls: the text actions' sans, not the labels' mono. */}
-            {route === "/work" && (
-              <nav
-                aria-label="Work sections"
-                className="mb-5 mt-4 flex flex-wrap gap-x-3.5 min-[360px]:gap-x-5 sm:mb-7 sm:mt-6 sm:gap-x-7"
-              >
-                {["Experience", "Projects", "Education"].map((label) => (
-                  <a
-                    key={label}
-                    href={`#work-${label.toLowerCase()}`}
-                    className="collection-link font-medium text-[#272a29]"
-                    onClick={(event) => {
-                      // Section shortcuts do not add a history entry between the page and its card.
-                      event.preventDefault();
-                      const section = document.getElementById(`work-${label.toLowerCase()}`);
-                      section?.querySelector("h2")?.focus({ preventScroll: true });
-                      section?.scrollIntoView({ block: "start" });
-                    }}
-                  >
-                    {label}
-                    <span aria-hidden="true"> ↓</span>
-                  </a>
-                ))}
-              </nav>
-            )}
-
-            {route === "/work" && (
-              <div className="flex flex-col gap-12">
-                <Section label="Experience">
-                  {workEntries.map((e) => (
-                    <Entry key={`${e.org}-${e.period}`} entry={e} />
-                  ))}
-                </Section>
-                <Section label="Projects">
-                  {projects.map((item) => (
-                    <article key={item.name} className="project-entry">
-                      <ProjectFigure kind={item.art} />
-                      <div className={ENTRY_GRID}>
-                        <Meta>
-                          {item.tags.map((tag, k) => (
-                            <span key={tag} className="sm:block">
-                              {k > 0 && <span className="sm:hidden"> · </span>}
-                              {tag}
-                            </span>
-                          ))}
-                        </Meta>
-                        <div>
-                          <h3 className="text-[22px] font-medium leading-[1.3] tracking-[-0.03em]">
-                            <a
-                              className="project-link"
-                              href={item.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              {item.name}
-                              <span
-                                aria-hidden="true"
-                                className="ml-1.5 text-[0.8em] text-[#5f635e]"
-                              >
-                                ↗
-                              </span>
-                              <span className="sr-only"> (opens in a new tab)</span>
-                            </a>
-                          </h3>
-                          <p className="mt-1.5 text-balance text-[16px] leading-[1.55] text-[#4d524c]">
-                            {item.description}
-                          </p>
-                        </div>
-                      </div>
-                    </article>
-                  ))}
-                </Section>
-                <Section label="Education">
-                  {[...educationEntries, ...collegeEntries].map((e) => (
-                    <Entry key={`${e.org}-${e.period}`} entry={e} />
-                  ))}
-                </Section>
-              </div>
-            )}
-
-            {route === "/contact" && (
-              <div className="mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
-                <ContactForm />
-                <p className="text-[15px] leading-[1.55] text-[#5f635e]">
-                  I’m also on{" "}
-                  <a
-                    href={site.github}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#272a29]"
-                  >
-                    GitHub
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>{" "}
-                  and{" "}
-                  <a
-                    href={site.linkedin}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-[#272a29]"
-                  >
-                    LinkedIn
-                    <span className="sr-only"> (opens in a new tab)</span>
-                  </a>
-                  .
-                </p>
-              </div>
-            )}
-
-            {/* The page a recruiter reads last leads on to the form; the way
-            back is the bar's, always on screen. */}
-            {route === "/work" && (
-              <p className="paper-light mt-14 border-t border-[#dfe3dd]">
-                <span className="paper-shade" aria-hidden="true" />
-                <a
-                  href="/contact"
-                  onClick={(e) => toPage(e, "/contact")}
-                  className="collection-link font-medium text-[#272a29]"
-                >
-                  {CONTACT_LABEL}
-                  <span aria-hidden="true"> →</span>
-                </a>
-              </p>
-            )}
+            </div>
           </div>
         </div>
       </div>

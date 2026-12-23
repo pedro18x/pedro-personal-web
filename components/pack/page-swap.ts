@@ -81,7 +81,7 @@ function leavePalm(page: HTMLElement, duration: number) {
  * takes the old one's place.
  */
 export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace"], top: boolean) {
-  const page = words.closest<HTMLElement>(".pack-page");
+  const page = words.closest<HTMLElement>(".page-body");
   if (!page) return null;
   page.querySelector(".page-ghost")?.remove();
   const copy = words.cloneNode(true) as HTMLElement;
@@ -138,7 +138,7 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
   }
   if (ghost.header) ghost.header.style.borderColor = "transparent";
   const seen = top && line && view && line.bottom > 80;
-  const bar = page.querySelector<HTMLElement>(".page-bar");
+  const bar = page.closest(".pack-page")?.querySelector<HTMLElement>(".page-bar");
   if (!seen && bar) {
     // The window is about to jump to the top. Safari has the bar and a long
     // page's words a frame late after that: a bar of the copy's own holds the
@@ -220,7 +220,7 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
   }
   const done = () => frame.remove();
   if (!crosses) {
-    const palm = words.closest(".pack-page")?.querySelector(":scope > .palm");
+    const palm = words.closest(".page-body")?.querySelector(":scope > .palm");
     palm?.animate([{ opacity: 0 }, {}], { duration: picture, easing: "ease-out" });
     setTimeout(done, duration);
     return;

@@ -724,22 +724,28 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** Still on the page the address opened, with no card unfolded yet. */
   const directPage = useRef(!!initialRoute);
   useLayoutEffect(() => {
-    const page = stage.current?.querySelector<HTMLElement>(".pack-page");
-    const bar = page?.querySelector<HTMLElement>(".pack-page-bar");
+    const page = stage.current?.querySelector<HTMLElement>(".page-body");
     if (wasUnfolded.current && screen.phase !== "unfolded") {
       // Restore the stage before the first refold frame, even from a page's foot.
       const y = window.scrollY;
       window.scrollTo({ top: 0, behavior: "instant" });
-      // Hold the leaving page where the visitor left it while it fades. At
-      // scroll 0 its sticky bar sits at the page's top, so it shifts back down.
-      if (page) page.style.transform = y ? `translateY(${-y}px)` : "";
-      if (bar) {
-        const down = Math.max(0, y + (parseFloat(getComputedStyle(bar).top) || 0));
-        bar.style.transform = down ? `translateY(${down}px)` : "";
-        bar.style.setProperty("--cut", `${y - down}px`);
+      // Hold the leaving page where the visitor left it while it goes. Only
+      // what was in the window is the sheet.
+      if (page) {
+        page.style.transform = y ? `translateY(${-y}px)` : "";
+        page.style.clipPath = y ? `inset(${y}px 0 0)` : "";
       }
-      // Sliding away, only what was in the window is the sheet: its bar is the edge.
-      if (page) page.style.clipPath = y && lastSheet.current ? `inset(${y}px 0 0)` : "";
+      // Its bar rode up with the scroll: the stage's, in its place now, comes
+      // back down from there.
+      const bars = stage.current?.querySelectorAll<HTMLElement>(".pack-page-bar, .pack-status");
+      bars?.forEach((bar) => {
+        const up = Math.max(-y, parseFloat(getComputedStyle(bars[0]).top) || 0);
+        if (up < 0)
+          bar.animate([{ transform: `translateY(${up}px)` }, { transform: "none" }], {
+            duration: SHEET.down,
+            easing: CSS_EASE_STRONG,
+          });
+      });
     } else if (screen.phase === "unfolded") {
       if (page) page.style.transform = page.style.clipPath = "";
     }
@@ -1363,12 +1369,14 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       visited.current = unfoldedRoute;
       return;
     }
+    // Its bar is hidden behind the page's own until the page is on its way out.
+    if (presence === "present") return;
     const route = visited.current;
     visited.current = null;
     if (!route || screen.phase === "unfolded") return;
     const link = stage.current?.querySelector<HTMLElement>(`[data-visit="${route}"]`);
     giveFocus(link);
-  }, [over, unfoldedRoute, screen.phase, giveFocus]);
+  }, [over, unfoldedRoute, screen.phase, presence, giveFocus]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const underAt = useRef(-Infinity);
   const onPageReturn = useCallback(() => {
@@ -1710,6 +1718,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     state.phase === "fallback" ||
     listOpen ||
     (sheet ? buried : screen.phase === "unfolded" || presence === "leaving");
+  /**
+   * The bar stays where it is while a page comes and goes: the page's own
+   * takes its place at once, and only what differs between them fades
+   * (.pack-status in globals.css).
+   */
+  const underPage = !initialRoute && (screen.phase === "unfolded" || presence === "leaving");
   // On a phone the arrow pills stand in the same place in the hand and on an
   // open card, so between those two they carry over; anywhere else they fade
   // in with their row, also when a finger pulled the card down over them.
@@ -2672,7 +2686,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
 
       {/* On phones the rising card passes through the header during opening.
           Keep the stage controls first in tab order. */}
-      {!hold && (!hudHidden || listShown) && (
+      {!hold && (!hudHidden || listShown || underPage) && (
         <div
           data-row="status"
           onMouseDown={(event) => {
@@ -2701,7 +2715,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
               !reducedMotion &&
               (state.phase === "hand" ||
                 state.phase === "joined" ||
-                state.phase === "inspecting") && (
+                state.phase === "inspecting" ||
+                state.phase === "unfolded") && (
                 <button
                   type="button"
                   className="press pack-pause pack-fade-in-place"
