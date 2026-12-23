@@ -93,11 +93,11 @@ declare global {
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
 
-/** Keep a strip of table to the right of the print for the kite and its shadow. */
+/** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
 function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
   const target = inspectPose(vp);
   if (isMobile(vp) && state.side === "back" && cards[state.index].id === "interests") {
-    target.x -= CARD.width * target.s * 0.04;
+    target.x -= CARD.width * target.s * 0.018;
   }
   return target;
 }

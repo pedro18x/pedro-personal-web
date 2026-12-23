@@ -1624,6 +1624,7 @@ html[data-pack-skip] .pack-dealing {
   transform-origin: 50% 128%;
   transform: translateX(calc(var(--n) * var(--up) * 11.5cqw))
     rotate(calc(var(--n) * var(--up) * 9deg)) translateY(calc(var(--up) * -11cqw));
+  border-radius: 4.76% / 3.41%;
   filter: drop-shadow(0 0.5cqw 0.7cqw #5a3a0a55);
 }
 @media (max-width: 639px) {
@@ -1966,6 +1967,8 @@ html[data-pack-skip] .pack-dealing {
   display: block;
   width: 100%;
   height: auto;
+  /* The cut of the card itself: full pictures come with square corners. */
+  border-radius: 4.76% / 3.41%;
   filter: drop-shadow(0 calc(var(--w) * 0.006) calc(var(--w) * 0.012) #23292338);
   transition: translate 260ms var(--ease-strong);
 }

@@ -654,13 +654,24 @@ export function drawBackScene(
   if (!card.primaryAction) return;
   const font = sans(fonts, 19, 500);
   ctx.font = font;
-  const w = ctx.measureText(card.primaryAction.label).width + 30;
+  const { label, kind } = card.primaryAction;
+  const words = ctx.measureText(label).width;
+  const w = words + 52;
   const x = 28;
   const y = DH - 28 - 40;
   ctx.fillStyle = PAPER;
   rrect(ctx, x, y, w, 40, 8);
   ctx.fill();
-  text(ctx, card.primaryAction.label, x + 15, y + 21, { font, color: INK, baseline: "middle" });
+  // The picture is bare paper in places: the ink line keeps the label's edge.
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  text(ctx, label, x + 15, y + 21, { font, color: INK, baseline: "middle" });
+  text(ctx, kind === "external" ? "↗" : "→", x + 21 + words, y + 21, {
+    font: sans(fonts, 17),
+    color: INK,
+    baseline: "middle",
+  });
   actionPlates.set(card.id, { x: x / DW, y: y / DH, w: w / DW, h: 40 / DH });
 }
 
@@ -833,10 +844,10 @@ function drawCalendar(
   const gap = 2;
   const cell = (inner - gap * (count - 1)) / count;
   const step = cell + gap;
-  let lastLabelX = -Infinity;
-  for (const { week, label } of monthLabels(github, range)) {
-    const lx = x0 + week * step;
-    if (lx - lastLabelX < 42) continue;
+  const months = monthLabels(github, range).map((m) => ({ ...m, lx: x0 + m.week * step }));
+  for (const [i, { label, lx }] of months.entries()) {
+    // The last days of a month at the left edge give their place to the next one's name.
+    if ((months[i + 1]?.lx ?? x1 + 8) - lx < 42) continue;
     text(ctx, label, lx, y, {
       font: mono(fonts, 15, 500),
       color: LABEL,
@@ -844,7 +855,6 @@ function drawCalendar(
       spacing: 1,
       upper: true,
     });
-    lastLabelX = lx;
   }
   y += 21;
   // Remember where the cells are (card UV space) so the live card can hit-test them.
