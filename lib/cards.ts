@@ -192,7 +192,7 @@ export const cards: Card[] = [
       {
         title: "Maestro",
         note: "Mar 2026 to now",
-        text: "I work across Maestro Studio, our open-source CLI, and the tools that let AI agents test apps.",
+        text: "I work across Maestro Studio, our\u00A0open-source\u00A0CLI, and the tools that let AI\u00A0agents test apps.",
         href: "https://maestro.dev",
       },
       {

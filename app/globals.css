@@ -2951,6 +2951,10 @@ html[data-arriving] .project-figure img {
   line-height: 1.55;
   color: #485048;
 }
+/* Two or three lines each: of like length, no line left with its last words. */
+.collection-copy p {
+  text-wrap: balance;
+}
 .collection-link {
   display: inline-block;
   position: relative;
