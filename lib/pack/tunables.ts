@@ -477,7 +477,7 @@ export const TIMING = {
   /** Seconds the empty wrapper keeps falling after the stack breaks free. */
   dropTail: { wide: 0.2, phone: 0.14 },
   /** Wall-clock seconds for the printed opening, measured from stack lift. */
-  coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.46, deal: 0.8 },
+  coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.8, deal: 0.8 },
   wideDeal: 0.94,
   /** The riffle starts mid-deal on desktop and at the end of the phone's small fan. */
   riffleAt: 0.45,
