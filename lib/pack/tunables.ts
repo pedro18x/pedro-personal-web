@@ -759,6 +759,12 @@ export const HAND = {
   hoverPartRight: 0.3,
   /** The card on its left eases away too (fraction of a card's width), so the hand opens around it. */
   hoverPartLeft: 0.1,
+  /**
+   * The fan has just opened: the first card, that says whose they are, comes
+   * up out of it by itself, as under a pointer but slower, and goes back
+   * (seconds). Any card a pointer reaches takes over from it.
+   */
+  first: { after: 0.06, rise: 0.5, hold: 1.1, sink: 0.46, ease: "power2.inOut" },
   /** CSS px of drag for one half turn, on either axis (a grabbed card turns freely). */
   flipDragPx: 260,
   /** Seconds the flip keeps turning after release, per unit of velocity. */

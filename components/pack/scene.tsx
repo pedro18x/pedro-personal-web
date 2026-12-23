@@ -2005,9 +2005,9 @@ function SceneContent({
   /* ---------- Cards ---------- */
   /* ---------- Hover: lift out of the fan; the hand opens around it ---------- */
   const hovered = useRef<number | null>(null);
-  /** `cap` bounds each move's end in seconds (keys keep their own pace); the pointer has none. */
+  /** `cap` bounds each move's end in seconds (keys keep their own pace); the pointer has none. `slow`: nobody is pointing. */
   const applyHover = useCallback(
-    (h: number | null, cap = Infinity) => {
+    (h: number | null, cap = Infinity, slow?: { duration: number; ease: string }) => {
       const s = stateRef.current;
       if (s.phase !== "hand") return;
       hovered.current = h;
@@ -2017,6 +2017,7 @@ function SceneContent({
           x: handPose(vp.current, i, s.focus).x + parting[i],
           duration: Math.min(TIMING.hover + 0.04, cap),
           ease: EASE.hover,
+          ...slow,
           overwrite: "auto",
           onUpdate: invalidate,
         });
@@ -2028,6 +2029,7 @@ function SceneContent({
           v: rising ? HAND.hoverLift : 0,
           duration: Math.min(sinking ? TIMING.hoverOut : TIMING.hover, cap),
           ease: EASE.hover,
+          ...slow,
           overwrite: true,
           onUpdate: invalidate,
         });
@@ -2088,8 +2090,12 @@ function SceneContent({
     else if (state.phase === "inspecting") prepare(state.index + 1, 800);
     return () => window.clearTimeout(likely.current);
   }, [state, prepare]);
+  /** The first card is up by itself, just out of the pack (HAND.first). */
+  const showsFirst = useRef(false);
   const hoverOwner = useCallback(
     (i: number | null, cap?: number) => {
+      // Whoever points at a card has the hand from here.
+      showsFirst.current = false;
       if (hovered.current === i) return;
       applyHover(i, cap);
       onHover?.(i);
@@ -2108,6 +2114,33 @@ function SceneContent({
     hovered.current = null;
     hoverOwner(state.focus, reducedMotion ? TIMING.reducedMotion : TIMING.keyboard);
   }, [state, keyFocused, hoverOwner, reducedMotion]);
+  // Once, at the first opening, and never over a key's own highlight.
+  const cameFrom = useRef(state.phase);
+  const hasShown = useRef(false);
+  useEffect(() => {
+    const opened = cameFrom.current === "opening" && state.phase === "hand";
+    cameFrom.current = state.phase;
+    if (!opened || hasShown.current || reducedMotion || oneCardHand(vp.current)) return;
+    hasShown.current = true;
+    const { after, rise, hold, sink, ease } = HAND.first;
+    const up = window.setTimeout(() => {
+      if (hovered.current !== null) return;
+      showsFirst.current = true;
+      applyHover(0, undefined, { duration: rise, ease });
+    }, after * 1000);
+    const down = window.setTimeout(
+      () => {
+        if (showsFirst.current) applyHover(null, undefined, { duration: sink, ease });
+        showsFirst.current = false;
+      },
+      (after + rise + hold) * 1000,
+    );
+    return () => {
+      window.clearTimeout(up);
+      window.clearTimeout(down);
+      showsFirst.current = false;
+    };
+  }, [state.phase, reducedMotion, applyHover]);
   const onHandEnter = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand") return;
