@@ -2675,7 +2675,7 @@ html[data-arriving] .project-figure img {
   position: relative;
   overflow: clip;
 }
-.paper-view img {
+.paper-view :is(img, canvas) {
   position: absolute;
   bottom: 0;
   right: 0;
@@ -2683,10 +2683,14 @@ html[data-arriving] .project-figure img {
   width: auto;
   max-width: none;
 }
-/* The plate spans both columns, so the picture's pale edge can reach under
+/* Its own shape to the fraction: half a px off, it softens as the picture takes over. */
+.paper-view canvas {
+  aspect-ratio: 720 / 333;
+}
+/* The plate spans both columns, so the picture's loose edge can reach under
    the words. The illustration itself belongs to the right column. */
 @media (min-width: 600px) {
-  .paper-view img {
+  .paper-view :is(img, canvas) {
     width: 50%;
     height: auto;
   }

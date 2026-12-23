@@ -15,6 +15,7 @@ import {
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
 import { CARD, PAGE_TRIP } from "@/lib/pack/tunables";
+import { scratchOff } from "./picture-wipe";
 
 interface Flight {
   root: HTMLDivElement;
@@ -25,6 +26,8 @@ interface Flight {
   /** Where the header's picture was last seen: a leaving page drops it mid-trip. */
   seen: DOMRect;
   inks: HTMLCanvasElement;
+  /** Takes the front's art off where the header's picture is bare paper. */
+  scratch: ReturnType<typeof scratchOff> | undefined;
   colour: HTMLImageElement;
   /** The page's writing, which comes in as the picture clears it. */
   words: Words | null;
@@ -260,12 +263,21 @@ export function PagePictureFlight({
       layer.prepend(shade);
       shade.append(card);
     }
+    const px = inks.width / print.w;
     return {
       root,
       stain,
       header,
       seen,
       inks,
+      scratch:
+        front &&
+        scratchOff(inks, header, {
+          x: -print.x * px,
+          y: -print.y * px,
+          w: picture.width * px,
+          h: picture.height * px,
+        }),
       colour,
       words: trip.to === 1 ? pageWords(seen) : null,
       picture,
@@ -399,8 +411,9 @@ export function PagePictureFlight({
         sky < 1 ? `linear-gradient(rgb(0 0 0 / ${sky.toFixed(3)}), #000 45%)` : "";
     }
     if (f.frame) f.frame.style.opacity = trim < 1 ? "1" : "0";
-    // The header's edges are soft: no ink is left under them when it lands.
-    f.inks.style.opacity = (1 - smoothstep(e, 0.55, 0.95)).toFixed(3);
+    // The header's edges are loose strokes: no ink is left between them when it lands.
+    f.scratch?.(clamp((e - 0.46) / 0.36, 0, 1));
+    f.inks.style.opacity = (1 - smoothstep(e, f.scratch ? 0.84 : 0.55, 0.95)).toFixed(3);
     if (f.words) {
       const { root, blocks, from, line } = f.words;
       root.style.opacity = smoothstep(e, 0.36, 0.8).toFixed(3);
@@ -408,7 +421,7 @@ export function PagePictureFlight({
       const px = (quad[2] - quad[0]) / (width * unit);
       const py = (quad[7] - quad[1]) / (height * unit);
       const r = quad[2] - right * px;
-      // Its left end is a mist by then: writing reads through that.
+      // Its left end is loose strokes by then: writing reads through those.
       const l = lerp(quad[0] + left * px, r, 0.14 * open);
       const t = quad[1] + top * py;
       const b = quad[7] - bottom * py;

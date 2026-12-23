@@ -18,6 +18,7 @@ import { isDetailRoute, PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
 import { GESTURE } from "@/lib/pack/tunables";
 import { CopyButton, Identity } from "./collection-tools";
 import { enterPage, leavePage, type PageLeave } from "./page-swap";
+import { readyWipe } from "./picture-wipe";
 import { ArrowLeft } from "lucide-react";
 
 interface UnfoldedPageProps {
@@ -167,6 +168,14 @@ export function UnfoldedPage({
   useEffect(() => {
     if (presence === "present" && !direct) heading.current?.focus({ preventScroll: true });
   }, [presence, direct]);
+
+  // The strokes that may draw the other page's picture over this one.
+  useEffect(() => {
+    if (presence !== "present") return;
+    const picture = words.current?.querySelector<HTMLImageElement>(".paper-view img");
+    const id = picture && setTimeout(() => void readyWipe(picture), 900);
+    return () => clearTimeout(id ?? undefined);
+  }, [presence]);
 
   // Measure from the press itself. Waiting for the lazy page to mount would
   // swallow deliberate taps on a different control after a slow unfold.

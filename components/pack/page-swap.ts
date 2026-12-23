@@ -1,6 +1,8 @@
+import { wipePicture, type Wipe } from "./picture-wipe";
+
 /**
  * Work and Write to me trade places on one sheet. The bar, the header's rule
- * and the paper stay, and the one picture dissolves into the other where it
+ * and the paper stay, and the one picture is drawn over the other where it
  * stands. The words change from the top down, a little to either side in the
  * order the bar lists them: what comes to a line waits until what stood there
  * has gone. Two pages never lie over each other, and the page is never empty.
@@ -20,18 +22,20 @@ export interface PageLeave {
   pace: "press" | "key" | "still";
 }
 
-/** `down`: how much later the foot of the window starts than its head. */
+/** `down`: how much later the foot of the window starts than its head. `wipe`: one picture over the other. */
 const PACE = {
-  press: { out: 100, in: 320, down: 90, picture: 340, shift: 16 },
+  press: { out: 100, in: 320, down: 90, picture: 340, wipe: 460, shift: 16 },
   // A key's answer is over within TIMING.keyboard.
-  key: { out: 60, in: 130, down: 30, picture: 200, shift: 8 },
-  still: { out: 110, in: 170, down: 0, picture: 200, shift: 0 },
+  key: { out: 60, in: 130, down: 30, picture: 200, wipe: 220, shift: 8 },
+  still: { out: 110, in: 170, down: 0, picture: 200, wipe: 220, shift: 0 },
 };
 const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
 /** By this much of its time what goes is too pale to read. */
 const CLEAR = 0.92;
 /** The picture that comes is waited for this long before the old one lets go. */
 const PICTURE_WAIT_MS = 600;
+/** The picture being drawn over: called back meanwhile, the next one starts from what it shows. */
+let wipe: Wipe | null = null;
 
 const parts = (words: HTMLElement) => {
   const header = words.querySelector<HTMLElement>(".paper-intro");
@@ -83,6 +87,9 @@ function leavePalm(page: HTMLElement, duration: number) {
 export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace"], top: boolean) {
   const page = words.closest<HTMLElement>(".page-body");
   if (!page) return null;
+  const drawn = wipe?.canvas;
+  wipe?.stop();
+  wipe = null;
   page.querySelector(".page-ghost")?.remove();
   const copy = words.cloneNode(true) as HTMLElement;
   const from = [words, ...words.querySelectorAll<HTMLElement>("*")];
@@ -131,6 +138,7 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     width: `${box.width}px`,
   });
   const ghost = parts(copy);
+  if (drawn) ghost.view?.querySelector("img")?.replaceWith(drawn);
   // Out of the column its first margin counts as its own: line it up by its header.
   if (line && ghost.header) {
     const off = line.top - ghost.header.getBoundingClientRect().top;
@@ -229,7 +237,8 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
   // the rule and both pictures go from the one size to the other as one.
   const lower = header.getBoundingClientRect().bottom - head.bottom;
   const larger = view.offsetHeight / head.tall;
-  if (pace !== "still" && (Math.abs(lower) > 0.5 || Math.abs(larger - 1) > 0.005)) {
+  const resized = Math.abs(lower) > 0.5 || Math.abs(larger - 1) > 0.005;
+  if (pace !== "still" && resized) {
     const slide = { duration: picture, easing: EASE, fill: "both" as const };
     const rule = document.createElement("div");
     const base = frame.getBoundingClientRect();
@@ -259,13 +268,30 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
       { duration: picture, easing: EASE },
     );
   }
-  // The old picture lies over the new one, and lets go once that is there.
+  // The old picture stays until the new one is there to be drawn over it.
   const img = view.querySelector("img");
   const ready = Promise.race([
     img ? img.decode().catch(() => {}) : Promise.resolve(),
     new Promise((over) => setTimeout(over, PICTURE_WAIT_MS)),
   ]);
   void ready.then(() => {
+    if (!frame.isConnected) return;
+    const old = leave.view!.querySelector<HTMLImageElement | HTMLCanvasElement>("img, canvas");
+    const inPlace = pace !== "still" || !resized;
+    wipe =
+      old && img && inPlace
+        ? wipePicture(old, img, {
+            dir: pace === "still" ? 0 : dir,
+            ms: PACE[pace].wipe,
+            done: () => {
+              wipe = null;
+              done();
+            },
+          })
+        : null;
+    if (wipe) return;
+    // Both can be seen through, so the one goes as the other comes.
+    view.animate([{ opacity: 0 }, {}], { duration: picture, easing: "ease-in-out" });
     const fade = leave.view!.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: picture,
       easing: "ease-in-out",

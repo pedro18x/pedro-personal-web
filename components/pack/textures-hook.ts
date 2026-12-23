@@ -8,6 +8,7 @@ import { artSrc, cards, reverseScene } from "@/lib/cards";
 import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
 import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
 import { ArtLoop } from "./art-loop";
+import { readyScratch } from "./picture-wipe";
 import { coastUniforms } from "@/lib/pack/coast-wind";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
@@ -337,7 +338,8 @@ export function usePackTextures(
         requested.add(index);
         const card = cards[index];
         // The page's header picture with it: the print turns into it (page-picture).
-        if (card.detailRoute) void image(PAGE_PICTURE[card.detailRoute].src);
+        if (card.detailRoute)
+          void image(PAGE_PICTURE[card.detailRoute].src).then((img) => img && readyScratch(img));
         return image(`${reverseScene(card)}${small}.webp`).then((img) => {
           if (!alive || !img) return;
           for (const t of [backs[index], backsEarlier[index]]) {
