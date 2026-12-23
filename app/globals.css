@@ -2740,14 +2740,14 @@ html[data-arriving] .project-figure img {
   transform-origin: 50% 0;
   z-index: -1;
   transition:
-    transform 0.36s ease-out,
+    scale 0.36s ease-out,
     opacity 0.3s;
   opacity: 0.8;
 }
 .paper-light:has(a:is(:hover, :focus-visible))::before,
 [data-swap="out"] .paper-light::before {
   opacity: 1;
-  transform: scale(1.07);
+  scale: 1.07;
 }
 .paper-shade {
   position: absolute;
@@ -2759,15 +2759,32 @@ html[data-arriving] .project-figure img {
   transform-origin: 50% 0;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .paper-light:has(a:is(:hover, :focus-visible)) .paper-shade {
-    animation: lamp-swing 1.25s ease-in-out;
+  /* It swings as it comes into view (data-swings) and under a hand, and its
+     light goes with it. */
+  .paper-light {
+    --swing: none;
+    --cast: none;
+  }
+  .paper-light:is([data-swings], :has(a:is(:hover, :focus-visible))) {
+    --swing: lamp-swing;
+    --cast: lamp-cast;
+  }
+  .paper-shade {
+    animation: var(--swing) 1.25s ease-in-out;
+  }
+  .paper-light::before {
+    animation: var(--cast) 1.25s ease-in-out;
   }
   /* It lights up as the end of the page comes into view. */
   @supports (animation-timeline: view()) {
     .paper-light::before {
-      animation: lamp-lights linear both;
-      animation-timeline: view();
-      animation-range: entry 55% entry 100%;
+      animation:
+        var(--cast) 1.25s ease-in-out,
+        lamp-lights linear both;
+      animation-timeline: auto, view();
+      animation-range:
+        normal,
+        entry 55% entry 100%;
     }
   }
   @keyframes lamp-lights {
@@ -2793,6 +2810,20 @@ html[data-arriving] .project-figure img {
     }
     84% {
       transform: rotate(1deg);
+    }
+  }
+  @keyframes lamp-cast {
+    20% {
+      transform: skewX(6deg);
+    }
+    46% {
+      transform: skewX(-3.5deg);
+    }
+    68% {
+      transform: skewX(1.8deg);
+    }
+    86% {
+      transform: skewX(-0.9deg);
     }
   }
   @keyframes window-settle {

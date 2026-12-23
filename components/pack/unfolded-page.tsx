@@ -21,6 +21,22 @@ import { enterPage, leavePage, type PageLeave } from "./page-swap";
 import { readyWipe } from "./picture-wipe";
 import { ArrowLeft } from "lucide-react";
 
+/** The lamp at the foot of the page swings a little as it comes into view, once. */
+function swingOnce(lamp: HTMLElement | null) {
+  const shade = lamp?.firstElementChild;
+  if (!lamp || !shade) return;
+  const seen = new IntersectionObserver(
+    ([entry]) => {
+      if (!entry.isIntersecting) return;
+      seen.disconnect();
+      lamp.dataset.swings = "";
+      shade.addEventListener("animationend", () => delete lamp.dataset.swings, { once: true });
+    },
+    { threshold: 1, rootMargin: "0px 0px -6% 0px" },
+  );
+  seen.observe(shade);
+}
+
 interface UnfoldedPageProps {
   card: Card;
   route: DetailRoute;
@@ -464,7 +480,7 @@ export function UnfoldedPage({
                 {/* The page a recruiter reads last leads on to the form; the way
                 back is the bar's, always on screen. */}
                 {route === "/work" && (
-                  <p className="paper-light mt-14 border-t border-[#dfe3dd]">
+                  <p ref={swingOnce} className="paper-light mt-14 border-t border-[#dfe3dd]">
                     <span className="paper-shade" aria-hidden="true" />
                     <a
                       href="/contact"
