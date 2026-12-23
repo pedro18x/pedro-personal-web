@@ -156,13 +156,18 @@ test("the sealed pack sleeps and the hand shares one loop until pickup", async (
   expect([...illustrations]).toEqual([]);
   if (isMobile) await page.locator(".pack-pill-primary").tap();
   else await page.keyboard.press("Enter");
+  // A phone's hand runs on through to its first card.
+  const [back, art] = isMobile ? ["pedro", "desk"] : ["interests", "trail"];
   await expect
     .poll(() => [...illustrations])
-    .toEqual([expect.stringMatching(/^\/backs\/interests(-m)?\.webp$/)]);
+    .toEqual([expect.stringMatching(new RegExp(`^/backs/${back}(-m)?\\.webp$`))]);
+  // It comes up on its reverse there, and moves again on its front.
+  if (isMobile) await page.getByRole("button", { name: "Turn back" }).tap();
   await expect
     .poll(() => [...media])
-    .toContainEqual(expect.stringMatching(/^\/art\/trail(-60)?\.(mp4|webm)$/));
-  expect([...media].every((path) => /^\/art\/(cover-fan|trail)[.-]/.test(path))).toBe(true);
+    .toContainEqual(expect.stringMatching(new RegExp(`^/art/${art}(-60)?\\.(mp4|webm)$`)));
+  const loops = new RegExp(`^/art/(cover-fan|${art})[.-]`);
+  expect([...media].every((path) => loops.test(path))).toBe(true);
 });
 
 test("a paper visit loads no hidden scene and returns to its own card", async ({ page }) => {
@@ -264,8 +269,12 @@ test("the cards at the bottom are shortcuts that keep the side", async ({ page, 
   await page.goto("/?card=interests");
   await expect(page.locator('main[data-textures="ready"]')).toBeVisible({ timeout: 30000 });
   await expect(page.getByRole("button", { name: "Turn back" })).toBeVisible();
-  await page.mouse.move(250, 875);
-  await expect(page.locator("canvas")).toHaveCSS("cursor", "pointer");
+  // The other four come up behind the open card.
+  await expect(async () => {
+    await page.mouse.move(250, 870);
+    await page.mouse.move(250, 875);
+    await expect(page.locator("canvas")).toHaveCSS("cursor", "pointer", { timeout: 300 });
+  }).toPass();
   await page.mouse.click(250, 875);
   await expect(page).toHaveURL(/card=pedro$/);
   await expect(page.getByRole("button", { name: "Turn back" })).toBeVisible();

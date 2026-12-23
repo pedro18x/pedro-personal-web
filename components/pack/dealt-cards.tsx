@@ -20,8 +20,8 @@ export function DealtCards({ shown }: { shown: boolean }) {
     <div
       className="pack-dealing"
       data-shown={shown ? "1" : "0"}
-      role="status"
-      aria-label="Preparing cards"
+      role={shown ? "status" : undefined}
+      aria-label={shown ? "Preparing cards" : undefined}
     >
       <style dangerouslySetInnerHTML={{ __html: LINKED_CSS }} />
       {cards.map((card, i) => {
