@@ -1,3 +1,8 @@
+.flight-table {
+  --ink: #53204e;
+  --bow: #4f244f;
+  --yellow: #ffda27;
+}
 .postcard {
   position: relative;
   min-height: 100dvh;
@@ -177,6 +182,11 @@
   }
 }
 
+/* Lit as the card's own kite is. */
+.flight-card .flight-paper [data-sail] image {
+  filter: drop-shadow(10px 9px 8px #3914362e);
+}
+
 /* The top of the original card, its edge, the table and the other
    four cards remain in the scene. Only the space below the stamp changes. */
 .flight-card {
@@ -196,12 +206,44 @@
 .flight-card .flight-print[data-ready] {
   visibility: visible;
 }
+/* The inks as the lit card shows them (inksUnderLight in lib/pack/page-picture.ts);
+   gulls, beacon-lit and kite-lit are the same drawings put through it. */
+.flight-card {
+  --ink: #5f1262;
+  --bow: #5b105b;
+  --yellow: #f9d855;
+}
+/* Clean paper over the reverse. It always covers the card's own picture, and
+   rises over the words with the sky (--open). */
 .flight-card .flight-print::before {
   content: "";
   position: absolute;
-  inset: 14% -0.5px 0;
-  background: linear-gradient(#f7f8f3 0%, #f9faf3 39%);
+  inset: 14% 0 0;
+  background: linear-gradient(#f7f8f3 0%, #f8f8f3 39%);
   border-radius: 0 0 4.76% 4.76% / 0 0 4% 4%;
+}
+.flight-card .flight-print::before,
+.flight-card .flight-print::after {
+  --edge: calc(43% + var(--open, 0) * 58%);
+}
+.flight-card .flight-print::before {
+  mask-image: linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
+}
+/* The card's print, cut to the card. Up close it lies on its own place there. */
+.flight-shore {
+  position: absolute;
+  inset: 14% 0 0;
+  overflow: hidden;
+  border-radius: 0 0 4.76% 4.76% / 0 0 4% 4%;
+}
+.flight-shore canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  transform: scale(var(--close-x, 1), var(--close-y, 1));
+  transform-origin: 0 100%;
 }
 /* Reprint the hairline only where the new sky reaches the edge. */
 .flight-card .flight-print::after {
@@ -210,7 +252,10 @@
   pointer-events: none;
   inset: 14% 0 0;
   border-inline: 1px solid #1a292015;
-  mask-image: linear-gradient(black, black 55%, transparent 79%);
+  mask-image:
+    linear-gradient(black, black 55%, transparent 79%),
+    linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
+  mask-composite: intersect;
 }
 .flight-card .flight-paper {
   position: absolute;
@@ -277,21 +322,11 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flight-card .flight-print[data-ready]::before,
-  .flight-card .flight-print[data-ready]::after {
-    animation: clear-copy 195ms ease-out backwards;
-  }
   .flight-card .flight-print[data-ready] .flight-invitation {
-    animation: clear-copy 220ms 270ms ease-out backwards;
+    animation: clear-copy 220ms 380ms ease-out backwards;
   }
   .flight-card .flight-tools {
     animation: clear-copy 145ms 65ms ease-out backwards;
-  }
-  .flight-card [data-closing]::before,
-  .flight-card [data-closing]::after,
-  .flight-card [data-closing] [clip-path] {
-    opacity: 0;
-    transition: opacity 155ms 152ms ease-in;
   }
   .flight-card [data-closing] .flight-invitation,
   .flight-card:has([data-closing]) .flight-tools {
@@ -342,7 +377,27 @@
 .flight-card [data-closing] .flight-paper {
   pointer-events: none;
 }
+.flight-card :is(use, [data-lead]) {
+  transition: opacity 160ms ease-out;
+}
 .flight-card [data-closing] :is(use, [data-lead], [data-cursor]) {
   opacity: 0;
   transition: opacity 120ms ease-out;
+}
+/* A drawing left on the paper comes up once the view has pulled back to it. */
+.flight-card [data-bare] :is(use, [data-lead]) {
+  opacity: 0;
+  transition: none;
+}
+.flight-card [data-closing] .flight-paper {
+  outline: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight-card .flight-print[data-ready] {
+    animation: clear-copy 180ms ease-out;
+  }
+  .flight-card:has([data-closing]) .flight-tools {
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
 }

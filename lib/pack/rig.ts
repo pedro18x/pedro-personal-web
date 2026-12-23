@@ -8,7 +8,7 @@
 import type * as THREE from "three";
 import { bend, flex, type Bend, type Flex } from "./flex";
 import { hold, type Hold } from "./hold";
-import type { Kite } from "./kite";
+import type { Kite, Seat } from "./kite";
 import { pose, type Pose } from "./layout";
 import { pictureTrip, type PictureTrip } from "./page-picture";
 import { PACK, TEAR } from "./tunables";
@@ -191,10 +191,17 @@ export interface Rig {
   kite: {
     lead: { x: number; y: number } | null;
     flight: Kite | null;
+    /** Draws a frame, for a kite that has slept under the paper. */
+    wake: (() => void) | null;
     /** A second printing on the same reverse. The scene places it before handing over the sail. */
     paper: {
       surface: HTMLDivElement;
-      reveal: () => void;
+      /** Where the camera sees the card's sail, in the paper's units (see Sky). */
+      seat: Seat;
+      /** The paper has closed on the card's print again: the card's own kite is back. */
+      over?: boolean;
+      /** Lays it on the card, with the card's print as it is lit there. */
+      reveal: (print?: HTMLCanvasElement) => void;
       close: (done: () => void) => void;
     } | null;
   };
@@ -284,7 +291,7 @@ export function createRig(count: number): Rig {
     hold: hold(),
     flex: Array.from({ length: count }, () => flex()),
     bend: Array.from({ length: count }, () => bend()),
-    kite: { lead: null, flight: null, paper: null },
+    kite: { lead: null, flight: null, wake: null, paper: null },
     pulled: null,
     lift: Array.from({ length: count }, () => ({ v: 0 })),
     opacity: Array.from({ length: count }, () => ({ v: 1 })),

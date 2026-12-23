@@ -10,6 +10,7 @@ import {
   createKite,
   LINE_NODES,
   launchKite,
+  SAIL_OFF,
   SAIL,
   stepKite,
   TAIL_NODES,
@@ -27,7 +28,7 @@ const INK = "#522454";
 const YELLOW = "#ffe200";
 const PAPER = "#f7f8f3";
 /** Off the reverse, in cm: the sail, where the line leaves the hands and meets the bridle, and the tail's end. */
-const Z = { sail: 0.34, hands: 0.012, bridle: 0.08, tail: 0.1 };
+const Z = { sail: SAIL_OFF, hands: 0.012, bridle: 0.08, tail: 0.1 };
 /** Line and ribbon widths in design units; the line's paper edge keeps it readable over the print. */
 const WIDTH = { line: 1.5, edge: 4.6, tail: 1.9 };
 
@@ -327,10 +328,12 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
   }, [covered, invalidate]);
   useEffect(() => {
     rig.kite.flight = flight;
+    rig.kite.wake = invalidate;
     return () => {
       rig.kite.flight = null;
+      rig.kite.wake = null;
     };
-  }, [rig, flight]);
+  }, [rig, flight, invalidate]);
 
   const geo = useMemo(
     () => ({
@@ -372,7 +375,8 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
   );
 
   useFrame((_, dt) => {
-    if (rig.kite.paper?.surface.dataset.ready) {
+    const { paper } = rig.kite;
+    if (paper?.surface.dataset.ready && !paper.over) {
       if (root.current) root.current.visible = false;
       return;
     }

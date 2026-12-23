@@ -1505,6 +1505,19 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     color 160ms ease,
     opacity 150ms ease;
 }
+/* The drawing has the screen to itself, but for the sound. */
+.pack-tools > .pack-links {
+  transition:
+    opacity 160ms 80ms ease-out,
+    visibility 0s;
+}
+.pack-stage[data-drawing] .pack-tools > :is(.pack-links, .pack-pause) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 110ms ease-out,
+    visibility 0s 110ms;
+}
 .pack-tools .pack-sound:not(:only-child) {
   margin-left: 8px;
   position: relative;
@@ -1948,7 +1961,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     align-items: center;
     column-gap: 28px;
   }
-  .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
+  .pack-hud:has(> [data-row="inspect"]) > :is([data-row="hint"], [data-row="draw"]) {
     grid-area: 1 / 1;
     justify-self: end;
     text-align: right;
@@ -3087,7 +3100,7 @@ html[data-arriving] .project-figure img {
     animation-delay: 165ms;
   }
   .pack-draw-hint:focus-within {
-    animation: none;
+    animation-delay: 0s;
   }
   .postcard-link svg {
     transition: transform 360ms var(--spring);

@@ -361,7 +361,8 @@ export function usePackTextures(
             gl.initTexture(t);
           }
           invalidate();
-          if (!card.detailRoute) return;
+          // Its page turns into this print, or the sky that is drawn on.
+          if (!card.detailRoute && card.id !== "interests") return;
           return idle().then(() => {
             if (alive) backs[index].userData.print = inksUnderLight(img);
           });

@@ -45,6 +45,14 @@ const CARD_SKY: Sky = {
 
 /** The sail's height along the spine, its width, and where its middle sits from the nose. */
 export const SAIL = { w: 64, h: 92, cross: 0.36 };
+/** How far the sail stands off the card, in cm. */
+export const SAIL_OFF = 0.34;
+/** Where the camera sees the sail over the card, in the paper's units (see Sky), and how much nearer it stands than the card. */
+export interface Seat {
+  x: number;
+  y: number;
+  near: number;
+}
 const NOSE = SAIL.h * 0.4;
 const FOOT = SAIL.h - NOSE;
 /** From the middle down the spine to where the line is tied. */

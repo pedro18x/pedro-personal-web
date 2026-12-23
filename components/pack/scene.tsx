@@ -80,7 +80,7 @@ import { ensureSpin, packFacing, spinBy, stepSpin, stillSpin } from "@/lib/pack/
 import { tearReach } from "@/lib/pack/tear-motion";
 import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
-import { loopKite, onSail, skyAt } from "@/lib/pack/kite";
+import { CARD_H, CARD_W, SAIL_OFF, loopKite, onSail, skyAt } from "@/lib/pack/kite";
 import {
   actionPlates,
   calendarCellAt,
@@ -830,10 +830,35 @@ function FrameDriver({
       back.localToWorld(corner.set(CARD.width / 2, -CARD.height / 2, 0)).project(camera);
       surface.style.left = x + "px";
       surface.style.top = y + "px";
-      surface.style.width = ((1 + corner.x) * width) / 2 - x + "px";
-      if (!surface.dataset.ready) {
+      const wide = ((1 + corner.x) * width) / 2 - x;
+      surface.style.width = wide + "px";
+      // Where the sail is seen, off the paper as it is, in the paper's units.
+      const k = rig.kite.flight;
+      if (k) {
+        const unit = 1008 / wide;
+        const seen = (across: number) =>
+          back
+            .localToWorld(
+              corner.set(
+                (k.x / CARD_W - 0.5) * CARD.width + across,
+                (0.5 - k.y / CARD_H) * CARD.height,
+                SAIL_OFF + 0.05 * k.full,
+              ),
+            )
+            .project(camera);
+        const right = seen(1).x;
+        const middle = seen(0);
+        paper.seat = {
+          x: (((1 + middle.x) * width) / 2 - x) * unit,
+          y: (((1 - middle.y) * height) / 2 - y) * unit - 308,
+          near: (((right - middle.x) * width) / 2) * (CARD.width / wide),
+        };
+      }
+      const { print, hasScene } = ((back as THREE.Mesh).material as THREE.MeshStandardMaterial).map!
+        .userData as { print?: HTMLCanvasElement; hasScene?: boolean };
+      if (!surface.dataset.ready && (print || !hasScene)) {
         surface.dataset.ready = "true";
-        paper.reveal();
+        paper.reveal(print);
       }
     }
     if (moving) invalidate();

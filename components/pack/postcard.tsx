@@ -27,10 +27,23 @@ import { Sky, movePrint } from "./sky";
 import "./postcard.css";
 
 type Inline = {
+  /** Set where the drawing is on the card itself: its paper is laid over the reverse. */
   rig?: Rig;
   draft: MutableRefObject<Flight>;
   onClose: () => void;
 };
+
+/** The print near the size it is shown at: a screen of one dot a pixel would thin it out. */
+function fit(print: HTMLCanvasElement, surface: HTMLElement): HTMLCanvasElement {
+  if (surface.clientWidth * devicePixelRatio * 1.6 > print.width) return print;
+  const half = document.createElement("canvas");
+  half.width = print.width / 2;
+  half.height = print.height / 2;
+  const ctx = half.getContext("2d")!;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(print, 0, 0, half.width, half.height);
+  return half;
+}
 
 export function Postcard({ inline }: { inline?: Inline }) {
   const rig = inline?.rig;
@@ -71,21 +84,57 @@ export function Postcard({ inline }: { inline?: Inline }) {
     }
     let stop: (() => void) | undefined;
     rig.kite.lead = null;
-    rig.kite.paper = {
+    const sheet: NonNullable<Rig["kite"]["paper"]> = {
       surface,
-      reveal() {
+      seat: { x: 0, y: 0, near: 1 },
+      // The card's own kite stays until its likeness is surely on screen.
+      over: true,
+      reveal(print) {
+        if (print) surface.querySelector(".flight-shore")!.replaceChildren(fit(print, surface));
         focusPaper();
-        if (!draft.current.length) stop = movePrint(paper.current!, rig.kite.flight);
+        const { flight } = rig.kite;
+        if (flight) stop = movePrint(surface, printFlight(draft.current), flight, seat);
+        requestAnimationFrame(() => {
+          sheet.over = false;
+          rig.kite.wake?.();
+        });
       },
       close(done) {
-        if (!surface.dataset.ready) return done();
+        const { flight } = rig.kite;
+        if (!surface.dataset.ready || !flight) return done();
         if (surface.dataset.closing) return;
         surface.dataset.closing = "true";
         stop?.();
-        stop = movePrint(paper.current!, rig.kite.flight, done);
+        const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+        // The card's own kite is up before the paper goes.
+        const leave = () => {
+          sheet.over = true;
+          rig.kite.wake?.();
+          const end = surface.animate(
+            { opacity: still ? 0 : 1 },
+            { duration: still ? 180 : 34, fill: "forwards" },
+          );
+          end.onfinish = done;
+          stop = () => end.cancel();
+        };
+        if (still) leave();
+        else stop = movePrint(surface, printFlight(draft.current), flight, seat, leave);
       },
     };
+    const seat = () => sheet.seat;
+    let gone = false;
+    const sail = new Image();
+    sail.src = "/backs/kite-lit.webp";
+    void sail
+      .decode()
+      .catch(() => {})
+      .then(() => {
+        if (gone) return;
+        rig.kite.paper = sheet;
+        rig.kite.wake?.();
+      });
     return () => {
+      gone = true;
       stop?.();
       rig.kite.paper = null;
       delete surface.dataset.ready;
@@ -140,11 +189,14 @@ export function Postcard({ inline }: { inline?: Inline }) {
       }
     >
       <div className="flight-print" ref={print}>
+        {/* The card's own print, in the inks it is lit in: the bay closes on it. */}
+        {rig && <div className="flight-shore" aria-hidden="true" />}
         <Sky
           paper={paper}
           lines={lines}
           playing={playing}
           readOnly={received || full}
+          onCard={!!rig}
           onStroke={draw}
           onEnd={endReplay}
         />

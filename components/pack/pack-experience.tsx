@@ -1535,9 +1535,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       restoreDrawFocus.current = true;
       setEditing(null);
     };
-    if (paper && !reducedMotion) paper.close(done);
+    if (paper) paper.close(done);
     else done();
-  }, [reducedMotion, rig]);
+  }, [rig]);
   useEffect(() => {
     if (editing && !drawing) setEditing(null);
   }, [drawing, editing]);
@@ -1552,9 +1552,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   useEffect(() => {
     if (!canDraw || fromList || Postcard) return;
     preparePostcard();
-    for (const file of ["coast", "beacon"]) {
+    for (const file of ["kite/gulls", "kite/beacon-lit", "backs/kite-lit"]) {
       const image = new Image();
-      image.src = `/kite/${file}.webp`;
+      image.src = `/${file}.webp`;
     }
   }, [canDraw, fromList, preparePostcard, Postcard]);
   const startDrawing = () => {
@@ -2135,6 +2135,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       className="pack-stage relative min-h-[100svh] overflow-x-clip bg-[#f7f8f3] text-[#272a29]"
       data-phase={state.phase}
       data-list={listLeaving ? "leaving" : listDrawn ? "" : undefined}
+      data-drawing={inCard && Postcard ? "" : undefined}
     >
       {/* The scene's views have no visible heading; this names the page for
           heading navigation. The list and the pages bring their own. */}
@@ -2412,7 +2413,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             card's reverse it fades out before the calendar's range comes up
             in its place (the range waits for it, see the CSS). */}
         {canDraw && !fromList && !(inCard && Postcard) && (
-          <div data-row="hint" className="pointer-events-auto pack-fade-in-place pack-draw-hint">
+          <div data-row="draw" className="pointer-events-auto pack-fade-in-place pack-draw-hint">
             {invitation}
           </div>
         )}
@@ -2806,7 +2807,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
               </button>
             )}
             {!listShown &&
-              !inCard &&
               !reducedMotion &&
               (state.phase === "hand" ||
                 state.phase === "joined" ||
@@ -2826,21 +2826,19 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   )}
                 </button>
               )}
-            {!inCard && (
-              <nav aria-label="Pages" className="pack-links">
-                {PAGE_LINKS.map(([route, label]) => (
-                  <a
-                    key={route}
-                    href={route}
-                    data-visit={route}
-                    className="plain press pack-tool"
-                    onClick={(e) => visit(e, route)}
-                  >
-                    {label}
-                  </a>
-                ))}
-              </nav>
-            )}
+            <nav aria-label="Pages" className="pack-links">
+              {PAGE_LINKS.map(([route, label]) => (
+                <a
+                  key={route}
+                  href={route}
+                  data-visit={route}
+                  className="plain press pack-tool"
+                  onClick={(e) => visit(e, route)}
+                >
+                  {label}
+                </a>
+              ))}
+            </nav>
             {soundToggle}
           </div>
         </div>
