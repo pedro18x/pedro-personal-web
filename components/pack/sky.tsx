@@ -79,8 +79,16 @@ function bowAt(points: Point[], at: number) {
   return `translate(${p.x} ${p.y}) rotate(${angle}) scale(${1.06 - at * 0.02})`;
 }
 
+// A curve through every knot, so the bows stay on it.
 function tailPath(points: Point[]) {
-  return "M" + points.map((p) => p.x + " " + p.y).join("L");
+  let d = `M${points[0].x} ${points[0].y}`;
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]];
+    const before = points[i - 2] ?? a;
+    const after = points[i + 1] ?? b;
+    d += `C${a.x + (b.x - before.x) / 6} ${a.y + (b.y - before.y) / 6} ${b.x - (after.x - a.x) / 6} ${b.y - (after.y - a.y) / 6} ${b.x} ${b.y}`;
+  }
+  return d;
 }
 
 function followTail(sail: SVGGElement, kite: Kite) {
