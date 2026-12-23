@@ -156,6 +156,8 @@ const handTimes = [
   45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55,
 ];
 const handDuration = (56 - handTimes[0]) / 24;
+/** From here to its end the arm comes down. */
+const lowering = (44 - handTimes[0]) / 24;
 
 export function handFrame(seconds: number) {
   if (seconds < 0 || seconds >= handDuration) return -1;
@@ -167,8 +169,9 @@ export function handFrame(seconds: number) {
 function classroom(sheet?: HTMLImageElement): Play {
   let elapsed = 0;
   return ({ trigger }) => {
-    // A second tap during the gesture continues it without jumping back.
-    const start = trigger ? elapsed : 0;
+    // A second tap during the gesture continues it without jumping back. On its
+    // way down the arm turns round where it is: the sheet lowers it as it rose.
+    const start = trigger ? (elapsed < lowering ? elapsed : handDuration - 1 / 24 - elapsed) : 0;
     const duration = sheet && trigger ? handDuration - start : 0;
     return {
       duration,
@@ -226,7 +229,7 @@ function terminal(ctx: Pen, t: number) {
   }
 }
 
-function garden(ctx: Pen, t: number, level: number) {
+function garden(ctx: Pen, t: number, level: number, breeze: number) {
   // The bed is a trapezoid. Nearer flowers grow taller and open later.
   for (let i = 0; i < 12; i++) {
     const row = Math.floor(i / 4);
@@ -234,7 +237,7 @@ function garden(ctx: Pen, t: number, level: number) {
     const x = 76 - row * 9 + (i % 4) * (25 + row * 3);
     const y = 546 + row * 33 + Math.sin(i * 41) * 9;
     const h = (18 + row * 4 + 5 * Math.sin(i * 4)) * k;
-    const bend = Math.sin(t * 4 + i * 7) * 3;
+    const bend = Math.sin((t + breeze) * 4 + i * 7) * 3;
     ctx.strokeStyle = "#bdda80";
     ctx.lineWidth = 2.4;
     ctx.beginPath();
@@ -261,17 +264,32 @@ function garden(ctx: Pen, t: number, level: number) {
   }
 }
 
+/** Every flower is open by here, and stays up until the bed fades. */
+const GROWN = 0.75;
+
 export function createIllustration(id: CardId, sheet?: HTMLImageElement): Play {
   if (id === "pedro") return sailboat();
   if (id === "learning") return classroom(sheet);
   const duration = 2.35;
-  return ({ level }) => ({
-    duration,
-    transient: true,
-    paint(ctx, t) {
-      ctx.globalAlpha = clamp((duration - t) * 2.6);
-      if (id === "work") terminal(ctx, t);
-      if (id === "github") garden(ctx, t, level);
-    },
-  });
+  let elapsed = 0;
+  let shown = 0;
+  let breeze = 0;
+  return ({ trigger, level }) => {
+    // A press on a bed in flower keeps it up: it does not start from seed again.
+    const up = id === "github" && trigger > 0 && shown > 0.1;
+    const start = up ? Math.min(elapsed, GROWN) : 0;
+    const from = up ? shown : 1;
+    breeze = up ? breeze + elapsed - start : 0;
+    return {
+      duration: duration - start,
+      transient: true,
+      paint(ctx, t) {
+        elapsed = start + t;
+        shown = Math.min(clamp((duration - elapsed) * 2.6), clamp(from + t * 5));
+        ctx.globalAlpha = shown;
+        if (id === "work") terminal(ctx, elapsed);
+        if (id === "github") garden(ctx, elapsed, level, breeze);
+      },
+    };
+  };
 }
