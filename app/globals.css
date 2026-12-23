@@ -265,6 +265,16 @@
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 150 150' width='150' height='150' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.065' d='M0 0h150v150H0z'/%3E%3C/svg%3E");
   pointer-events: none;
 }
+/* The top stays the page's own colour: the bar stands there, and a phone's
+   status bar runs into it. */
+.pack-dim {
+  background: linear-gradient(rgb(44 54 46 / 0), rgb(44 54 46 / 0.052) 84px);
+  opacity: 0;
+  transition: opacity 420ms var(--ease-strong);
+}
+.pack-dim[data-shown] {
+  opacity: 1;
+}
 /* A phone paints its status bar in the page's plain colour. The sweep starts
    from that colour there, grain and all, so the two meet without a line. */
 @media (pointer: coarse) {

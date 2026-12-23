@@ -2000,6 +2000,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
               : 1,
         }}
       />
+      {/* Under a held card the stage dims a little, so the card's paper is the
+          brightest thing on it and its outline holds all the way round. */}
+      <div
+        className="pack-dim pointer-events-none fixed inset-0"
+        aria-hidden="true"
+        data-shown={state.phase === "inspecting" && !listOpen ? "" : undefined}
+      />
       {/* The pack, as a still of the entrance's first frame (or its rest under
           reduced motion), from the moment the HTML arrives until the live
           scene has rendered the same pose. Hidden up front for card links and
