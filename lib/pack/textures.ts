@@ -825,16 +825,16 @@ function drawCalendar(
   const months = monthLabels(github, range).map((m) => ({ ...m, lx: x0 + m.week * step }));
   for (const [i, { label, lx }] of months.entries()) {
     // The last days of a month at the left edge give their place to the next one's name.
-    if ((months[i + 1]?.lx ?? x1 + 8) - lx < 42) continue;
+    if ((months[i + 1]?.lx ?? x1 + 8) - lx < 46) continue;
     text(ctx, label, lx, y, {
-      font: mono(fonts, 15, 500),
+      font: mono(fonts, 17, 500),
       color: LABEL,
       baseline: "top",
       spacing: 1,
       upper: true,
     });
   }
-  y += 21;
+  y += 23;
   // Remember where the cells are (card UV space) so the live card can hit-test them.
   calendarLayouts.set(`${card.id}:${range}`, {
     x: x0 / DW,
@@ -856,14 +856,16 @@ function drawCalendar(
     });
   }
   y += 7 * step + 9;
-  const label = { font: mono(fonts, 15, 500), color: LABEL, baseline: "top", upper: true } as const;
+  const label = { font: mono(fonts, 17, 500), color: LABEL, baseline: "top", upper: true } as const;
   text(ctx, `${github.total} contributions in the last year`, x0, y, { ...label, spacing: 0.4 });
-  y += 21;
-  text(ctx, rangeLabel(github, range), x0, y, { ...label, color: INK, spacing: 0.4 });
+  y += 24;
+  // A size down: a range over two years and the legend only just share the line.
+  const small = { ...label, font: mono(fonts, 16, 500) };
+  text(ctx, rangeLabel(github, range), x0, y, { ...small, color: INK });
   // Legend, right-aligned: less ▢▢▢▢▢ more.
   const sw = 11;
   let lx = x1;
-  lx -= text(ctx, "more", lx, y, { ...label, align: "right" }) + 6;
+  lx -= text(ctx, "more", lx, y, { ...small, align: "right" }) + 6;
   for (let l = 4; l >= 0; l--) {
     lx -= sw;
     ctx.fillStyle = CALENDAR_INK[l];
@@ -872,8 +874,8 @@ function drawCalendar(
     ctx.fill();
     lx -= 2;
   }
-  text(ctx, "less", lx - 4, y, { ...label, align: "right" });
-  return y + 34;
+  text(ctx, "less", lx - 4, y, { ...small, align: "right" });
+  return y + 36;
 }
 
 /** Seeded pixel field for the pouch (design: seed 7, LCG, 28 px grid, 20 × 25 cells). */
