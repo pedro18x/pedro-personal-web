@@ -23,12 +23,16 @@ import {
 } from "@/lib/pack/flight";
 import type { Rig } from "@/lib/pack/rig";
 import { Sky, movePrint } from "./sky";
+import type { KiteRow } from "./kite-link";
+import { openKiteRow } from "./kite-row";
 import "./postcard.css";
 
 type Inline = {
   /** Set where the drawing is on the card itself: its paper is laid over the reverse. */
   rig?: Rig;
   draft: MutableRefObject<Flight>;
+  /** Set where it opens in the list. */
+  row?: KiteRow;
   onClose: () => void;
 };
 
@@ -46,6 +50,7 @@ function fit(print: HTMLCanvasElement, surface: HTMLElement): HTMLCanvasElement 
 
 export function Postcard({ inline }: { inline?: Inline }) {
   const rig = inline?.rig;
+  const row = inline?.row;
   const draft = inline?.draft;
   const print = useRef<HTMLDivElement>(null);
   const [strokes, setStrokes] = useState<Flight>(() => draft?.current ?? []);
@@ -78,8 +83,16 @@ export function Postcard({ inline }: { inline?: Inline }) {
     };
     if (!rig) {
       focusPaper();
-      surface.scrollIntoView({ block: "center", behavior: "instant" });
-      return;
+      if (!row) return;
+      const opened = openKiteRow(surface.parentElement!, row.link, () => !draft.current.length);
+      row.close = (done) => {
+        surface.dataset.closing = "true";
+        opened.close(done);
+      };
+      return () => {
+        row.close = null;
+        opened.leave();
+      };
     }
     let stop: (() => void) | undefined;
     rig.kite.lead = null;
@@ -138,7 +151,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
       rig.kite.paper = null;
       delete surface.dataset.ready;
     };
-  }, [draft, rig]);
+  }, [draft, rig, row]);
 
   useLayoutEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");

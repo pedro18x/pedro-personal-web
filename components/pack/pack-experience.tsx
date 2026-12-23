@@ -77,6 +77,7 @@ import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { SceneBoundary } from "./scene-boundary";
+import { readKiteLink, type KiteRow } from "./kite-link";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
 
 /**
@@ -1521,6 +1522,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const inCard = editing === "card" && canDraw && !fromList;
   const inList = editing === "list" && fromList;
   const drawing = inCard || inList;
+  // The list takes its open drawing with it when it goes.
+  const keepDrawing = editing === "list" && (fromList || listLeaving);
+  const kiteRow = useRef<KiteRow>();
   const restoreDrawFocus = useRef(false);
   useLayoutEffect(() => {
     if (!editing && restoreDrawFocus.current) {
@@ -1535,11 +1539,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       setEditing(null);
     };
     if (paper) paper.close(done);
+    else if (kiteRow.current?.close) kiteRow.current.close(done);
     else done();
   }, [rig]);
   useEffect(() => {
-    if (editing && !drawing) setEditing(null);
-  }, [drawing, editing]);
+    if (editing && !drawing && !keepDrawing) setEditing(null);
+  }, [drawing, editing, keepDrawing]);
   const preparePostcard = useCallback(() => {
     void loadPostcard().then(
       (view) => setPostcard(() => view),
@@ -1556,15 +1561,34 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       image.src = `/${file}.webp`;
     }
   }, [canDraw, fromList, preparePostcard, Postcard]);
+  // In the list, once its link is in sight.
+  useEffect(() => {
+    const link = drawButton.current;
+    if (!fromList || Postcard || !link) return;
+    const seen = new IntersectionObserver(([entry]) => {
+      if (!entry.isIntersecting) return;
+      seen.disconnect();
+      preparePostcard();
+      for (const file of ["kite/coast-lit", "kite/beacon-lit", "backs/kite-lit"]) {
+        const image = new Image();
+        image.src = `/${file}.webp`;
+      }
+    });
+    seen.observe(link);
+    return () => seen.disconnect();
+  }, [fromList, preparePostcard, Postcard]);
   const startDrawing = () => {
     if (!Postcard) preparePostcard();
+    if (fromList && drawButton.current)
+      kiteRow.current = { link: readKiteLink(drawButton.current), close: null };
     setEditing(fromList ? "list" : "card");
   };
   const invitation = (
     <button
       type="button"
       className="plain postcard-link"
-      ref={drawButton}
+      ref={listLeaving ? undefined : drawButton}
+      tabIndex={listLeaving ? -1 : undefined}
       onClick={startDrawing}
       aria-busy={drawing && !Postcard}
     >
@@ -2949,10 +2973,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                       {row.text && <p>{row.text}</p>}
                     </div>
                   ))}
-                  {listAccessible &&
+                  {(listAccessible || listLeaving) &&
                     card.id === "interests" &&
-                    (inList && Postcard ? (
-                      <Postcard inline={{ draft, onClose: closeDrawing }} />
+                    (keepDrawing && Postcard ? (
+                      <Postcard inline={{ draft, row: kiteRow.current, onClose: closeDrawing }} />
                     ) : webgl === "unknown" ? (
                       <a className="plain postcard-link" href="/postcard">
                         <KiteMark /> Draw with the kite

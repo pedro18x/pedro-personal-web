@@ -366,6 +366,31 @@ export function movePrint(
   return cancel;
 }
 
+/**
+ * The kite's way onto an empty paper from a small one of itself (0), printed
+ * `size` high at x, y in the paper's own units, to its place in the breeze
+ * (1), on its string all the way.
+ */
+export function flySail(svg: SVGSVGElement, from: { x: number; y: number; size: number }) {
+  const line = svg.querySelector<SVGPathElement>("[data-string]")!;
+  const sail = svg.querySelector<SVGGElement>("[data-sail]")!;
+  const string = readString(line);
+  const small = from.size / 167;
+  return (m: number) => {
+    if (m === 1) return showPrint(svg, []);
+    const arc = Math.sin(Math.PI * m);
+    const at = {
+      x: from.x + (home.x - from.x) * m,
+      y: from.y + (home.y - from.y) * m - 70 * arc * (1 - m),
+    };
+    line.setAttribute("d", pullString(string, string, 0, HANDS, at));
+    sail.setAttribute(
+      "transform",
+      `translate(${at.x} ${at.y}) rotate(${26 + 24 * arc * (1 - m)}) scale(${small + (1.32 - small) * m})`,
+    );
+  };
+}
+
 // Ease just the ends of a stroke. The middle follows the ink at a
 // steady pace, including around tight loops. The pen lifts between marks.
 function strokeProgress(t: number) {

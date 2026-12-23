@@ -314,14 +314,18 @@
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flight-card .flight-print[data-ready] .flight-invitation {
+  .flight-card .flight-print[data-ready] .flight-invitation,
+  .flight-list .flight-invitation {
     animation: clear-copy 220ms 380ms ease-out backwards;
   }
   .flight-card .flight-tools {
     animation: clear-copy 145ms 65ms ease-out backwards;
   }
-  .flight-card [data-closing] .flight-invitation,
-  .flight-card:has([data-closing]) .flight-tools {
+  .flight-list .flight-tools {
+    animation: clear-copy 200ms 200ms ease-out backwards;
+  }
+  :is(.flight-card, .flight-list) [data-closing] .flight-invitation,
+  :is(.flight-card, .flight-list):has([data-closing]) .flight-tools {
     opacity: 0;
     transition: opacity 110ms ease;
   }
@@ -339,6 +343,34 @@
 }
 .flight-list .flight-print {
   width: min(100%, 440px, 60svh);
+}
+/* The sheet lies apart from its drawing, so it can come up under the kite
+   that flies out of the list's link (kite-row.ts sets --sheet on the way). */
+.flight-list {
+  position: relative;
+}
+.flight-list .flight-print::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f8f8f2;
+  border-radius: 4.5% / 4.12%;
+  box-shadow:
+    0 0 0 1px #1a292019,
+    0 3px 6px -3px #2d112416,
+    0 32px 36px -18px #2d112437;
+}
+.flight-list .flight-paper {
+  position: relative;
+  background: none;
+  box-shadow: none;
+}
+.flight-list .flight-paper[data-lifting] {
+  overflow: visible;
+}
+.flight-list .flight-print::before,
+.flight-list .flight-paper > :not([data-sail]) {
+  opacity: var(--sheet, 1);
 }
 .flight-list .flight-invitation {
   white-space: nowrap;
@@ -381,8 +413,14 @@
   opacity: 0;
   transition: none;
 }
-.flight-card [data-closing] .flight-paper {
+:is(.flight-card, .flight-list) [data-closing] .flight-paper {
   outline: none;
+}
+.flight-list [data-cursor] {
+  transition: opacity 120ms ease-out;
+}
+.flight-list [data-closing] [data-cursor] {
+  opacity: 0;
 }
 @media (prefers-reduced-motion: reduce) {
   .flight-card .flight-print[data-ready] {
