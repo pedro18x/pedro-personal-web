@@ -267,6 +267,9 @@ function holdFade(
   }
 }
 
+/** How long the hand's rows wait for the cards coming up out of the tray. */
+const RISEN_MS = TIMING.putBack * 1000 * 0.68;
+
 const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are the cards as text.";
 
 interface PackExperienceProps {
@@ -361,6 +364,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const heldFade = useRef(new WeakMap<Element, OptionalEffectTiming>());
   /** The fades of the copies that are leaving (see "Rows that leave fade out where they stood"). */
   const fadingCopies = useRef<Animation[]>([]);
+  /** When the cards put back have risen past the hand's rows. */
+  const risenAt = useRef(0);
   /** The hand card that owns hover, written straight to the DOM (no render per pointer move). */
   const onHover = useCallback((i: number | null) => {
     const el = stage.current;
@@ -1833,7 +1838,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       dealing && listLeaving
         ? Math.max(0, (listProgress.current ?? 1) - COPY_START) * Math.min(RETURN_MS, rowsBy)
         : 0;
-    const wait = Math.max(listWait, holdMs - youngest);
+    // Above a phone's width the other cards rise from the tray, over the place
+    // these rows take: the rows (and the hint, a commit later) come up behind
+    // them, not under them.
+    if (state.phase !== "hand" || narrow || reducedMotion || rowsBy < Infinity) risenAt.current = 0;
+    else if (left.some((r) => r.el.dataset.row === "inspect")) risenAt.current = now + RISEN_MS;
+    const wait = Math.max(listWait, risenAt.current - now, holdMs - youngest);
     if (wait > 0 || rowsBy < Infinity)
       for (const el of rows)
         if (!was.has(el)) holdFade(el, Math.max(0, wait), reducedMotion, heldFade.current, rowsBy);
