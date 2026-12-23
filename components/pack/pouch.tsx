@@ -359,6 +359,25 @@ filmGlint += filmFoil * filmHue * uSheen * pow( 1.0 - saturate( dot( normal, geo
     );
 }
 
+/** Light that has died away before the edges of the plane it is drawn on. */
+function softSpot(): THREE.DataTexture {
+  const w = 64;
+  const h = 16;
+  const data = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const u = ((x + 0.5) / w) * 2 - 1;
+      const v = ((y + 0.5) / h) * 2 - 1;
+      const d = Math.max(0, 1 - u * u - v * v);
+      data[(y * w + x) * 4 + 3] = Math.round(255 * d * d);
+    }
+  }
+  const spot = new THREE.DataTexture(data, w, h);
+  spot.magFilter = spot.minFilter = THREE.LinearFilter;
+  spot.needsUpdate = true;
+  return spot;
+}
+
 /**
  * The foil pouch: two printed sheets with a matte-silver inside, the lid, the
  * torn edges and a small glow at the tear front. The foil casts and receives
@@ -476,7 +495,7 @@ export function Pouch({
         side: THREE.DoubleSide,
       }),
       glow: new THREE.MeshBasicMaterial({
-        color: "#ffffff",
+        map: softSpot(),
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -485,7 +504,13 @@ export function Pouch({
       }),
     };
   }, []);
-  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+  useEffect(
+    () => () => {
+      mats.glow.map?.dispose();
+      Object.values(mats).forEach((m) => m.dispose());
+    },
+    [mats],
+  );
 
   const sealSweep = useRef({ value: 0 });
 
