@@ -621,6 +621,12 @@ export const PAGE_TRIP = {
     behind: { at: 0.26, out: 0.46, drop: 0.3, up: 0.7, turn: 0.52, straight: 0.4 },
     rise: { at: 0.08, over: 0.5, part: 0.3, close: 0.36, each: 0.03, shut: 0.03 },
   },
+  /**
+   * The title, where a card and its page have the same one: the card's own
+   * way up sends it off, and this sees it to the page's head while the hand
+   * takes the picture.
+   */
+  title: { at: 0.09, out: 0.6 },
   /** How far the hand's clock runs on while it lets go and comes down, and the desk's drift. */
   letGo: 1.5,
   /** When the page comes in under the picture, after the hand, and as the other cards leave (ms). */

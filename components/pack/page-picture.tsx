@@ -2,7 +2,7 @@
 
 import { useFrame } from "@react-three/fiber";
 import gsap from "gsap";
-import { useEffect, useRef } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import {
   boxToQuad,
@@ -15,6 +15,7 @@ import {
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
 import { CARD, PAGE_TRIP } from "@/lib/pack/tunables";
+import { titleFlight } from "./page-title";
 import { scratchOff, strokeIn } from "./picture-wipe";
 
 interface Flight {
@@ -206,6 +207,8 @@ export function PagePictureFlight({
   backs: THREE.CanvasTexture[] | undefined;
 }) {
   const flight = useRef<Flight | null>(null);
+  const title = useMemo(() => titleFlight(rig), [rig]);
+  useEffect(() => () => title.end(), [title]);
 
   const land = () => {
     const f = flight.current;
@@ -513,6 +516,17 @@ export function PagePictureFlight({
     trip.print = f.as === "front" ? "ink" : shade || cover.v < 1 ? "shown" : "gone";
     // Down on the desk it is the desk's own card again, under this one as it goes.
     trip.out = held && (trip.to === 1 || at.v > 0);
+  });
+  // Last, so it finds the page as the picture leaves it.
+  useFrame(({ camera, size }) => {
+    const mesh = rig.objects.cardBacks[rig.picture.index];
+    if (!mesh) return;
+    title.frame((at) => {
+      mesh.updateWorldMatrix(true, false);
+      camera.updateMatrixWorld();
+      const points = at.map(([x, y]) => new THREE.Vector3(x, y, 0));
+      return project(mesh, points, camera, size.width, size.height, 0);
+    }, !!flight.current);
   });
   return null;
 }

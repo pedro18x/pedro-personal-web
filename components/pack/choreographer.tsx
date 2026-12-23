@@ -454,7 +454,7 @@ export function Choreographer({
         timeline.to(trip.cover, { v: 0, duration: 0.1, ease: "none" }, 0);
         timeline.set(trip.at, { v: 0 }, 0.1);
       }
-      trip.to = 0;
+      trip.title.v = trip.to = 0;
     }
     // Called back while it was still dropping, it comes up from there.
     if (state.phase !== "unfolded" && !below && rig.fallen.v > 0) {
@@ -1635,6 +1635,7 @@ export function Choreographer({
           trip.route = state.route;
           trip.to = 1;
           trip.as = "front";
+          trip.title.v = 0;
           const { behind } = front;
           const under = oneCardHand(vp) && from?.phase === "hand" && from.focus !== state.index;
           const wait = again || state.via === "keyboard" ? 0 : (under ? behind : front).at;
@@ -1702,10 +1703,17 @@ export function Choreographer({
         trip.route = state.route;
         trip.to = 1;
         trip.as = reach ? "held" : "print";
+        trip.title.v = reach ? 0 : 1;
         if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
         else {
-          const { held } = PAGE_TRIP;
+          const { held, title } = PAGE_TRIP;
           trip.at.v = trip.cover.v = 0;
+          if (reach)
+            timeline.to(
+              trip.title,
+              { v: 1, duration: d(title.out), ease: PAGE_TRIP.ease },
+              d(title.at),
+            );
           // The same card over itself: there is nothing to fade in.
           const lift = reach ? 0 : d(PAGE_TRIP.lift);
           const wait = reach ? d(held.at) : 0;
@@ -1721,7 +1729,11 @@ export function Choreographer({
         if (reach) timeline.to(rig.reach, { v: letGo, duration: dur * letGo, ease: "none" }, 0);
         timeline.to(
           rig.ink[state.index],
-          { v: 0, duration: direct ? 0 : reach ? dur * 0.25 : d(0.15), ease: "power1.out" },
+          {
+            v: 0,
+            duration: direct ? 0 : reach ? dur * 0.25 : d(0.15),
+            ease: reach ? "power3.out" : "power1.out",
+          },
           0,
         );
         if (rig.fallen.v > 0)

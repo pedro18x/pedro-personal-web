@@ -12,7 +12,7 @@ import type { PrintDetail } from "@/lib/pack/illustrations";
 import { portraitCoast } from "@/lib/pack/layout";
 import type { Rig } from "@/lib/pack/rig";
 import { standIn } from "@/lib/pack/stand-in";
-import { artWindow, layoutOf } from "@/lib/pack/textures";
+import { artWindow, headings, layoutOf } from "@/lib/pack/textures";
 import { CARD, TIMING } from "@/lib/pack/tunables";
 import { WorkMonitor } from "./work-monitor";
 import { PrintedDetail } from "./printed-detail";
@@ -409,6 +409,8 @@ export function CardMesh({
   // as it fades, and a print it carries is as sharp as the one under it.
   /** How clean the paper is over the picture, and how high up the card (uv) the picture reaches. */
   const pictureVeil = useMemo(() => ({ value: new THREE.Vector2(0, 0) }), []);
+  /** The same over the title's line: how clean, and from where to where up the card (uv). */
+  const titleVeil = useMemo(() => ({ value: new THREE.Vector3(0, 0, 0) }), []);
   const veilMat = useMemo(() => {
     const m = Object.assign(mats.back.clone(), { transparent: true, depthWrite: false });
     finishFace(m, index, true);
@@ -419,16 +421,17 @@ export function CardMesh({
     m.onBeforeCompile = (shader, renderer) => {
       finish.call(m, shader, renderer);
       shader.uniforms.uPicture = pictureVeil;
+      shader.uniforms.uTitle = titleVeil;
       shader.fragmentShader = shader.fragmentShader
-        .replace("void main() {", "uniform vec2 uPicture;\nvoid main() {")
+        .replace("void main() {", "uniform vec2 uPicture;\nuniform vec3 uTitle;\nvoid main() {")
         .replace(
           "#include <alphatest_fragment>",
-          "if ( vMapUv.y < uPicture.y ) diffuseColor.a = uPicture.x;\n#include <alphatest_fragment>",
+          "if ( vMapUv.y < uPicture.y ) diffuseColor.a = uPicture.x;\nif ( vMapUv.y > uTitle.y && vMapUv.y < uTitle.z ) diffuseColor.a = max( diffuseColor.a, uTitle.x );\n#include <alphatest_fragment>",
         );
     };
     m.customProgramCacheKey = () => "card-face-sharp-picture";
     return m;
-  }, [mats, index, card.detailRoute, pictureVeil]);
+  }, [mats, index, card.detailRoute, pictureVeil, titleVeil]);
   const veil = useRef<THREE.Mesh>(null);
   useEffect(() => () => veilMat.dispose(), [veilMat]);
   /** The same clean paper for what moves in the print: one program with the veil. */
@@ -643,7 +646,12 @@ export function CardMesh({
     const ink = inkLayer.current?.children[0] as THREE.Mesh<never, THREE.Material> | undefined;
     if (ink) ink.material.opacity = (1 - away) * o;
     const vm = veil.current;
-    const shown = Math.max(a, away) > 0.001;
+    const line = trip.word && trip.index === index ? headings.get(index) : undefined;
+    if (line) {
+      const foot = 1 - (line.y + line.size * 0.3) / 704;
+      titleVeil.value.set(o, foot, foot + (line.size * 1.3) / 704);
+    } else titleVeil.value.x = 0;
+    const shown = Math.max(a, away, titleVeil.value.x) > 0.001;
     if (vm && (vm.visible !== shown || veilMat.opacity !== a * o)) {
       vm.visible = shown;
       veilMat.opacity = a * o;

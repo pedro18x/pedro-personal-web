@@ -563,6 +563,15 @@ function wrapLines(ctx: CanvasRenderingContext2D, str: string, maxWidth: number)
 /** Where a reverse's printed action lies, as fractions of the card (x right, y down from the top-left). */
 export const actionPlates = new Map<string, { x: number; y: number; w: number; h: number }>();
 
+/**
+ * Each reverse's title, by card: where its baseline starts (design px) and how
+ * it is set (`spacing` in em). Only where it is a single line. Filled in by drawCardBack.
+ */
+export const headings = new Map<
+  number,
+  { x: number; y: number; size: number; spacing: number; weight: number }
+>();
+
 /** A row that is a link: where it lies, as fractions of the card, and where it goes. */
 export interface RowLink {
   x: number;
@@ -623,6 +632,7 @@ const REVERSE_TYPE = {
   },
 };
 type ReverseType = (typeof REVERSE_TYPE)["desk"];
+const HEADING_SPACING = -0.4;
 const reverseType = (): ReverseType => REVERSE_TYPE[lowPowerDevice() ? "phone" : "desk"];
 
 /** How far each scene runs past the card's foot, in design px. */
@@ -738,8 +748,24 @@ export function drawCardBack(
   const { heading, body } = type;
   let y = heading.y;
   const title = sans(fonts, heading.size, 500);
-  for (const line of wrapLines(withFont(ctx, title), card.reverseHeading, inner)) {
-    text(ctx, line, x0, y, { font: title, color: INK, baseline: "top", spacing: -0.4 });
+  const lines = wrapLines(withFont(ctx, title), card.reverseHeading, inner);
+  if (lines.length === 1) {
+    const { size } = heading;
+    const rise = () => ctx.measureText(lines[0]).actualBoundingBoxAscent;
+    ctx.textBaseline = "alphabetic";
+    const above = rise();
+    ctx.textBaseline = "top";
+    const baseline = y + above - rise();
+    headings.set(cards.indexOf(card), {
+      x: x0,
+      y: baseline,
+      size,
+      spacing: HEADING_SPACING / size,
+      weight: 500,
+    });
+  }
+  for (const line of lines) {
+    text(ctx, line, x0, y, { font: title, color: INK, baseline: "top", spacing: HEADING_SPACING });
     y += heading.lead;
   }
   y += heading.gap - 1;

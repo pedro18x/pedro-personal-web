@@ -97,6 +97,10 @@ export interface PictureTrip {
   at: { v: number };
   /** 0..1 how much the travelling picture covers the print it left. */
   cover: { v: number };
+  /** 0..1 how far the title a card and its page share is on its way there (page-title.ts). */
+  title: { v: number };
+  /** The title is on its way: the card is without it. */
+  word: boolean;
   /** Where it is headed: a trip that cannot be drawn is over at once. */
   to: 0 | 1;
   /**
@@ -119,6 +123,8 @@ export const pictureTrip = (): PictureTrip => ({
   route: "/work",
   at: { v: 0 },
   cover: { v: 0 },
+  title: { v: 0 },
+  word: false,
   to: 0,
   as: "print",
   out: false,
