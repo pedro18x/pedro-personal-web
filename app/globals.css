@@ -1344,6 +1344,14 @@ html[data-pack-skip] .pack-dealing {
   background: #f7f8f3;
   pointer-events: none;
 }
+/* The page that just gave way to the other one, under the bar (page-swap.ts). */
+.page-ghost {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  overflow: clip;
+  pointer-events: none;
+}
 .pack-page-bar::after {
   content: "";
   position: absolute;

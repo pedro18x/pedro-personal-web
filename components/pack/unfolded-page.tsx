@@ -1,13 +1,6 @@
 "use client";
 
-import {
-  type CSSProperties,
-  type ReactNode,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { cards, type Card } from "@/lib/cards";
 import {
   educationEntries,
@@ -22,8 +15,9 @@ import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
-import { GESTURE, TIMING } from "@/lib/pack/tunables";
+import { GESTURE } from "@/lib/pack/tunables";
 import { CopyButton, Identity } from "./collection-tools";
+import { enterPage, leavePage, type PageLeave } from "./page-swap";
 import { ArrowLeft } from "lucide-react";
 
 interface UnfoldedPageProps {
@@ -191,51 +185,36 @@ export function UnfoldedPage({
     }
   };
 
-  /**
-   * Page to page in place: the body under the bar fades out, the next page
-   * is drawn there and fades in. The paper, the bar and the stage behind
-   * stay as they are. Durations in ms, each way.
-   */
-  const [swap, setSwap] = useState({ out: false, outMs: 200, inMs: 240 });
-  const swapTimer = useRef<ReturnType<typeof setTimeout>>();
+  /** Page to page in place (page-swap.ts). The paper, the bar and the stage behind stay as they are. */
+  const words = useRef<HTMLDivElement>(null);
+  const leaving = useRef<PageLeave | null>(null);
   const toPage = (e: React.MouseEvent<HTMLAnchorElement>, to: DetailRoute) => {
     // A new tab or window opens the page the browser's own way.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    if (swap.out || presence === "leaving") return;
-    // A key swaps at the keyboard's pace (out and in by 0.22 s), reduced
-    // motion within 0.2 s.
-    const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (presence === "leaving") return;
     const key = e.detail === 0;
     swapPoint.current = key ? null : { t: e.timeStamp, x: e.clientX, y: e.clientY };
-    const outMs = reduced || key ? 100 : 200;
-    const inMs = reduced ? 100 : key ? TIMING.keyboard * 1000 - outMs : 240;
-    setSwap({ out: true, outMs, inMs });
-    clearTimeout(swapTimer.current);
-    // A browser Back inside the fade reaches this page as a refold only a
-    // moment later: by then the address is no longer this page's, and the
-    // swap must not put the next page back over the visitor's Back.
-    const from = route;
-    swapTimer.current = setTimeout(() => {
-      if (window.location.pathname === from) onSwap(to);
-    }, outMs);
+    const place = (page: DetailRoute) => PAGE_LINKS.findIndex(([at]) => at === page);
+    leaving.current =
+      words.current &&
+      leavePage(
+        words.current,
+        place(to) > place(route) ? 1 : -1,
+        matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : key ? "key" : "press",
+      );
+    onSwap(to);
   };
-  // A refold while the body fades out cancels the swap; a page that comes
-  // back in before this one has gone shows its body again.
-  useEffect(() => {
-    if (presence === "leaving") clearTimeout(swapTimer.current);
-    if (presence === "entering") setSwap((s) => (s.out ? { ...s, out: false } : s));
-  }, [presence]);
-  useEffect(() => () => clearTimeout(swapTimer.current), []);
-  // The next page is in: it starts at the top, its heading takes focus (as
-  // after an unfold) and the body fades back in from where it faded out.
+  // The next page is in: it starts at the top and its heading takes focus, as
+  // after an unfold.
   const shownRoute = useRef(route);
   useLayoutEffect(() => {
     if (shownRoute.current === route) return;
     shownRoute.current = route;
     window.scrollTo({ top: 0, behavior: "instant" });
     heading.current?.focus({ preventScroll: true });
-    setSwap((s) => ({ ...s, out: false }));
+    if (leaving.current && words.current) enterPage(words.current, leaving.current);
+    leaving.current = null;
   }, [route]);
 
   return (
@@ -282,11 +261,7 @@ export function UnfoldedPage({
       </div>
       <div className="mx-auto max-w-[48rem] px-5 pb-16 sm:px-6">
         <div className="pack-page-words">
-          <div
-            data-swap={swap.out ? "out" : undefined}
-            className="transition-opacity [transition-timing-function:var(--ease-strong)] data-[swap=out]:pointer-events-none data-[swap=out]:opacity-0"
-            style={{ transitionDuration: `${swap.out ? swap.outMs : swap.inMs}ms` }}
-          >
+          <div ref={words}>
             <header className="paper-intro">
               <h1 ref={heading} tabIndex={-1} className="paper-title outline-none">
                 {route === "/contact" ? "Write to me." : card.reverseHeading}
