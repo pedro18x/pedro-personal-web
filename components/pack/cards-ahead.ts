@@ -82,6 +82,9 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
   to.forEach((el) => el.removeAttribute("id"));
   to[from.indexOf(e.currentTarget)].dataset.picked = "";
+  // Nothing hovers or presses the copy: the picked print goes on from where it was raised.
+  const print = e.currentTarget.querySelector("img");
+  if (print) to[from.indexOf(print)].style.translate = getComputedStyle(print).translate;
   copy.inert = true;
   copy.setAttribute("aria-hidden", "true");
   copy.classList.add("page-carry");
