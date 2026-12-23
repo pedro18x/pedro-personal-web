@@ -175,6 +175,8 @@ export function Choreographer({
   const settleFor = useRef(0);
   /** The put-away still playing, if one is: a change that cuts into it decides what becomes of it. */
   const putAway = useRef<PutAwayRun | null>(null);
+  /** The phase's own move, while it plays. */
+  const moving = useRef<gsap.core.Timeline | null>(null);
   const vpRef = useRef<Viewport>({ width: size.width, height: size.height });
   vpRef.current = { width: size.width, height: size.height };
 
@@ -1008,12 +1010,9 @@ export function Choreographer({
         foldTurns(() => 0);
         const fromInspect = from?.phase === "inspecting" ? from.index : null;
         rig.cards.forEach((_, i) => {
+          // In a one-card hand the others wait past the edge: they slide in whole.
           const tucked = oneCardHand(vp) && fromInspect !== null && fromInspect !== i;
-          timeline.to(
-            rig.opacity[i],
-            { v: 1, duration: d(tucked ? 0.2 : 0.3) },
-            tucked ? d(0.1) : 0,
-          );
+          timeline.to(rig.opacity[i], { v: 1, duration: tucked ? 0 : d(0.3) }, 0);
         });
         const skipped =
           !from || from.phase === "loading" || from.phase === "sealed" || from.phase === "tearing";
@@ -1076,16 +1075,18 @@ export function Choreographer({
           // the one stepping out (under it, see onTop in card-mesh) does not
           // show through it on their shared path.
           const steppingIn = i === state.index && from?.phase === "inspecting" && !sameCard;
-          // The desktop tray keeps its shortcuts. On a phone, let the
-          // neighbours recede before they sweep through the controls.
-          const tuck = oneCardHand(vp) && i !== state.index;
+          // The desktop tray keeps its shortcuts. In a one-card hand the
+          // others leave whole, past either edge, and are put out only there:
+          // printed paper never turns to glass on its way.
+          const oneCard = oneCardHand(vp);
+          const gone = oneCard && i !== state.index;
           timeline.to(
             rig.opacity[i],
             {
-              v: i === state.index ? 1 : tuck ? 0 : HAND.aside,
-              duration: direct ? 0 : d(tuck ? 0.16 : steppingIn ? TIMING.step * 0.35 : 0.4),
+              v: gone ? 0 : i === state.index ? 1 : HAND.aside,
+              duration: direct || oneCard ? 0 : d(steppingIn ? TIMING.step * 0.35 : 0.4),
             },
-            0,
+            gone ? (sameCard ? d(TIMING.flip) : dur) : 0,
           );
           if (i === state.index) {
             if (!sameCard) {
@@ -1220,17 +1221,25 @@ export function Choreographer({
       if (rate === 0) timeline.pause();
       else if (rate !== undefined) timeline.timeScale(rate);
     }
+    moving.current = timeline;
     // Make sure the first frame after a change renders even with zero-length tweens.
     invalidate();
     return () => {
       timeline.kill();
+      if (moving.current === timeline) moving.current = null;
     };
   }, [state, rig, dispatch, invalidate, reducedMotion, willArrive, onBeat, grip]);
 
   // Resize: re-lay out the current phase instantly.
+  const laidOut = useRef(false);
   useEffect(() => {
     const vp = vpRef.current;
     const pack = packPose(vp);
+    // A move still playing would carry the cards on to where the old window
+    // had them: it ends here.
+    if (laidOut.current && (state.phase === "hand" || state.phase === "inspecting"))
+      moving.current?.progress(1, true);
+    laidOut.current = true;
     switch (state.phase) {
       case "loading":
         if (willArrive) primeEntrance(rig, vp);
