@@ -1600,7 +1600,8 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 
 /* The projects on the Work page: a large print each, moved by the page's own
-   scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. */
+   scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. Pointed
+   at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print. */
 .project-entry {
   position: relative;
   display: grid;
@@ -1621,6 +1622,9 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 .project-figure {
   --p: 0;
+  --on: 0;
+  --mx: 0;
+  --my: 0;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.72'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
   position: relative;
   width: min(100vw - 48px, 64rem);
@@ -1656,6 +1660,11 @@ html[data-arriving] .project-figure img {
   height: 100%;
   background: #3f6b2c;
 }
+/* Leaning over the map: a little closer, and further toward the pointer. */
+.figure-dive {
+  transform: scale(calc(1 + var(--on) * 0.055))
+    translate(calc(var(--mx) * var(--on) * -2.4%), calc(var(--my) * var(--on) * -2.4%));
+}
 .figure-dive img {
   background: none;
   object-fit: cover;
@@ -1684,14 +1693,25 @@ html[data-arriving] .project-figure img {
   border-radius: 3px;
   box-shadow:
     0 1px 1px #14143a33,
-    0 1.6cqw 3.4cqw -1cqw #14143a99;
-  transform: translateY(calc((1 - min(var(--p) * 2.4, 1)) * 16cqw))
-    rotate(calc(-1.4deg - (1 - min(var(--p) * 2.4, 1)) * 3deg));
+    0 calc(1.6cqw + var(--on) * 1.6cqw) calc(3.4cqw + var(--on) * 2.4cqw) -1cqw #14143a99;
+  /* Pointed at, the page comes up off the pile and leans the way it is held. */
+  transform: perspective(110cqw)
+    translate3d(
+      0,
+      calc((1 - min(var(--p) * 2.4, 1)) * 16cqw - var(--on) * 0.7cqw),
+      calc(var(--on) * 2.6cqw)
+    )
+    rotateX(calc(var(--my) * var(--on) * -2.6deg)) rotateY(calc(var(--mx) * var(--on) * 3.4deg))
+    rotate(calc(-1.4deg - (1 - min(var(--p) * 2.4, 1)) * 3deg + var(--on) * 0.7deg));
 }
 .ruling-sheet[data-under] {
   height: 46cqw;
   background: #dcd8ea;
-  transform: translate(1.6cqw, calc((1 - min(var(--p) * 2, 1)) * 24cqw + 1cqw)) rotate(3.2deg);
+  transform: translate(
+      calc(1.6cqw + var(--on) * 0.6cqw),
+      calc((1 - min(var(--p) * 2, 1)) * 24cqw + 1cqw)
+    )
+    rotate(calc(3.2deg + var(--on) * 0.9deg));
 }
 .ruling-sheet ol {
   font:
@@ -1793,13 +1813,17 @@ html[data-arriving] .project-figure img {
 }
 .figure-card {
   --t: clamp(0, (var(--p) - 0.08 - var(--late) * 0.05) / 0.72, 1);
-  --up: calc(var(--t) * (2 - var(--t)));
+  --up: calc(var(--t) * (2 - var(--t)) * (1 + var(--on) * 0.05));
+  /* The card under the pointer rises out of the fan, its neighbours a little. */
+  --off: calc(var(--mx) * 3.3 - var(--n));
+  --near: calc(var(--on) * var(--t) * max(0, 1 - max(var(--off), -1 * var(--off)) * 0.72));
   width: 19cqw;
   left: 40.5cqw;
   top: 19cqw;
   transform-origin: 50% 128%;
   transform: translateX(calc(var(--n) * var(--up) * 11.5cqw))
-    rotate(calc(var(--n) * var(--up) * 9deg)) translateY(calc(var(--up) * -11cqw));
+    rotate(calc(var(--n) * var(--up) * 9deg))
+    translateY(calc(var(--up) * -11cqw - var(--near) * 2.6cqw));
   border-radius: 4.76% / 3.41%;
   filter: drop-shadow(0 0.5cqw 0.7cqw #5a3a0a55);
 }
@@ -1839,7 +1863,8 @@ html[data-arriving] .project-figure img {
     width: 33cqw;
     left: 33.5cqw;
     top: 48cqw;
-    transform: rotate(calc(var(--n) * var(--up) * 16deg)) translateY(calc(var(--up) * -23cqw));
+    transform: rotate(calc(var(--n) * var(--up) * 16deg))
+      translateY(calc(var(--up) * -23cqw - var(--near) * 4cqw));
   }
 }
 /* The palm's shade over the top of a page (components/pack/palm-shade.tsx). */

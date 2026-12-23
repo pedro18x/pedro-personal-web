@@ -1,11 +1,12 @@
 import { useEffect, useRef, type CSSProperties } from "react";
 import type { ProjectItem } from "@/lib/content";
+import { useLean } from "@/lib/pack/lean";
 import { useScrub } from "@/lib/pack/scrub";
 
 /**
  * The projects, shown at work instead of described: each picture is moved by
  * the page's own scroll (lib/pack/scrub.ts), so it plays at the reader's pace
- * and backwards too.
+ * and backwards too. Pointed at or pressed, each answers (lib/pack/lean.ts).
  */
 export function ProjectFigure({ kind }: { kind: ProjectItem["art"] }) {
   if (kind === "city") return <CityDive />;
@@ -28,6 +29,7 @@ function CityDive() {
   const box = useRef<HTMLElement>(null);
   const layers = useRef<(HTMLImageElement | null)[]>([]);
   const loaded = useRef<boolean[]>([]);
+  useLean(box);
 
   const nudge = useScrub(box, {
     still: 0.56,
@@ -140,6 +142,7 @@ const pairOf = (row: number) => PAIRS.findIndex((p) => p.a === row || p.b === ro
 function Ruling() {
   const box = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
+  useLean(box);
   useScrub(box, {
     still: 1,
     draw: (at) => box.current?.style.setProperty("--p", at.toFixed(4)),
@@ -226,6 +229,7 @@ function Ruling() {
 
 function OwnPack() {
   const box = useRef<HTMLElement>(null);
+  useLean(box);
   useScrub(box, {
     still: 1,
     draw: (at) => box.current?.style.setProperty("--p", at.toFixed(4)),
