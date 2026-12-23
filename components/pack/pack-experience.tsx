@@ -75,6 +75,7 @@ import { Identity, MiniPrint, StillPrint } from "./collection-tools";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { PalmShade } from "./palm-shade";
 import { SceneBoundary } from "./scene-boundary";
+import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
 
 /**
  * Client boundary for the whole experience. Owns the discrete state machine
@@ -84,16 +85,6 @@ import { SceneBoundary } from "./scene-boundary";
  * HTML here.
  */
 
-type SceneComponent = typeof import("./scene").Scene;
-let sceneModule: Promise<SceneComponent> | null = null;
-/**
- * The WebGL scene's code, fetched once the browser is known to have WebGL2.
- * Loaded by hand rather than through next/dynamic: that goes through
- * React.lazy and Suspense, and React holds a Suspense reveal for up to 300 ms
- * after its fallback, which kept the pack's first frame waiting about 280 ms.
- */
-const loadScene = (): Promise<SceneComponent> =>
-  (sceneModule ??= import("./scene").then((m) => m.Scene));
 type UnfoldedPageComponent = typeof import("./unfolded-page").UnfoldedPage;
 let unfoldedPage: UnfoldedPageComponent | null = null;
 /** The long-form pages (experience, contact form) stay out of the first load until a card leads to one. */
@@ -127,22 +118,8 @@ function posterAnimation(name: string): CSSAnimation | null {
   return run ?? null;
 }
 
-/** three's WebGLRenderer needs WebGL2. */
-function detectWebGL2(): boolean {
-  try {
-    const gl = document.createElement("canvas").getContext("webgl2");
-    if (!gl) return false;
-    gl.getExtension("WEBGL_lose_context")?.loseContext();
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // Pages opened directly are plain paper: they come first, and what the
 // scene needs is fetched behind them (fetchCardsAhead).
-let supported: boolean | undefined;
-const hasWebGL = () => (supported ??= detectWebGL2());
 if (
   typeof window !== "undefined" &&
   document.documentElement.hasAttribute("data-pack-skip") &&
@@ -151,38 +128,6 @@ if (
 ) {
   loadScene().catch(() => {});
   requestFirstImages();
-}
-
-/** Reading time on a page opened directly, before the cards are fetched behind it. */
-const CARDS_AHEAD_MS = 2500;
-
-/**
- * Behind a page opened directly, once it has loaded and been read a little,
- * what the cards need: "Back to the cards" used to start from nothing.
- * Never on a visitor who asked the browser to save data.
- */
-function fetchCardsAhead(): () => void {
-  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-  if (connection?.saveData) return () => {};
-  const fetchNow = () => {
-    if (!hasWebGL()) return;
-    loadScene().catch(() => {});
-    requestFirstImages();
-  };
-  let timer: ReturnType<typeof setTimeout>;
-  const begin = () => {
-    timer = setTimeout(() => {
-      if (typeof window.requestIdleCallback === "function")
-        window.requestIdleCallback(fetchNow, { timeout: 2000 });
-      else fetchNow();
-    }, CARDS_AHEAD_MS);
-  };
-  if (document.readyState === "complete") begin();
-  else window.addEventListener("load", begin, { once: true });
-  return () => {
-    clearTimeout(timer);
-    window.removeEventListener("load", begin);
-  };
 }
 
 // Sound gets ready while the pack loads, so the first touch of the pack (the
@@ -1980,6 +1925,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     }, 300);
     return () => clearInterval(id);
   }, [showPoster, posterGone, rig]);
+  // The loader's prints leave over the cards that come, not before them.
+  const dealt = !listOpen && !initialRoute && webgl === "yes";
   // Into the opening shot the still and the live frame are the same pixels,
   // so the hand-over is a cut: a cross-fade would show the still frozen over
   // a pack that has already started to turn.
@@ -2107,11 +2054,18 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
           )}
         </div>
       )}
-      {showPoster && (
-        <div className="pack-dealing" role="status" aria-label="Preparing cards">
-          {cards.slice(1, 4).map((card) => (
-            <MiniPrint key={card.id} card={card} />
-          ))}
+      {(showPoster || (dealt && !posterGone)) && (
+        <div
+          className="pack-dealing"
+          data-shown={showPoster ? "1" : "0"}
+          role="status"
+          aria-label="Preparing cards"
+        >
+          <div>
+            {cards.slice(1, 4).map((card) => (
+              <MiniPrint key={card.id} card={card} />
+            ))}
+          </div>
         </div>
       )}
       {showScene && (

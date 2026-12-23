@@ -336,11 +336,20 @@ html[data-pack-skip] .pack-poster {
   display: none;
 }
 html[data-pack-skip] .pack-dealing {
-  display: grid;
-  place-content: center;
+  display: block;
   position: absolute;
   inset: 0;
   pointer-events: none;
+  /* Out over the cards as they fade in (the canvas's own time). */
+  transition: opacity 240ms var(--ease-strong);
+}
+.pack-dealing[data-shown="0"] {
+  opacity: 0;
+}
+.pack-dealing > div {
+  height: 100%;
+  display: grid;
+  place-content: center;
   animation: pack-deal 280ms 180ms var(--ease-strong) both;
 }
 .pack-dealing .mini-print {
@@ -355,6 +364,42 @@ html[data-pack-skip] .pack-dealing {
 }
 .pack-dealing .mini-print:last-child {
   transform: translateX(62%) rotate(14deg);
+}
+/* A kite page on its way to the cards, held over the stage until they are
+   drawn (towardCards in components/pack/cards-ahead.ts). */
+.page-carry {
+  position: fixed !important;
+  inset: 0;
+  z-index: 40;
+  overflow: clip;
+  pointer-events: none;
+  transition: opacity 280ms var(--ease-strong);
+}
+.page-carry[data-over] {
+  opacity: 0;
+}
+.page-carry :is(.bay-actions, .flight-tools, .flight-invitation, .page-bar > :last-child) {
+  animation: page-carry-out 120ms ease-out forwards;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .page-carry :is(.bay, .flight-print) {
+    animation: page-carry-settle 1300ms var(--ease-strong) forwards;
+  }
+}
+@keyframes page-carry-out {
+  to {
+    opacity: 0;
+  }
+}
+/* Down, not smaller: the kite's string runs off the window's edge. */
+@keyframes page-carry-settle {
+  to {
+    translate: 0 10px;
+  }
+}
+/* It stands in for the loader too, unless the cards take longer. */
+body:has(.page-carry:not([data-over])) .pack-dealing {
+  display: none !important;
 }
 @keyframes pack-deal {
   from {

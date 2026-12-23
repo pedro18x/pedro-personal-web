@@ -3,6 +3,7 @@
 import Link from "next/link";
 import {
   useCallback,
+  useEffect,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -12,6 +13,7 @@ import {
 import { ArrowLeft, PenLine, Play, RotateCcw, SkipForward, Undo2 } from "lucide-react";
 import { Identity } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
+import { fetchCardsAhead, towardCards } from "@/components/pack/cards-ahead";
 import { PalmShade } from "@/components/pack/palm-shade";
 import {
   printFlight,
@@ -38,6 +40,9 @@ export function Postcard({ inline }: { inline?: Inline }) {
   const [strokes, setStrokes] = useState<Flight>(() => draft?.current ?? []);
   const [received, setReceived] = useState(false);
   const [still, setStill] = useState(false);
+  // The cards are one tap away from a drawing opened on its own.
+  const alone = !inline;
+  useEffect(() => (alone ? fetchCardsAhead() : undefined), [alone]);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState("");
   const endReplay = useCallback(() => setPlaying(false), []);
@@ -240,6 +245,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
           className="plain press pack-tool"
           prefetch={false}
           href="/?card=interests"
+          onClick={towardCards}
           aria-label={received ? "See the cards" : "Back to card"}
         >
           <ArrowLeft size={15} aria-hidden /> {received ? "Cards" : "Back"}
