@@ -152,8 +152,11 @@ export function wipePicture(
   return { canvas, stop };
 }
 
-/** How bare each px of the paper is under a header's picture, and which are bare at all. */
-const papers = new Map<string, { bare: Uint8ClampedArray; loose: number[] }>();
+/** A header's picture, how bare each px of the paper is under it, and which are bare at all. */
+const papers = new Map<
+  string,
+  { over: Uint8ClampedArray; bare: Uint8ClampedArray; loose: number[] }
+>();
 
 function barePaper(header: HTMLImageElement) {
   const read = papers.get(header.src);
@@ -166,7 +169,7 @@ function barePaper(header: HTMLImageElement) {
     bare[i] = 255 - over[i * 4 + 3];
     if (bare[i] > 5) loose.push(i);
   }
-  const paper = { bare, loose };
+  const paper = { over, bare, loose };
   papers.set(header.src, paper);
   return paper;
 }
@@ -177,6 +180,37 @@ export async function readyScratch(header: HTMLImageElement) {
   strokeOrder(WIDE);
   await idle();
   barePaper(header);
+}
+
+/**
+ * The header's picture over the card's art, laid stroke by stroke from the
+ * right: the art moves and may be at any moment of its loop, and faded into
+ * the header's it would show the same person twice. Returns how to draw it
+ * for how much is there.
+ */
+export function strokeIn(header: HTMLImageElement) {
+  const turn = strokeOrder(WIDE);
+  const paper = turn && barePaper(header);
+  const ctx = paper && sheet(WIDE);
+  if (!turn || !paper || !ctx) return null;
+  const image = ctx.createImageData(WIDE, TALL);
+  image.data.set(paper.over);
+  const edge = 0.05 * REACH;
+  let last = -1;
+  const paint = (there: number) => {
+    if (there === last) return;
+    last = there;
+    const line = there * (1 + REACH + edge);
+    for (let y = 0, i = 0; y < TALL; y++) {
+      const lean = 0.12 * (y / TALL);
+      for (let x = 0; x < WIDE; x++, i++) {
+        const t = (line - 0.88 * (1 - x / WIDE) - lean - (turn[i] / 255) * REACH) / edge;
+        image.data[i * 4 + 3] = (255 - paper.bare[i]) * Math.min(1, Math.max(0, t));
+      }
+    }
+    ctx.putImageData(image, 0, 0);
+  };
+  return { canvas: ctx.canvas, paint };
 }
 
 /**

@@ -113,6 +113,7 @@ import { Choreographer, heldCard } from "./choreographer";
 import { CarriedPrint } from "./carried-print";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
+import type { ArtLoop } from "./art-loop";
 import { usePackTextures } from "./textures-hook";
 
 /** How long a kite called over by a finger stays there. */
@@ -1292,6 +1293,7 @@ function SceneContent({
   // reading a reverse or under the list.
   const face = state.phase === "inspecting" && state.side === "front" ? state.index : -1;
   const showArt = face >= 0 || ["tearing", "opening", "hand", "joined"].includes(state.phase);
+  const page = state.phase === "unfolded" ? state.index : -1;
   const garden =
     state.phase === "inspecting" && state.side === "back" && cards[state.index].id === "github";
   useEffect(() => {
@@ -1324,13 +1326,30 @@ function SceneContent({
       // goes on until it is not. Then the wind in GitHub's garden is all that
       // moves, and nothing else draws it while the reverse is read.
       let wind = 0;
+      const first: ArtLoop[] = page < 0 ? [] : [fan, videos[page]];
+      const shown = () => {
+        for (const loop of first) if (loop.live) loop.stop();
+        clock.hold();
+      };
       const turned = window.setTimeout(() => {
         rest();
+        // Under a page the art goes back to its first frame, the one the page's
+        // own picture shows: on the way back that turns into the same drawing.
+        if (first.length) clock.rewind();
+        for (const loop of first) {
+          if (!loop.ready) continue;
+          loop.events.addEventListener("live", shown, { once: true });
+          loop.start(invalidate);
+        }
         if (garden) wind = window.setInterval(invalidate, WIND_DRAW_MS);
       }, ART_REST_MS);
       return () => {
         clearTimeout(turned);
         clearInterval(wind);
+        for (const loop of first) {
+          loop.events.removeEventListener("live", shown);
+          loop.stop();
+        }
       };
     }
     // One draw for each new frame of the art: the open card's, or the strip's.
@@ -1354,7 +1373,18 @@ function SceneContent({
       if (id) clearTimeout(id);
       document.removeEventListener("visibilitychange", play);
     };
-  }, [textures.cards, face, showArt, garden, reducedMotion, covered, artPaused, invalidate, rig]);
+  }, [
+    textures.cards,
+    face,
+    showArt,
+    page,
+    garden,
+    reducedMotion,
+    covered,
+    artPaused,
+    invalidate,
+    rig,
+  ]);
 
   // A page swapped in from another (Write to me, from /work) picks its card too.
   const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;

@@ -15,7 +15,7 @@ import {
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
 import { CARD, PAGE_TRIP } from "@/lib/pack/tunables";
-import { scratchOff } from "./picture-wipe";
+import { scratchOff, strokeIn } from "./picture-wipe";
 
 interface Flight {
   root: HTMLDivElement;
@@ -28,7 +28,9 @@ interface Flight {
   inks: HTMLCanvasElement;
   /** Takes the front's art off where the header's picture is bare paper. */
   scratch: ReturnType<typeof scratchOff> | undefined;
-  colour: HTMLImageElement;
+  /** The header's picture coming up through them, and how it is laid there stroke by stroke. */
+  colour: HTMLElement;
+  lay: ((there: number) => void) | undefined;
   /** The page's writing, which comes in as the picture clears it. */
   words: Words | null;
   picture: PagePicture;
@@ -268,15 +270,19 @@ export function PagePictureFlight({
       root.append(image);
     };
     place(inks, print.x, print.y, print.w, print.h);
-    const colour = new Image();
-    colour.alt = "";
-    colour.decoding = "sync";
-    colour.src = header.currentSrc || header.src;
+    const whole = new Image();
+    whole.alt = "";
+    whole.decoding = "sync";
+    whole.src = header.currentSrc || header.src;
+    const laid = as === "front" ? strokeIn(header) : null;
+    const colour = laid?.canvas ?? whole;
     place(colour, 0, 0, picture.width, picture.height);
     layer.append(root);
     const stain = root.cloneNode(false) as HTMLDivElement;
     stain.classList.add("page-stain");
-    stain.append(colour.cloneNode());
+    const { left, top, width, height } = colour.style;
+    Object.assign(whole.style, { left, top, width, height });
+    stain.append(laid ? whole : whole.cloneNode());
     layer.before(stain);
     let shade: HTMLDivElement | null = null;
     const frame = (front && frontPrint(rig, trip.index, "frame")) || null;
@@ -310,6 +316,7 @@ export function PagePictureFlight({
           h: picture.height * px,
         }),
       colour,
+      lay: laid?.paint,
       words: trip.to === 1 ? pageWords(seen) : null,
       picture,
       index: trip.index,
@@ -416,7 +423,7 @@ export function PagePictureFlight({
         ? smoothstep(e, 0.5, 0.94)
         : smoothstep(e, 0.34, 0.96);
     const tint = front
-      ? smoothstep(e, 0.3, 0.62)
+      ? smoothstep(e, f.lay ? 0.14 : 0.3, 0.62)
       : shade
         ? smoothstep(e, 0.28, 0.58)
         : smoothstep(e, 0.08, 0.5);
@@ -436,7 +443,8 @@ export function PagePictureFlight({
       cut(height - print.y - print.h, height - print.y, 1 - window.bottom),
     );
     const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
-    f.colour.style.opacity = tint.toFixed(3);
+    if (f.lay) f.lay(tint);
+    else f.colour.style.opacity = tint.toFixed(3);
     // The reverse's print thins out into bare paper at its top: the colours start as softly.
     if (!shade) {
       const sky = smoothstep(e, 0.22, 0.56);
