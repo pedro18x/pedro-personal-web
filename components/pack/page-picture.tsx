@@ -23,6 +23,8 @@ interface Flight {
   picture: PagePicture;
   /** CSS px per picture px the layer is drawn at. */
   unit: number;
+  /** How far the print reaches past the header's picture, in the layer's px. */
+  past: { right: number; bottom: number };
   /** The picture's four corners on the card's own plane. */
   corners: THREE.Vector3[];
   frames: number;
@@ -42,6 +44,16 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 export const headerImage = () =>
   document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
+
+/** How far in from its edges the picture is soft half way home, in widths of the print. */
+const SOFT = 0.2;
+/** A mask that comes up over `soft` px inside `from` and goes again before `to`. */
+const mist = (way: "right" | "bottom", from: number, to: number, soft: number) => {
+  const ramp = [0, 0.16, 0.5, 0.84, 1];
+  const up = ramp.map((a, i) => `rgb(0 0 0 / ${a}) ${from + (soft * i) / 4}px`);
+  const down = ramp.map((a, i) => `rgb(0 0 0 / ${a}) ${to - (soft * i) / 4}px`).reverse();
+  return `linear-gradient(to ${way}, ${[...up, ...down].join()}) intersect`;
+};
 
 /** Px between two boxes; less than none where they overlap. */
 const apart = (a: Edges, b: Edges) =>
@@ -142,8 +154,15 @@ export function PagePictureFlight({
     const unit = Math.min(3, Math.max(1, (seen.width / picture.width) * 2));
     const root = document.createElement("div");
     root.className = "page-picture";
-    root.style.width = `${picture.width * unit}px`;
-    root.style.height = `${picture.height * unit}px`;
+    // Room for the print where it is larger than the header's picture: what is
+    // past the layer's own box a mask would cut off.
+    const { print } = picture;
+    const past = {
+      right: Math.max(0, print.x + print.w - picture.width) * unit,
+      bottom: Math.max(0, print.y + print.h - picture.height) * unit,
+    };
+    root.style.width = `${picture.width * unit + past.right}px`;
+    root.style.height = `${picture.height * unit + past.bottom}px`;
     const place = (image: HTMLElement, x: number, y: number, w: number, h: number) => {
       Object.assign(image.style, {
         left: `${x * unit}px`,
@@ -153,7 +172,6 @@ export function PagePictureFlight({
       });
       root.append(image);
     };
-    const { print } = picture;
     place(inks, print.x, print.y, print.w, print.h);
     const colour = new Image();
     colour.alt = "";
@@ -175,6 +193,7 @@ export function PagePictureFlight({
       words: trip.to === 1 ? pageWords(seen) : null,
       picture,
       unit,
+      past,
       corners: cornersOnCard(picture, inks),
       frames: 0,
     };
@@ -212,7 +231,7 @@ export function PagePictureFlight({
     const end = [to.left, to.top, to.right, to.top, to.right, to.bottom, to.left, to.bottom];
     const e = clamp(at.v, 0, 1);
     const { width, height, print } = f.picture;
-    const { unit } = f;
+    const { unit, past } = f;
     const card = project(mesh, f.corners, camera, size.width, size.height);
     const quad = card.map((v, i) => lerp(v, end[i], e)) as Quad;
     // On the way back it is over the card before it is down on it: ahead to
@@ -270,7 +289,17 @@ export function PagePictureFlight({
     f.root.style.opacity = (cover.v * paper).toFixed(3);
     f.stain.style.opacity = paper < 1 ? "1" : "0";
     f.root.style.clipPath =
-      f.stain.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round 0 0 ${round}px ${round}px)`;
+      f.stain.style.clipPath = `inset(${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px round 0 0 ${round}px ${round}px)`;
+    // The header's own mist is trimmed off by then: on the way back the
+    // picture stays soft at its edges until they are the card's.
+    if (trip.to === 0) {
+      const soft = SOFT * print.w * unit * smoothstep(e, 0, 0.4) * (1 - smoothstep(e, 0.7, 1));
+      const mask = [
+        mist("right", left, width * unit - right, soft),
+        mist("bottom", top, height * unit - bottom, soft),
+      ].join();
+      f.root.style.mask = f.stain.style.mask = soft > 0.5 ? mask : "none";
+    }
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     // The header's own picture goes once this one has been painted over it.
     if (++f.frames === (trip.to === 1 ? 1 : 2)) f.header.style.visibility = "hidden";

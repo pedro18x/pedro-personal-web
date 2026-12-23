@@ -295,7 +295,7 @@ export function Choreographer({
       // are printed once it has passed them.
       const under = from?.phase === "unfolded" && !reducedMotion;
       const span = d(under ? PAGE_TRIP.back : 0.36);
-      const at = under ? span * 0.6 : Math.min(0.12, span / 3);
+      const at = under ? span * 0.45 : Math.min(0.12, span / 3);
       rig.ink.forEach((ink) => {
         if (ink.v < 1) timeline.to(ink, { v: 1, duration: span - at, ease: "power1.out" }, at);
       });

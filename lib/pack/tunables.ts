@@ -539,7 +539,7 @@ export const PAGE_TRIP = {
   /** The travelling picture comes up over the print it stands on. */
   lift: 0.08,
   out: 0.54,
-  back: 0.4,
+  back: 0.3,
   /** Home again, it hands over to the card's own print. */
   land: 0.1,
   /** Into Work the hand takes the card off the monitor first. */
