@@ -61,7 +61,7 @@ export interface CardTextures {
   artMasks: THREE.CanvasTexture[];
   fronts: THREE.CanvasTexture[];
   backs: THREE.CanvasTexture[];
-  /** Fetch the illustration on pickup, while the front is still showing. */
+  /** Fetch and lay down the illustration, while the front is still showing. */
   illustrate: (index: number) => void;
   /** The On GitHub reverse with the earlier half year; null on every other card. */
   backsEarlier: (THREE.CanvasTexture | null)[];
@@ -358,6 +358,7 @@ export function usePackTextures(
             drawBackScene(t.image, card, fonts, img);
             t.userData.hasScene = true;
             t.needsUpdate = true;
+            gl.initTexture(t);
           }
           invalidate();
           if (!card.detailRoute) return;

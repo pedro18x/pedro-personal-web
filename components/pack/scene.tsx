@@ -2038,13 +2038,39 @@ function SceneContent({
     });
     invalidate();
   }, [rig, reducedMotion, invalidate]);
+  /**
+   * The card likely picked next gets its reverse's picture, on the graphics
+   * card too, while nothing moves: at the press that work held the card in
+   * the hand for a moment, a fifth of a second on an iPhone.
+   */
+  const likely = useRef(0);
+  const prepare = useCallback(
+    (index: number, rest: number) => {
+      window.clearTimeout(likely.current);
+      const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+      if (!textures.cards || !cards[index] || connection?.saveData) return;
+      const lay = () => {
+        if (cardGesture.current?.g.dragging) likely.current = window.setTimeout(lay, rest);
+        else textures.cards?.illustrate(index);
+      };
+      likely.current = window.setTimeout(lay, rest);
+    },
+    [textures.cards],
+  );
+  useEffect(() => {
+    // The hand's front card on a phone, and the next one while a card is read.
+    if (state.phase === "hand" && oneCardHand(vp.current)) prepare(state.focus, 1000);
+    else if (state.phase === "inspecting") prepare(state.index + 1, 800);
+    return () => window.clearTimeout(likely.current);
+  }, [state, prepare]);
   const hoverOwner = useCallback(
     (i: number | null, cap?: number) => {
       if (hovered.current === i) return;
       applyHover(i, cap);
       onHover?.(i);
+      if (i !== null) prepare(i, 160);
     },
-    [applyHover, onHover],
+    [applyHover, onHover, prepare],
   );
   // On a desktop the fan never moves with focus, so keys show it the way a
   // pointer does: the focused card takes the hover, at the keys' pace.
