@@ -1,7 +1,7 @@
 /**
  * The arm of the student in the yellow hoodie, cut from the lecture loop and
  * printed by the same press as the card's reverse, 60 frames a second while
- * it moves and 15 while it is held up. public/backs/raise-hand.webp packs the
+ * it moves and 15 while it is held up. public/backs/hand-up.webp packs the
  * frames as tightly as they go; a row here is one of them:
  * [tick, x, y on the sheet, width, height, x, y on the reverse's picture].
  * All but the tick are in the picture's own pixels (1260 across) and divide by three,

@@ -1,7 +1,8 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
-  // Public artwork has stable filenames. Reuse it across visits, then
+  // Public artwork has stable filenames (a changed drawing gets a new one, or
+  // a returning visitor sees the old). Reuse it across visits, then
   // revalidate in the background so a new print can replace the old one.
   async headers() {
     return [

@@ -66,7 +66,7 @@ export function PrintedDetail({
     if (id !== "learning") return;
     let here = true;
     const image = new Image();
-    image.src = `/backs/raise-hand${small ? "-m" : ""}.webp`;
+    image.src = `/backs/hand-up${small ? "-m" : ""}.webp`;
     // Unpacked before it is needed, so the first frame of the arm is not late.
     image.decode().then(
       () => here && setSheet(image),

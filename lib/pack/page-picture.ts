@@ -33,7 +33,7 @@ interface PrintPlace {
 
 export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
   "/work": {
-    src: "/art/city.webp",
+    src: "/art/window.webp",
     width: 608,
     height: 281,
     print: { x: 284.62, y: 33.32, w: 313.97, h: 196.78 },
@@ -47,7 +47,7 @@ export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
     desk: true,
   },
   "/contact": {
-    src: "/art/sea.webp",
+    src: "/art/shore.webp",
     width: 608,
     height: 281,
     print: { x: 266.12, y: 104.37, w: 349.41, h: 251.05 },
