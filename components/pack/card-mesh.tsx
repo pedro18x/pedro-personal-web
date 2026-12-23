@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { SET_SIZE, type Card } from "@/lib/cards";
 import { artView, layArt, seeInto, showSlice, type ArtView } from "@/lib/pack/art-depth";
@@ -432,6 +432,13 @@ export function CardMesh({
   }, [mats, index, card.detailRoute, pictureVeil]);
   const veil = useRef<THREE.Mesh>(null);
   useEffect(() => () => veilMat.dispose(), [veilMat]);
+  /** The same clean paper for what moves in the print: one program with the veil. */
+  const inkPaper = useCallback(() => {
+    const m = Object.assign(mats.back.clone(), { transparent: true, depthWrite: false });
+    m.color.set("#ffffff");
+    finishFace(m, index, true);
+    return m;
+  }, [mats, index]);
   useEffect(() => {
     if (process.env.NODE_ENV === "production") return;
     const w = window as unknown as { __packMats?: Record<number, unknown> };
@@ -775,7 +782,7 @@ export function CardMesh({
             {detail && textures && (
               // The run plays on the glass, over the hand the monitor is showing.
               <group ref={inkLayer} renderOrder={onTop && card.id === "work" ? 2 : 0}>
-                <PrintedDetail geometry={body.back} id={card.id} {...detail} />
+                <PrintedDetail geometry={body.back} id={card.id} paper={inkPaper} {...detail} />
               </group>
             )}
             {figure && <CoastKite rig={rig} figure={figure} />}
