@@ -18,7 +18,7 @@ export default function NotFound() {
   return (
     <main className="lost">
       <div className="page-bar">
-        <Identity />
+        <Identity href="/" />
         <Link href="/" className="plain press pack-tool text-[#272a29]">
           <ArrowLeft size={15} aria-hidden="true" />
           <span className="hidden sm:inline">Back to the cards</span>

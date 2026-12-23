@@ -1,20 +1,48 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { site } from "@/lib/content";
 import { artSrc, collectorString, type Card } from "@/lib/cards";
 import { PEMark } from "./pe-mark";
 
-export function Identity() {
-  return (
-    <span data-identity className="pack-identity">
+/**
+ * The name in the corner. Off the stage it leads back to the cards, by the
+ * same way as the bar's own Back.
+ */
+export function Identity({
+  href,
+  onClick,
+}: {
+  href?: string;
+  onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
+}) {
+  const inside = (
+    <>
       <PEMark size={34} />
       <span>
         <strong>{site.name}</strong>
         <span>{site.role}</span>
       </span>
-    </span>
+    </>
+  );
+  if (!href)
+    return (
+      <span data-identity className="pack-identity">
+        {inside}
+      </span>
+    );
+  return (
+    <Link
+      data-identity
+      className="plain press pack-identity"
+      href={href}
+      prefetch={false}
+      onClick={onClick}
+    >
+      {inside}
+    </Link>
   );
 }
 

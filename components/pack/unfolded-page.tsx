@@ -258,7 +258,15 @@ export function UnfoldedPage({
       <span className="pack-page-lip" aria-hidden="true" />
       <PalmShade />
       <div className="page-bar pack-page-bar">
-        <Identity />
+        <Identity
+          href="/"
+          onClick={(e) => {
+            // A new tab or window opens the cards the browser's own way.
+            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+            e.preventDefault();
+            onReturn();
+          }}
+        />
         <span className="pack-tools">
           <button type="button" onClick={onReturn} className="press pack-tool text-[#272a29]">
             <ArrowLeft size={15} aria-hidden="true" />

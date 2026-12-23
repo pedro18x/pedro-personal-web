@@ -70,7 +70,7 @@
   background-image: url(/kite/coast.webp);
 }
 .beacon {
-  background-image: url(/kite/beacon.webp);
+  background-image: url(/kite/beacon-joined.webp);
   border-radius: 0 4.8% 4.8% 0 / 0 3.44% 3.44% 0;
 }
 .bay[data-side="left"] .beacon,

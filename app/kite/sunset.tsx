@@ -52,7 +52,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   return (
     <main className="sunset">
       <header className="page-bar">
-        <Identity />
+        <Identity href="/?return=kite" onClick={towardCards} />
         <SoundToggle
           on={sound}
           onToggle={() => {

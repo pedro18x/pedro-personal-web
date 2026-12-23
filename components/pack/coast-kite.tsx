@@ -17,38 +17,36 @@ const yellow = new THREE.Color("#ffe303");
 const gold = new THREE.Color("#ffba16");
 const span = THREE.MathUtils.smoothstep;
 
+/** The line and the tail take their tone from the sky they cross: dark over the
+ * bright band along the horizon, light over the blue above it. */
+const line = new THREE.Color();
+const against = (y: number) => line.lerpColors(warm, ink, span(y, 268, 322));
+
 function makeFlight() {
   const geometry = new THREE.BufferGeometry();
   const points = new THREE.BufferAttribute(new Float32Array(512 * 3), 3);
   const tones = new THREE.BufferAttribute(new Float32Array(points.array.length), 3);
   points.setUsage(THREE.DynamicDrawUsage);
+  tones.setUsage(THREE.DynamicDrawUsage);
   geometry.setAttribute("position", points);
   geometry.setAttribute("color", tones);
   let n = 0;
   let ready = false;
   const vertex = (x: number, y: number, z: number, color: THREE.Color) => {
     points.setXYZ(n, (x - 280) * unit, (391 - y) * unit, z * unit);
-    if (!ready) tones.setXYZ(n, color.r, color.g, color.b);
+    tones.setXYZ(n, color.r, color.g, color.b);
     n++;
   };
-  function thread(
-    x: number,
-    y: number,
-    dx: number,
-    dy: number,
-    z: number,
-    thickness: number,
-    color = ink,
-  ) {
+  function thread(x: number, y: number, dx: number, dy: number, z: number, thickness: number) {
     const r = thickness / Math.max(0.01, Math.hypot(dx, dy));
     const a = dy * r,
       b = -dx * r;
-    vertex(x - a, y - b, z, color);
-    vertex(x + a, y + b, z, color);
-    vertex(x + dx + a, y + dy + b, z, color);
-    vertex(x - a, y - b, z, color);
-    vertex(x + dx + a, y + dy + b, z, color);
-    vertex(x + dx - a, y + dy - b, z, color);
+    vertex(x - a, y - b, z, against(y));
+    vertex(x + a, y + b, z, against(y));
+    vertex(x + dx + a, y + dy + b, z, against(y + dy));
+    vertex(x - a, y - b, z, against(y));
+    vertex(x + dx + a, y + dy + b, z, against(y + dy));
+    vertex(x + dx - a, y + dy - b, z, against(y + dy));
   }
 
   function fly(t: number, breeze: Rig["wind"], portrait: boolean) {
@@ -73,7 +71,7 @@ function makeFlight() {
         sag = 2 * u * (1 - u);
       const tx = 201.67 + (x - 201.67) * u + sag * (16 + 28 * wind);
       const ty = 407.19 + (y - 407.19) * u + sag * (58 - 46 * wind);
-      thread(px, py, tx - px, ty - py, 1 + (z - 2) * u, 1.45, i > 14 ? warm : ink);
+      thread(px, py, tx - px, ty - py, 1 + (z - 2) * u, 1.45);
       px = tx;
       py = ty;
     }
@@ -90,7 +88,7 @@ function makeFlight() {
       const tx = x + ca * dx - sa * dy;
       const ty = y + sa * dx + ca * dy;
       const h = z - u * 6;
-      thread(px, py, tx - px, ty - py, h, 1.1, i < 12 ? warm : ink);
+      thread(px, py, tx - px, ty - py, h, 1.1);
       if (i % 8 === 4) {
         const angle = Math.atan2(ty - py, tx - px);
         const bx = Math.sin(angle) * 13,
@@ -142,6 +140,7 @@ function makeFlight() {
       ready = true;
     }
     points.needsUpdate = true;
+    tones.needsUpdate = true;
   }
   return { geometry, fly };
 }

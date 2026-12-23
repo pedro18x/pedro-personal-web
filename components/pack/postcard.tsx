@@ -240,7 +240,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
   return (
     <main className="postcard">
       <header className="page-bar">
-        <Identity />
+        <Identity href="/?card=interests" onClick={towardCards} />
         <Link
           className="plain press pack-tool"
           prefetch={false}

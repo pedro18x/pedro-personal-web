@@ -79,12 +79,20 @@ const deg = (d: number): number => (d * Math.PI) / 180;
  * keeps a wider gap: the fan's feet hang a little under the focused card.
  */
 const PHONE = { top: 70, handHud: 120, inspectHud: 116, gap: 14, handGap: 22 };
-// On a short narrow screen both rows of controls stand nearer the edge.
+/**
+ * A small phone (an iPhone SE in Safari shows 375 x 553): both rows stand
+ * closer together and nearer the edge, and the cards take what that frees.
+ * The same query sits in globals.css (the small phone's rows).
+ */
+const SMALL_PHONE = { maxHeight: 600, top: 62, handHud: 104, inspectHud: 92, gap: 10 };
+const phoneSpace = (vp: Viewport) => (vp.height <= SMALL_PHONE.maxHeight ? SMALL_PHONE : PHONE);
 const handSpace = (vp: Viewport) => {
   if (!isMobile(vp)) return { top: 92, bottom: 176 };
-  return vp.height <= SHORT_SCREEN_MAX_HEIGHT
-    ? { top: 54, bottom: 130 }
-    : { top: PHONE.top, bottom: PHONE.handHud + PHONE.handGap };
+  const { top, handHud } = phoneSpace(vp);
+  return {
+    top: vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 54 : top,
+    bottom: handHud + PHONE.handGap,
+  };
 };
 
 /**
@@ -591,8 +599,9 @@ export function inspectPose(vp: Viewport): Pose {
   // A phone gives the card everything between the status line and its two
   // rows of controls: it is the one thing on the screen.
   const short = vp.height <= SHORT_SCREEN_MAX_HEIGHT && vp.width >= 548;
-  const top = short ? 58 : m.mobile ? PHONE.top : 92;
-  const bottom = short ? 68 : m.mobile ? PHONE.inspectHud + PHONE.gap : 144;
+  const phone = phoneSpace(vp);
+  const top = short ? 58 : m.mobile ? phone.top : 92;
+  const bottom = short ? 68 : m.mobile ? phone.inspectHud + phone.gap : 144;
   const available = Math.max(80, vp.height - top - bottom);
   // Set phone width at the actual camera depth. Keep the same stock on
   // both sides and leave room for the kite to fly off its right edge.

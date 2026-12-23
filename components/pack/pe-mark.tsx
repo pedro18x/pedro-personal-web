@@ -22,51 +22,55 @@ export function PEMark({
       style={{ display: "block", flex: "none", overflow: "visible" }}
       aria-hidden="true"
     >
-      <g transform="rotate(8 44 30)">
-        <rect
-          x="31"
-          y="11"
-          width="26"
-          height="38"
-          rx="4"
-          fill={inverse}
-          stroke={color}
-          strokeWidth="3"
-        />
-        <text
-          x="44"
-          y="37"
-          textAnchor="middle"
-          fontFamily="var(--font-geist-sans), Geist, system-ui, sans-serif"
-          fontWeight="600"
-          fontSize="19"
-          fill={color}
-        >
-          E
-        </text>
+      <g>
+        <g transform="rotate(8 44 30)">
+          <rect
+            x="31"
+            y="11"
+            width="26"
+            height="38"
+            rx="4"
+            fill={inverse}
+            stroke={color}
+            strokeWidth="3"
+          />
+          <text
+            x="44"
+            y="37"
+            textAnchor="middle"
+            fontFamily="var(--font-geist-sans), Geist, system-ui, sans-serif"
+            fontWeight="600"
+            fontSize="19"
+            fill={color}
+          >
+            E
+          </text>
+        </g>
       </g>
-      <g transform="rotate(-10 20 34)">
-        <rect
-          x="7"
-          y="15"
-          width="26"
-          height="38"
-          rx="4"
-          fill={inverse}
-          stroke={color}
-          strokeWidth="3"
-        />
-        <text
-          x="20"
-          y="41"
-          textAnchor="middle"
-          fontFamily="var(--font-geist-sans), Geist, system-ui, sans-serif"
-          fontWeight="600"
-          fontSize="19"
-          fill={color}
-        >
-          P
-        </text>
+      <g>
+        <g transform="rotate(-10 20 34)">
+          <rect
+            x="7"
+            y="15"
+            width="26"
+            height="38"
+            rx="4"
+            fill={inverse}
+            stroke={color}
+            strokeWidth="3"
+          />
+          <text
+            x="20"
+            y="41"
+            textAnchor="middle"
+            fontFamily="var(--font-geist-sans), Geist, system-ui, sans-serif"
+            fontWeight="600"
+            fontSize="19"
+            fill={color}
+          >
+            P
+          </text>
+        </g>
       </g>
     </svg>
   );
