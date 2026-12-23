@@ -1,8 +1,9 @@
 /**
  * Work and Write to me trade places on one sheet. The bar, the header's rule
- * and the paper stay; the words that leave and the words that come cross, a
- * little to either side in the order the bar lists them, and the one picture
- * dissolves into the other where it stands. The page is never empty.
+ * and the paper stay, and the one picture dissolves into the other where it
+ * stands. The words change from the top down, a little to either side in the
+ * order the bar lists them: what comes to a line waits until what stood there
+ * has gone. Two pages never lie over each other, and the page is never empty.
  *
  * What leaves is a copy, laid over the page where it was: the page itself is
  * already the next one, so its heading takes focus and Back works at once.
@@ -12,20 +13,23 @@ export interface PageLeave {
   head: { bottom: number; left: number; width: number; tall: number } | null;
   frame: HTMLElement;
   view: HTMLElement | null;
-  /** When the words started to go: the next page's drawing comes out of the wait. */
-  at: number;
+  /** The words that go, by where they stood. */
+  gone: { top: number; bottom: number; going: Animation; clear: number }[];
   /** 1 toward a page further right in the bar, -1 toward one further left. */
   dir: 1 | -1;
   pace: "press" | "key" | "still";
 }
 
+/** `down`: how much later the foot of the window starts than its head. */
 const PACE = {
-  press: { out: 120, in: 300, wait: 70, picture: 340, shift: 16 },
+  press: { out: 100, in: 320, down: 90, picture: 340, shift: 16 },
   // A key's answer is over within TIMING.keyboard.
-  key: { out: 90, in: 170, wait: 30, picture: 200, shift: 8 },
-  still: { out: 140, in: 160, wait: 0, picture: 160, shift: 0 },
+  key: { out: 60, in: 130, down: 30, picture: 200, shift: 8 },
+  still: { out: 110, in: 170, down: 0, picture: 200, shift: 0 },
 };
 const EASE = "cubic-bezier(0.23, 1, 0.32, 1)";
+/** By this much of its time what goes is too pale to read. */
+const CLEAR = 0.92;
 /** The picture that comes is waited for this long before the old one lets go. */
 const PICTURE_WAIT_MS = 600;
 
@@ -38,6 +42,17 @@ const parts = (words: HTMLElement) => {
   ] as HTMLElement[];
   return { header, view, text };
 };
+
+/** The words' parts: a column goes entry by entry, and a section's rule with its title. */
+const pieces = (text: HTMLElement[]): HTMLElement[] =>
+  text.flatMap((el) => {
+    const column = el.tagName === "SECTION" || getComputedStyle(el).flexDirection === "column";
+    return column ? [el, ...pieces([...el.children] as HTMLElement[])] : [el];
+  });
+/** Of a column only the rule over it is its own: the rest is its parts'. */
+const isColumn = (el: HTMLElement, all: HTMLElement[]) => all.some((o) => o.parentElement === el);
+/** How far down the window something stands, 0 at its head and 1 at its foot. */
+const down = (top: number) => Math.min(1, Math.max(0, top / window.innerHeight));
 
 /** The window is about to jump away from the palm's shade: a copy that sways on fades where it stood. */
 function leavePalm(page: HTMLElement, duration: number) {
@@ -138,21 +153,32 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     });
     frame.append(spare);
   }
-  const { out, shift, picture } = PACE[pace];
+  const { out, shift, picture, down: later } = PACE[pace];
   if (!seen) leavePalm(page, picture);
-  for (const el of seen ? ghost.text : [sheet])
-    el.animate([{}, { opacity: 0, transform: `translateX(${-dir * shift}px)` }], {
-      duration: out,
-      easing: "ease-out",
-      fill: "forwards",
-    });
+  const all = seen ? pieces(ghost.text) : [sheet];
+  const gone = all.flatMap((el) => {
+    const { top: head, bottom } = el.getBoundingClientRect();
+    if (head > window.innerHeight || bottom < 0) return [];
+    const delay = seen ? down(head) * later : 0;
+    const column = isColumn(el, all);
+    const going = el.animate(
+      [
+        {},
+        column
+          ? { borderColor: "transparent" }
+          : { opacity: 0, transform: `translateX(${-dir * shift}px)` },
+      ],
+      { duration: out, delay, easing: "ease-out", fill: "forwards" },
+    );
+    return [{ top: head, bottom: column ? head : bottom, going, clear: delay + out * CLEAR }];
+  });
   return {
     head: seen
       ? { bottom: line.bottom, left: line.left, width: line.width, tall: view.offsetHeight }
       : null,
     frame,
     view: ghost.view,
-    at: performance.now(),
+    gone,
     dir,
     pace,
   } satisfies PageLeave;
@@ -160,25 +186,43 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
 
 /** The next page's words, drawn under the copy and scrolled to their start, come in. */
 export function enterPage(words: HTMLElement, leave: PageLeave) {
-  const { frame, head, at, dir, pace } = leave;
+  const { frame, head, gone, dir, pace } = leave;
   const { in: duration, picture, shift } = PACE[pace];
-  const wait = Math.max(0, PACE[pace].wait - (performance.now() - at));
   const { header, view, text } = parts(words);
-  const comes = (el: Element, over = duration) =>
-    el.animate([{ opacity: 0, transform: `translateX(${dir * shift}px)` }, {}], {
-      duration: over,
-      delay: wait,
-      easing: EASE,
-      fill: "backwards",
-    });
-  for (const el of text) comes(el);
+  const crosses = header && view && leave.view && head;
+  // A header that was out of sight comes in whole, with its rule and its picture.
+  const all = pieces(
+    crosses
+      ? text
+      : ([header, ...text].filter((el) => el?.parentElement !== header) as HTMLElement[]),
+  );
+  for (const el of all) {
+    const { top, bottom } = el.getBoundingClientRect();
+    if (top > window.innerHeight) continue;
+    const column = isColumn(el, all);
+    // Its place is clear once everything that stood there is.
+    const wait = gone.reduce(
+      (until, old) =>
+        old.top < (column ? top : bottom) && old.bottom > top
+          ? Math.max(until, old.clear - Number(old.going.currentTime ?? 0))
+          : until,
+      0,
+    );
+    el.animate(
+      [
+        column
+          ? { borderColor: "transparent" }
+          : { opacity: 0, transform: `translateX(${dir * shift}px)` },
+        {},
+      ],
+      { duration, delay: wait, easing: EASE, fill: "backwards" },
+    );
+  }
   const done = () => frame.remove();
-  if (!header || !view || !leave.view || !head) {
-    // The header was out of sight: it comes in with its words.
-    if (header) comes(header);
+  if (!crosses) {
     const palm = words.closest(".pack-page")?.querySelector(":scope > .palm");
     palm?.animate([{ opacity: 0 }, {}], { duration: picture, easing: "ease-out" });
-    setTimeout(done, duration + wait);
+    setTimeout(done, duration);
     return;
   }
   // On a phone one header is shorter than the other, and so is its picture:
@@ -202,8 +246,8 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
     const move = rule.animate([{}, { transform: `translateY(${lower}px)` }], slide);
     move.onfinish = move.oncancel = () => header.style.removeProperty("border-bottom-color");
     // Both hang from the rule's right end.
-    leave.view.style.transformOrigin = "100% 100%";
-    leave.view.animate([{}, { transform: `translateY(${lower}px) scale(${larger})` }], slide);
+    leave.view!.style.transformOrigin = "100% 100%";
+    leave.view!.animate([{}, { transform: `translateY(${lower}px) scale(${larger})` }], slide);
     view.animate(
       [
         {
