@@ -18,17 +18,34 @@ export const printUniforms = {
   uPrintKite: { value: new THREE.Vector3() },
 };
 
-/** The kite in the wind at a moment (seconds): swing, rock, pull. */
-export function kiteAt(t: number, out: THREE.Vector3): THREE.Vector3 {
+/** The kite pushed by a hand: how far out it is (radians) and how fast it moves. */
+export interface Gust {
+  x: number;
+  v: number;
+}
+
+/** Push the kite, and let it swing back over `dt` seconds. */
+export function gustOn(g: Gust, push: number, dt: number): void {
+  const { period, damping, most } = PRINT_WIND.gust;
+  const w = (2 * Math.PI) / period;
+  g.v += push - (w * w * g.x + 2 * damping * w * g.v) * dt;
+  g.v = THREE.MathUtils.clamp(g.v, -most * w, most * w);
+  g.x = THREE.MathUtils.clamp(g.x + g.v * dt, -most, most);
+}
+
+/** The kite in the wind at a moment (seconds), and in a hand's gust: swing, rock, pull. */
+export function kiteAt(t: number, gust: Gust, out: THREE.Vector3): THREE.Vector3 {
   const wave = (period: number, phase = 0) => Math.sin((2 * Math.PI * t) / period + phase);
-  const { breeze, sway, gust } = LEAVES.periods;
+  const { breeze, sway, gust: flurry } = LEAVES.periods;
   const force = 0.72 + 0.4 * wave(breeze);
   const { swing, rock, pull } = PRINT_WIND.kite;
   return out.set(
-    swing * force * (wave(sway) + 0.45 * wave(gust)),
+    swing * force * (wave(sway) + 0.45 * wave(flurry)) + gust.x,
     // The kite turns into the swing a little after it, and shivers.
-    rock * force * (wave(sway, -0.9) + 0.6 * wave(gust, -0.7) + 0.16 * wave(0.83)),
-    pull * force * (0.4 + 0.6 * wave(gust, 1.2)),
+    rock * force * (wave(sway, -0.9) + 0.6 * wave(flurry, -0.7) + 0.16 * wave(0.83)) +
+      1.1 * gust.x -
+      0.12 * gust.v,
+    pull * force * (0.4 + 0.6 * wave(flurry, 1.2)),
   );
 }
 

@@ -417,6 +417,11 @@ export const PRINT_WIND = {
   drop: 0.4,
   /** The kite's swing about the hands and its own rock (radians), and its pull along the string. */
   kite: { swing: 0.05, rock: 0.08, pull: 0.012 },
+  /**
+   * What a hand does to it: passing over the pack (per screen half) and turning
+   * the pack (per radian) push the kite, which swings out, back and settles.
+   */
+  gust: { pass: 0.7, turn: 0.16, period: 1.7, damping: 0.2, most: 0.045 },
   tail: 0.024,
   water: 0.02,
   wash: 0.011,

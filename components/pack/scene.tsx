@@ -34,7 +34,7 @@ import {
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
 import { frondTexture, leafUniforms } from "@/lib/pack/leaves";
-import { kiteAt, printUniforms } from "@/lib/pack/print-wind";
+import { gustOn, kiteAt, printUniforms } from "@/lib/pack/print-wind";
 import { SHADE_OVER } from "./list-transition";
 import { castOnStage, castUniforms } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
@@ -999,6 +999,8 @@ function Leaves({
 }) {
   const shown = useRef(0);
   const wind = useRef(0);
+  const gust = useRef({ x: 0, v: 0, from: 0 });
+  const pointer = useThree((s) => s.pointer);
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
@@ -1034,7 +1036,18 @@ function Leaves({
       wind.current = eased;
       w.value = eased * eased * (3 - 2 * eased);
       printUniforms.uPrintTime.value += dt;
-      kiteAt(printUniforms.uPrintTime.value, printUniforms.uPrintKite.value);
+      // A hand that passes over the pack pushes the kite; one that turns the
+      // pack leaves the kite behind.
+      const g = gust.current;
+      const half = ((worldHeight() / 2) * size.width) / size.height;
+      const away = Math.abs(pointer.x * half - rig.pack.x) / (PACK.width * rig.pack.s);
+      const passed = THREE.MathUtils.clamp(pointer.x - g.from, -0.08, 0.08);
+      g.from = pointer.x;
+      const { pass, turn } = PRINT_WIND.gust;
+      const push =
+        (rig.packGrabbed ? -pass : pass) * passed * (1 - THREE.MathUtils.smoothstep(away, 0.5, 1));
+      gustOn(g, push - turn * rig.packVel.y * dt, dt);
+      kiteAt(printUniforms.uPrintTime.value, g, printUniforms.uPrintKite.value);
     }
     const to = LEAVES.shows[phase];
     const d = to - shown.current;
