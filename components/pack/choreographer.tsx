@@ -50,6 +50,7 @@ import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
+import { dissolveStage } from "./dissolve";
 import { headerImage } from "./page-picture";
 import {
   CAMERA,
@@ -225,6 +226,7 @@ export function Choreographer({
   resealed.current = onResealed;
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
+  const get = useThree((s) => s.get);
   const prev = useRef<PackState | null>(null);
   const tl = useRef<gsap.core.Timeline | null>(null);
   // A GSAP update can arrive just before Fiber consumes its pending draw.
@@ -265,6 +267,23 @@ export function Choreographer({
           ? TIMING.gestureSettle
           : Infinity;
     const d = (s: number) => Math.min(s, cap);
+    // Reduced motion: nothing crosses the stage. The view that was there
+    // dissolves into the one this change leads to. A tear follows the finger.
+    const dissolves =
+      reducedMotion &&
+      !!from &&
+      from !== state &&
+      from.phase !== "loading" &&
+      from.phase !== "arriving" &&
+      // Both have the hand laid out by the time they end.
+      !(state.phase === "hand" && (from.phase === "opening" || from.phase === "joined")) &&
+      state.phase !== "tearing" &&
+      !(from.phase === "tearing" && state.phase === "sealed") &&
+      state.via !== "browser";
+    if (dissolves) {
+      const { gl, scene, camera } = get();
+      dissolveStage(gl, scene, camera, TIMING.reducedMotion * 1000);
+    }
 
     // What is left of an early settle this change cuts into. The cleanup has
     // already stopped its timeline where it stood. The entrance's own values
@@ -279,6 +298,8 @@ export function Choreographer({
     tl.current?.kill();
     const timeline = gsap.timeline({ defaults: { onUpdate: invalidate, overwrite: "auto" } });
     tl.current = timeline;
+    // A dissolve has its poses at once; what is heard keeps its time.
+    const score = dissolves ? gsap.timeline() : timeline;
     if (state.phase === "sealed") rig.lastPick = null;
     if (state.phase === "hand") rig.lastPick ??= state.focus;
     if (state.phase === "inspecting" && cards[state.index].id !== "work")
@@ -663,7 +684,7 @@ export function Choreographer({
         resetSeam();
         if (replay) {
           restRig();
-          scoreReplay(timeline, dur, rig.cards.length);
+          scoreReplay(score, dur, rig.cards.length);
           // Reduced motion restores the target in place before fading it in,
           // so a quick second press cannot miss a still-returning wrapper.
           if (reducedMotion) rig.withdraw = 0;
@@ -799,12 +820,6 @@ export function Choreographer({
             slot[i] = k;
           });
         const front = rig.cards.length - 1;
-        /** The step from a card's own place in the stack to its slot (none on a desktop). */
-        const restack = (i: number) => {
-          const a = stackPose(i, pack);
-          const b = stackPose(slot[i], pack);
-          return { x: b.x - a.x, z: b.z - a.z };
-        };
         // A put-away cut into under reduced motion (the setting changed while
         // it played) is simply over: the pack is whole, and opens from rest.
         if (flying && reducedMotion) {
@@ -813,26 +828,24 @@ export function Choreographer({
         }
         if (reducedMotion) {
           rig.transfer = 0;
-          // One short, clear transition to the collection: no ceremony. A
-          // pack that was spun comes back to the front as it fades instead
-          // of jumping there, and the stack sets off from where it sits in
-          // the pack, turned with it.
+          // The pack dissolves into the hand: no ceremony.
           if (packTurned(rig)) returnHome(rig, TIMING.reducedMotion);
           releaseStack();
           t.handTarget = { ...handEnd };
           t.hand = { ...handEnd };
           t.handVelocity = { x: 0, y: 0, z: 0 };
-          timeline.to(t, { flight: 1, mouth: 1, duration: TIMING.reducedMotion }, 0);
-          timeline.to(rig, { withdraw: 1, pouchOpacity: 0, duration: TIMING.reducedMotion }, 0);
+          t.flight = t.mouth = 1;
+          rig.withdraw = 1;
+          rig.pouchOpacity = 0;
           rig.cards.forEach((c, i) => {
-            // Restacked while still sealed in, by a millimetre or two.
-            const step = restack(i);
-            c.x += step.x;
-            c.z += step.z;
-            timeline.to(c, { ...handPose(vp, i, 2), duration: TIMING.reducedMotion }, 0);
+            set(c, handPose(vp, i, 2));
           });
           scoreOpeningBrief(timeline, rig.cards.length);
-          timeline.call(() => dispatch({ type: "OPENING_COMPLETE" }));
+          timeline.call(
+            () => dispatch({ type: "OPENING_COMPLETE" }),
+            undefined,
+            TIMING.reducedMotion,
+          );
           break;
         }
         // A pack that was spun around comes back to the front first; the hand
@@ -1094,11 +1107,9 @@ export function Choreographer({
         };
         const parted = () => dispatch({ type: "PARTED" });
         if (reducedMotion) {
-          const half = TIMING.reducedMotion / 2;
-          timeline.to(rig.opacity, { v: 0, duration: half }, 0);
-          timeline.call(() => lay(state.parting ? 1 : openingAt(COAST.joined)), undefined, half);
-          timeline.to(rig.opacity, { v: 1, duration: half }, half);
-          if (state.parting) timeline.call(parted);
+          lay(state.parting ? 1 : openingAt(COAST.joined));
+          rig.opacity.forEach((opacity) => (opacity.v = 1));
+          if (state.parting) timeline.call(parted, undefined, TIMING.reducedMotion);
           break;
         }
         rig.cards.forEach((_, i) => timeline.to(rig.opacity[i], { v: 1, duration: 0.2 }, 0));
@@ -1169,7 +1180,7 @@ export function Choreographer({
         const rejoin = oneCardHand(vp) ? "sine.inOut" : EASE.rejoin;
         // A swipe already has momentum. Let a button step build speed.
         const browse = state.via === "gesture" ? EASE.out : EASE.travel;
-        if (fromInspect !== null) scorePutBack(timeline, landing);
+        if (fromInspect !== null) scorePutBack(score, landing);
         const pulled = fromInspect !== null && state.via === "gesture" ? rig.pulled : null;
         if (pulled) rig.pulled = null;
         // From card to card, a phone's hand turns as one (lib/pack/fan-turn.ts).
@@ -1399,6 +1410,7 @@ export function Choreographer({
         break;
       }
     }
+    if (dissolves && state.phase !== "opening" && state.phase !== "joined") timeline.progress(1);
     // The browser has shown this move itself: it is over as it starts.
     if (state.via === "browser") {
       timeline.progress(1);
@@ -1416,9 +1428,10 @@ export function Choreographer({
     invalidate();
     return () => {
       timeline.kill();
+      score.kill();
       if (moving.current === timeline) moving.current = null;
     };
-  }, [state, rig, dispatch, invalidate, reducedMotion, willArrive, onBeat, grip]);
+  }, [state, rig, dispatch, invalidate, reducedMotion, willArrive, onBeat, grip, get]);
 
   // Resize: re-lay out the current phase instantly.
   const laidOut = useRef(false);
