@@ -1,7 +1,7 @@
 "use client";
 
 import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
-import { useCallback, useEffect, useMemo, useRef } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import { SET_SIZE, type Card } from "@/lib/cards";
 import { artView, layArt, seeInto, showSlice, type ArtView } from "@/lib/pack/art-depth";
@@ -14,7 +14,7 @@ import { portraitCoast } from "@/lib/pack/layout";
 import type { Rig } from "@/lib/pack/rig";
 import { standIn } from "@/lib/pack/stand-in";
 import { artWindow, layoutOf } from "@/lib/pack/textures";
-import { CARD } from "@/lib/pack/tunables";
+import { CARD, TIMING } from "@/lib/pack/tunables";
 import { WorkMonitor } from "./work-monitor";
 import { PrintedDetail } from "./printed-detail";
 import { CoastKite } from "./coast-kite";
@@ -308,6 +308,15 @@ export function CardMesh({
   const flipGroup = useRef<THREE.Group>(null);
   const backMesh = useRef<THREE.Mesh>(null);
   const inkLayer = useRef<THREE.Group>(null);
+  // What was drawn on the reverse goes with it: a card put back or turned
+  // over shows its reverse for the first half of the way.
+  const [left, setLeft] = useState(detail);
+  useEffect(() => {
+    if (detail) return setLeft(detail);
+    const timer = setTimeout(() => setLeft(null), 1000 * TIMING.putBack);
+    return () => clearTimeout(timer);
+  }, [detail]);
+  const drawn = detail ?? left;
   const markMesh = useRef<THREE.Mesh>(null);
   /** A rounded outline in ink, drawn once, for the calendar day under the pointer or focus. */
   const markMaterial = useMemo(() => {
@@ -781,10 +790,10 @@ export function CardMesh({
             {card.id === "work" && onTop && textures && (
               <WorkMonitor geometry={body.back} back={textures.backs[index]} rig={rig} />
             )}
-            {detail && textures && (
+            {drawn && textures && (
               // The run plays on the glass, over the hand the monitor is showing.
               <group ref={inkLayer} renderOrder={onTop && card.id === "work" ? 2 : 0}>
-                <PrintedDetail geometry={body.back} id={card.id} paper={inkPaper} {...detail} />
+                <PrintedDetail geometry={body.back} id={card.id} paper={inkPaper} {...drawn} />
               </group>
             )}
             {figure && <CoastKite rig={rig} figure={figure} />}

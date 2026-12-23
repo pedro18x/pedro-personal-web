@@ -415,13 +415,17 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     run: number;
     u?: number;
   } | null>(null);
+  /** The reverses whose picture has played. */
+  const played = useRef(new Set<number>());
   const onDetailPress = useCallback(
-    (u?: number) => setPrintAction((prev) => ({ state, run: (prev?.run ?? 0) + 1, u })),
+    (u?: number) => {
+      if (state.phase === "inspecting") played.current.add(state.index);
+      setPrintAction((prev) => ({ state, run: (prev?.run ?? 0) + 1, u }));
+    },
     [state],
   );
   // The first time a card shows its reverse, the picture on it plays once by
   // itself: a still print gives no sign that it answers a press.
-  const played = useRef(new Set<number>());
   useEffect(() => {
     if (reducedMotion || state.phase !== "inspecting" || state.side !== "back") return;
     if (cards[state.index].id === "interests" || played.current.has(state.index)) return;
@@ -1639,9 +1643,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const printDetail = useMemo(() => {
     if (reducedMotion || listOpen || state.phase !== "inspecting") return null;
     const id = cards[state.index].id;
-    // Keep the boat in the print and preload the classroom gesture during the turn.
-    const still = id === "pedro" || id === "learning" ? { trigger: 0, level: 0 } : null;
-    if (state.side !== "back") return still;
+    // Keep the boat in the print and preload the classroom gesture during the
+    // turn. A garden that has been grown is there for the rest of the visit.
+    const grown = id === "github" && played.current.has(state.index);
+    const still =
+      id === "pedro" || id === "learning" || grown ? { trigger: 0, level: grown ? 4 : 0 } : null;
+    if (state.side !== "back") return still && { ...still, resting: true };
     if (calendarShown && calendar && github) {
       const week = span.offset + calendar.week;
       return {

@@ -1,4 +1,5 @@
 import type { CardId } from "../cards";
+import { LEAVES } from "./tunables";
 import { LOWERED, LOWERING, RAISED_HAND } from "./raised-hand";
 
 /**
@@ -27,13 +28,19 @@ export interface PrintDetail {
   trigger: number;
   level: number;
   u?: number;
+  /** The front is up: nothing on the reverse needs drawing again. */
+  resting?: boolean;
 }
 
 type Pen = CanvasRenderingContext2D;
 type Play = (press: PrintDetail) => {
   duration: number;
-  paint: (ctx: Pen, t: number) => void;
+  /** `wind` is the palm's own clock, for what it moves in the print. */
+  paint: (ctx: Pen, t: number, wind: number) => void;
+  /** Nothing is left of it once it has played. */
   transient?: boolean;
+  /** What is left goes on moving in the wind, whenever the stage is drawn. */
+  sways?: boolean;
 };
 
 const clamp = (v: number) => Math.max(0, Math.min(1, v));
@@ -272,21 +279,52 @@ function brushMarks() {
   return marks;
 }
 
-function garden(): (ctx: Pen, t: number, wind: number, level: number) => void {
+interface Bed {
+  /** Seconds since the first press: all of it is up by GROWN. */
+  age: number;
+  wind: number;
+  /** How far each flower is open. */
+  open: number[];
+  /** Presses still going through the bed: where, and how long ago. */
+  presses: { x: number; age: number }[];
+}
+
+/** The way a stem goes when a hand lands in the bed: over, back, and to rest. */
+const nod = (t: number) => (t > 0 ? Math.exp(-3 * t) * Math.sin(8.5 * t) : 0);
+/** By here it is at rest again. */
+const NODDED = 1.6;
+
+function garden(): (ctx: Pen, bed: Bed) => void {
   const marks = brushMarks();
-  return (ctx, t, wind, level) => {
+  const breeze = (2 * Math.PI) / LEAVES.periods.breeze;
+  const gust = (2 * Math.PI) / LEAVES.periods.gust;
+  const flutter = (2 * Math.PI) / LEAVES.periods.flutter;
+  return (ctx, { age, wind, open, presses }) => {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     // The bed is a trapezoid. Nearer flowers grow taller and open later.
     for (let i = 0; i < 12; i++) {
       const row = Math.floor(i / 4);
-      const p = clamp((t - row * 0.095 - (i % 4) * 0.055) * 2.8);
+      const p = clamp((age - row * 0.095 - (i % 4) * 0.055) * 2.8);
       if (!p) continue;
       const k = spring(p);
       const x = 76 - row * 9 + (i % 4) * (25 + row * 3);
       const y = 546 + row * 33 + Math.sin(i * 41) * 9;
-      const h = (18 + row * 4 + 5 * Math.sin(i * 4)) * k;
-      const bend = Math.sin(wind * 4 + i * 7) * 3 * k;
+      // The wind crosses the bed from the left, and comes and goes.
+      let bend =
+        2.6 * (0.8 + 0.4 * Math.sin(wind * breeze)) * Math.sin(wind * gust - x * 0.03) +
+        0.6 * Math.sin(wind * flutter + i * 7);
+      let bow = 0;
+      for (const press of presses) {
+        const away = x - press.x;
+        const now = nod(press.age - Math.abs(away) / 700);
+        // The one under the hand goes down; the others lean away from it.
+        const aside = Math.max(-1, Math.min(1, away / 26));
+        bend += 19 * now * aside;
+        bow += now * (0.56 - 0.3 * Math.abs(aside));
+      }
+      bend *= k;
+      const h = (18 + row * 4 + 5 * Math.sin(i * 4)) * k * (1 - Math.max(-0.12, bow));
       // Paper with a black edge, so it stands out from the soil and the frame alike.
       const stem = new Path2D();
       stem.moveTo(x, y);
@@ -308,8 +346,7 @@ function garden(): (ctx: Pen, t: number, wind: number, level: number) => void {
       ctx.stroke(leaf);
       ctx.fillStyle = ink.grey;
       ctx.fill(leaf);
-      if ((i * 7) % 12 >= 3 * level) continue;
-      const r = 5.1 * clamp((k - 0.32) * 1.5);
+      const r = 5.1 * clamp((k - 0.32) * 1.5) * open[i];
       if (r < 0.2) continue;
       ctx.save();
       ctx.translate(x + bend, y - h);
@@ -346,31 +383,60 @@ function garden(): (ctx: Pen, t: number, wind: number, level: number) => void {
   };
 }
 
-/** Every flower is open by here. */
+/** Every flower is up by here. */
 const GROWN = 0.75;
+
+/**
+ * The bed under the calendar. A press grows it, and it stays: later ones go
+ * through the flowers like a hand, and a day on the calendar opens as many as
+ * that day has. Without a trigger it is up already.
+ */
+function flowers(): Play {
+  const draw = garden();
+  const bed: Bed = { age: 0, wind: 0, open: [], presses: [] };
+  return ({ trigger, level, u }) => {
+    const wanted = Array.from({ length: 12 }, (_, i) => ((i * 7) % 12 < 3 * level ? 1 : 0));
+    if (!trigger) bed.age = Math.max(bed.age, GROWN);
+    if (!bed.open.length) bed.open = wanted;
+    // The calendar's days are counted down from zero: they are not presses.
+    else if (trigger > 0 && bed.age > 0.3) {
+      // From the keyboard it lands in the middle; from outside the bed, at its near side.
+      const x = u === undefined ? 112 : Math.max(40, Math.min(184, u * 504));
+      bed.presses = [...bed.presses.slice(-2), { x, age: 0 }];
+    }
+    let last = 0;
+    return {
+      duration: Math.max(GROWN - bed.age, NODDED),
+      sways: true,
+      paint(ctx, t, wind) {
+        const dt = t - last;
+        last = t;
+        bed.age += dt;
+        bed.wind = wind;
+        bed.presses = bed.presses.filter((press) => (press.age += dt) < NODDED + 0.3);
+        const near = 1 - Math.exp(-11 * dt);
+        bed.open = bed.open.map((now, i) => now + (wanted[i] - now) * near);
+        draw(ctx, bed);
+      },
+    };
+  };
+}
 
 export function createIllustration(id: CardId, sheet?: HTMLImageElement): Play {
   if (id === "pedro") return sailboat();
   if (id === "learning") return classroom(sheet);
-  const bed = id === "github" ? garden() : null;
-  const duration = bed ? 2.7 : 2.35;
-  const up = bed ? GROWN : REDRAW;
+  if (id === "github") return flowers();
+  const duration = 2.35;
   let elapsed = 0;
-  let wind = 0;
-  return ({ trigger, level }) => {
-    // A press on a bed in flower keeps it up, and one on its way down turns
-    // round where it is: both ends of it are the same few moments. The
-    // monitor starts its run again on the glass it has.
-    const start = trigger ? Math.min(elapsed, duration - elapsed, up) : 0;
-    wind += elapsed - start;
+  return ({ trigger }) => {
+    // The monitor starts its run again on the glass it has.
+    const start = trigger ? Math.min(elapsed, duration - elapsed, REDRAW) : 0;
     return {
       duration: duration - start,
       transient: true,
       paint(ctx, t) {
         elapsed = start + t;
-        const left = duration - elapsed;
-        if (bed) bed(ctx, Math.min(elapsed, left), elapsed + wind, level);
-        else terminal(ctx, elapsed, left);
+        terminal(ctx, elapsed, duration - elapsed);
       },
     };
   };

@@ -4,12 +4,13 @@ import * as THREE from "three";
 import type { CardId } from "@/lib/cards";
 import { createIllustration, HAND_PRINT, type PrintDetail } from "@/lib/pack/illustrations";
 import { textureDpr } from "@/lib/pack/layout";
+import { leafUniforms } from "@/lib/pack/leaves";
 
 /** What each reverse draws on, in card units (504 × 704), and how finely. */
 const PATCH = {
   pedro: [280, 450, 224, 128],
   learning: [174, 502.8, 75.6, 192],
-  github: [36, 484, 156, 146],
+  github: [16, 480, 192, 150],
   work: [308, 504, 112, 94],
 } as const;
 
@@ -38,6 +39,7 @@ export function PrintedDetail({
   trigger,
   level,
   u,
+  resting = false,
 }: PrintDetail & {
   id: CardId;
   geometry: THREE.BufferGeometry;
@@ -102,11 +104,15 @@ export function PrintedDetail({
     const now = playing.current;
     if (!now || !ctx || !layer.current) return;
     const { animation, start, last } = now;
-    const seconds = Math.min(animation.duration, (performance.now() - start) / 1000);
+    const passed = (performance.now() - start) / 1000;
+    const seconds = animation.sways ? passed : Math.min(animation.duration, passed);
     if (seconds < animation.duration) {
       invalidate();
       // Every refresh at 60 Hz, every other one at 120.
       if (seconds - last < 1 / 75) return;
+    } else if (animation.sways) {
+      // The wind alone is slow: as often as the stage draws its palm, at most.
+      if (last >= 0 && (resting || seconds - last < 1 / 32)) return;
     } else {
       playing.current = undefined;
       if (animation.transient) {
@@ -117,7 +123,7 @@ export function PrintedDetail({
     now.last = seconds;
     ctx.clearRect(0, 0, 504, 704);
     ctx.save();
-    animation.paint(ctx, seconds);
+    animation.paint(ctx, seconds, leafUniforms.uLeafTime.value);
     ctx.restore();
     map.needsUpdate = true;
   });
