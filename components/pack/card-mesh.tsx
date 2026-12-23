@@ -445,7 +445,7 @@ export function CardMesh({
     const masks = textures.masks[index];
     // The list takes one small copy of this frame, with the exact same UV
     // crop and printed cutout. No WebGL readback or extra video decoder.
-    rig.objects.printCard[index] = (canvas) => {
+    rig.objects.printCard[index] = (canvas, only) => {
       const ctx = canvas?.getContext("2d");
       if (!ctx || !canvas) return;
       const { width, height } = canvas;
@@ -453,7 +453,7 @@ export function CardMesh({
       ctx.imageSmoothingQuality = "high";
       const frame = art.map;
       const strip = frame === textures.fan.texture;
-      if (frame) {
+      if (frame && only !== "frame") {
         const { repeat, offset } = video;
         ctx.drawImage(
           frame.image as HTMLVideoElement | HTMLImageElement | VideoFrame,
@@ -463,7 +463,7 @@ export function CardMesh({
           height / repeat.y,
         );
       }
-      ctx.drawImage(textures.fronts[index].image, 0, 0, width, height);
+      if (only !== "art") ctx.drawImage(textures.fronts[index].image, 0, 0, width, height);
     };
     const cleanup = () => {
       rig.objects.printCard[index] = null;

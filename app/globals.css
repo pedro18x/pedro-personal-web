@@ -2369,6 +2369,9 @@ html[data-arriving] .project-figure img {
   position: absolute;
   max-width: none;
 }
+.page-picture i {
+  position: absolute;
+}
 /* Printed on what lies under it. Its paper is lifted to white, so the page's
    own stays as it is. */
 .page-stain {

@@ -45,6 +45,7 @@ import {
   sealRelease,
 } from "@/lib/pack/opening";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
+import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { placeFan, restFan, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
@@ -304,7 +305,13 @@ export function Choreographer({
     if (state.phase === "hand") rig.lastPick ??= state.focus;
     if (state.phase === "inspecting" && cards[state.index].id !== "work")
       rig.lastPick = state.index;
-    rig.reach.v = 0;
+    // Back before the hand had the card: nothing has left the desk. A hand
+    // still up puts it back.
+    const reaching = from?.phase === "unfolded" && rig.reach.v > 0 && rig.reach.v < PAGE_TRIP.letGo;
+    const early = reaching && rig.picture.at.v <= 0;
+    if (reaching)
+      timeline.to(rig.reach, { v: 0, duration: d(PAGE_TRIP.back), ease: "power2.out" }, 0);
+    else rig.reach.v = 0;
     // Every move that turns a card starts from the nearest equivalent turn,
     // and any landing still running is stopped first (it would write its old
     // value back for a frame): see nearestTurn.
@@ -345,11 +352,18 @@ export function Choreographer({
     // later move lets go of the picture over the card's own print.
     const trip = rig.picture;
     if (state.phase !== "unfolded") {
-      const home = d(PAGE_TRIP.back);
-      if (from?.phase === "unfolded" && !reducedMotion) {
+      const back = from?.phase === "unfolded" && !reducedMotion && !early;
+      // Under way it turns round as what it is. Whole on the page, Work's
+      // picture goes back into the monitor it came off.
+      if (!back) trip.held = early;
+      else if (trip.at.v <= 0 || trip.at.v >= 1)
+        trip.held = state.phase === "inspecting" && !!PAGE_PICTURE[trip.route].front;
+      if (trip.held) rig.lastPick ??= trip.index;
+      const home = d(trip.held ? PAGE_TRIP.held.back : PAGE_TRIP.back);
+      if (back) {
         if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
         // Whole on the page: the card comes back under it, wherever it stands.
-        if (state.phase === "inspecting" && trip.at.v >= 1)
+        if (state.phase === "inspecting" && trip.at.v >= 1 && !trip.held)
           trip.beside.v = headerBeside(vp, heldCard(vp, state));
         timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
         timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
@@ -1353,26 +1367,34 @@ export function Choreographer({
         if (direct) hidePouch();
         const dur = direct ? 0 : d(TIMING.unfold);
         const reach =
-          !direct && state.route === "/work" && !reducedMotion && state.via !== "keyboard";
-        // The picture leaves the card for the page's header. Where the hand
-        // takes the card off the monitor first, it leaves once he has it.
+          !direct &&
+          !!PAGE_PICTURE[state.route].front &&
+          !reducedMotion &&
+          state.via !== "keyboard";
+        // The picture leaves the card for the page's header. Where a hand
+        // takes the card off the monitor first, it leaves out of the hand.
         trip.index = state.index;
         trip.route = state.route;
         trip.to = 1;
+        trip.held = reach;
         timeline.to(trip.beside, { v: 0, duration: 0.12 }, 0);
         if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
         else {
-          const wait = reach ? PAGE_TRIP.afterReach : 0;
+          const { held } = PAGE_TRIP;
           trip.at.v = trip.cover.v = 0;
-          timeline.to(trip.cover, { v: 1, duration: d(PAGE_TRIP.lift), ease: "none" }, wait);
+          // The same card over itself: there is nothing to fade in.
+          const lift = reach ? 0 : d(PAGE_TRIP.lift);
+          const wait = reach ? d(held.at) : 0;
+          timeline.to(trip.cover, { v: 1, duration: lift, ease: "none" }, wait);
           timeline.to(
             trip.at,
-            { v: 1, duration: d(PAGE_TRIP.out), ease: PAGE_TRIP.ease },
-            wait + d(PAGE_TRIP.lift) * 0.6,
+            { v: 1, duration: d(reach ? held.out : PAGE_TRIP.out), ease: PAGE_TRIP.ease },
+            wait + lift * 0.6,
           );
         }
         // The writing fades first. WorkMonitor holds the desk through contact.
-        if (reach) timeline.to(rig.reach, { v: 1, duration: dur, ease: "none" }, 0);
+        const { letGo } = PAGE_TRIP;
+        if (reach) timeline.to(rig.reach, { v: letGo, duration: dur * letGo, ease: "none" }, 0);
         timeline.to(
           rig.ink[state.index],
           { v: 0, duration: direct ? 0 : reach ? dur * 0.25 : d(0.15), ease: "power1.out" },
@@ -1391,7 +1413,12 @@ export function Choreographer({
             }
             timeline.to(
               c,
-              { ...target, duration: dur, ease: reach ? "power1.out" : "power2.out" },
+              // Under a page that comes in slowly the desk is still drifting when it goes.
+              {
+                ...target,
+                duration: reach ? dur * letGo : dur,
+                ease: reach ? "power1.out" : "power2.out",
+              },
               0,
             );
             timeline.to(rig.flip[i], { v: 1, duration: direct ? 0 : Math.min(dur, d(0.3)) }, 0);

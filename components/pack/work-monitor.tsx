@@ -1,8 +1,12 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
+import { DESK, heldOnDesk } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
 import { requestFirstImages } from "@/lib/pack/first-images";
+import { PAGE_TRIP } from "@/lib/pack/tunables";
+
+const { smoothstep } = THREE.MathUtils;
 
 /** Print a small patch in the desk illustration's own 630 × 394 coordinate
  * system. Its UVs travel with the stock, including a bent or tilted card. */
@@ -36,7 +40,7 @@ export function WorkMonitor({
     });
     return { map, ctx, prints };
   }, [rig]);
-  const stamp = useRef(-1);
+  const stamp = useRef("");
   const arm = useRef<HTMLImageElement | null>(null);
   const cover = useRef<HTMLImageElement | null>(null);
   useEffect(() => {
@@ -44,14 +48,14 @@ export function WorkMonitor({
     const image = new Image();
     image.onload = () => {
       arm.current = image;
-      stamp.current = -1;
+      stamp.current = "";
       invalidate();
     };
     image.src = "/art/reach.webp";
     void requestFirstImages().then(({ print }) => {
       if (alive) {
         cover.current = print;
-        stamp.current = -1;
+        stamp.current = "";
         invalidate();
       }
     });
@@ -65,30 +69,26 @@ export function WorkMonitor({
     const mesh = layer.current;
     if (!mesh) return;
     const k = rig.reach.v;
+    const { held, out, print } = rig.picture;
+    const last = rig.lastPick;
     mesh.visible =
       !!back.userData.hasScene &&
-      rig.picture.print !== "gone" &&
-      k < 1 &&
-      (k > 0 || rig.ink[4].v > 0.95);
+      print !== "gone" &&
+      k < PAGE_TRIP.letGo &&
+      // On its way home the card finds its place on the glass before the writing is back.
+      (k > 0 || rig.ink[4].v > 0.95 || (held && print === "shown"));
     if (!mesh.visible) return;
     const cel = Math.round(k * 24);
-    if (stamp.current === cel) return;
-    stamp.current = cel;
+    const now = `${cel} ${last} ${out}`;
+    if (stamp.current === now) return;
+    stamp.current = now;
     const { map, ctx: c, prints } = paper;
     const t = cel / 24;
-    const reach = THREE.MathUtils.smoothstep(t, 0, 0.57);
-    const pull = THREE.MathUtils.smoothstep(t, 0.22, 0.71);
-    const last = rig.lastPick;
-    c.clearRect(0, -2, 630, 396);
-    c.save();
-    c.globalAlpha = 1 - THREE.MathUtils.smoothstep(t, 0.73, 1);
-    // Continue the clean print over the veil as the writing drops out.
-    if (t > 0 && back.userData.desk) {
-      c.save();
-      c.globalAlpha *= THREE.MathUtils.smoothstep(t, 0, 0.22);
-      c.drawImage(back.userData.desk, 0, 0, 630, 394);
-      c.restore();
-    }
+    // Up for the card, and down again once it has given it away.
+    const reach = smoothstep(t, 0, 0.57) * (1 - smoothstep(t, 0.74, 1.4));
+    const own = heldOnDesk(t, last === 4);
+    const { pull } = own;
+    c.clearRect(0, -2, DESK.width, DESK.height + 2);
     c.save();
     c.transform(1, 0.16, 0, 1, 394, 153);
     c.fillStyle = "#141d3f";
@@ -99,7 +99,7 @@ export function WorkMonitor({
       c.drawImage(cover.current, 41, 12, 38, 54);
     } else {
       prints.forEach((mini, i) => {
-        if (i === 4 && pull > 0) return;
+        if (i === 4 && (pull > 0 || out)) return;
         c.save();
         c.translate(59 + (i - 2) * 20, 46 + (i - 2) ** 2 * 1.4 - (i === last ? 11 : 0));
         c.rotate(0.16 * (i - 2));
@@ -110,11 +110,13 @@ export function WorkMonitor({
       });
     }
     c.restore();
-    if (pull > 0) {
+    if (pull > 0 && !out) {
+      const { x, y, w, turn } = own;
       c.save();
-      c.translate(493 + 6 * pull, 219 - 40 * pull);
-      c.rotate(0.31 - 0.14 * pull);
-      const w = 28 + 58 * pull;
+      // A page whose picture never came gets no card: it goes as the page comes in.
+      c.globalAlpha = 1 - smoothstep(t, 0.73, 1);
+      c.translate(x, y);
+      c.rotate(turn);
       c.shadowColor = "#05091bb5";
       c.shadowBlur = 20;
       c.shadowOffsetY = 12;
@@ -124,7 +126,8 @@ export function WorkMonitor({
     if (arm.current && reach > 0) {
       c.save();
       c.translate(315, 319);
-      c.rotate(0.62 * (1 - reach) - 0.04 * Math.sin(pull * Math.PI));
+      const dip = t < 0.74 ? 0.04 * Math.sin(pull * Math.PI) : 0;
+      c.rotate(0.62 * (1 - reach) - dip);
       c.scale(0.82 + 0.18 * reach, 1);
       c.globalAlpha *= Math.min(1, reach * 3);
       c.drawImage(arm.current, -15, -129, 190, 155);

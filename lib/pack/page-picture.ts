@@ -17,7 +17,16 @@ export interface PagePicture {
    * is a touch taller for its width than the header's, so the two axes are
    * kept apart.
    */
-  print: { x: number; y: number; w: number; h: number };
+  print: PrintPlace;
+  /** The same for the card's front, which is that drawing too, where a hand holds it up (heldOnDesk). */
+  front?: PrintPlace;
+}
+
+interface PrintPlace {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
@@ -26,6 +35,7 @@ export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
     width: 608,
     height: 281,
     print: { x: 284.62, y: 33.32, w: 313.97, h: 196.78 },
+    front: { x: 277.14, y: -71.07, w: 349.08, h: 489.28 },
   },
   "/contact": {
     src: "/art/sea.webp",
@@ -34,6 +44,33 @@ export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
     print: { x: 266.12, y: 104.37, w: 349.41, h: 251.05 },
   },
 };
+
+/**
+ * The Work reverse's desk, in its picture's own units, which are the card's
+ * width too: the drawing fills the foot of the card, down to its edge.
+ */
+export const DESK = { width: 630, height: 394 };
+
+const ramp = (v: number, from: number, to: number) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/**
+ * The Work card on the desk's monitor and in the hand that takes it off, for
+ * how far the hand has come (rig.reach). The page's picture leaves from here
+ * and comes back here.
+ */
+export function heldOnDesk(reach: number, raised: boolean) {
+  const pull = ramp(reach, 0.22, 0.71);
+  return {
+    x: 493 + 6 * pull,
+    y: 219 - 40 * pull - (raised ? 10 * (1 - pull) : 0),
+    w: 28 + 58 * pull,
+    turn: 0.31 - 0.14 * pull,
+    pull,
+  };
+}
 
 /** The picture's trip, owned by the choreographer; the scene draws it. */
 export interface PictureTrip {
@@ -52,6 +89,10 @@ export interface PictureTrip {
   beside: { v: number };
   /** Where it is headed: a trip that cannot be drawn is over at once. */
   to: 0 | 1;
+  /** It is the card on the desk's monitor that travels, not the reverse's own print. */
+  held: boolean;
+  /** That card is on its way: the desk is without it. */
+  out: boolean;
   /**
    * What the card's own print does meanwhile: "ink" follows the writing
    * (no trip), "shown" stays under the picture as it lifts off or lands,
@@ -67,6 +108,8 @@ export const pictureTrip = (): PictureTrip => ({
   cover: { v: 0 },
   beside: { v: 0 },
   to: 0,
+  held: false,
+  out: false,
   print: "ink",
 });
 

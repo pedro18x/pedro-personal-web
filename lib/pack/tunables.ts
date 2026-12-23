@@ -542,8 +542,14 @@ export const PAGE_TRIP = {
   back: 0.3,
   /** Home again, it hands over to the card's own print. */
   land: 0.1,
-  /** Into Work the hand takes the card off the monitor first. */
-  afterReach: 0.3,
+  /**
+   * Into Work a hand takes the card off the desk's monitor and that card is
+   * the picture: it leaves while the hand still rises, comes close on its way
+   * (times its own size) and lies down as the header. Back, it flies home.
+   */
+  held: { at: 0.29, out: 0.7, close: 0.75, back: 0.52, closeBack: 0.12 },
+  /** How far the hand's clock runs on while it lets go and comes down, and the desk's drift. */
+  letGo: 1.5,
   /** When the page comes in under the picture, and after the hand (ms). */
   page: 250,
   pageAfterReach: 440,

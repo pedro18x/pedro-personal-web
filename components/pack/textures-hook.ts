@@ -279,7 +279,6 @@ export function usePackTextures(
           for (const t of [backs[index], backsEarlier[index]]) {
             if (!t) continue;
             drawBackScene(t.image, card, fonts, img);
-            if (card.id === "work") t.userData.desk = img;
             t.userData.hasScene = true;
             t.needsUpdate = true;
           }
