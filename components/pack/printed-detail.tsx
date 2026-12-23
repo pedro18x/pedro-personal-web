@@ -1,4 +1,4 @@
-import { useThree } from "@react-three/fiber";
+import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CardId } from "@/lib/cards";
@@ -52,36 +52,45 @@ export function PrintedDetail({
   }, [id]);
   const play = useMemo(() => createIllustration(id, sheet), [id, sheet]);
   useEffect(() => () => map.dispose(), [map]);
+  const playing = useRef<{ animation: ReturnType<typeof play>; start: number; last: number }>();
   useEffect(() => {
-    const mesh = layer.current;
-    if (!ctx || !mesh) return;
-    mesh.visible = true;
-    const animation = play({ trigger, level, u });
-    const start = performance.now();
-    let frame = 0;
-    let last = -1;
-    const draw = (now: number) => {
-      const seconds = Math.min(animation.duration, Math.max(0, (now - start) / 1000));
-      if (seconds < animation.duration) {
-        frame = requestAnimationFrame(draw);
-        // Every refresh at 60 Hz, every other one at 120.
-        if (seconds - last < 1 / 75) return;
-      } else if (animation.transient) {
-        mesh.visible = false;
-        invalidate();
+    if (!layer.current) return;
+    layer.current.visible = true;
+    playing.current = {
+      animation: play({ trigger, level, u }),
+      start: performance.now(),
+      last: -1,
+    };
+    invalidate();
+    return () => {
+      playing.current = undefined;
+    };
+  }, [play, level, trigger, u, invalidate]);
+  // Drawn as part of the stage's own frame: a redraw asked for from outside it
+  // lands one refresh late, and every second one was lost.
+  useFrame(() => {
+    const now = playing.current;
+    if (!now || !ctx || !layer.current) return;
+    const { animation, start, last } = now;
+    const seconds = Math.min(animation.duration, (performance.now() - start) / 1000);
+    if (seconds < animation.duration) {
+      invalidate();
+      // Every refresh at 60 Hz, every other one at 120.
+      if (seconds - last < 1 / 75) return;
+    } else {
+      playing.current = undefined;
+      if (animation.transient) {
+        layer.current.visible = false;
         return;
       }
-      last = seconds;
-      ctx.clearRect(0, 0, 504, 704);
-      ctx.save();
-      animation.paint(ctx, seconds);
-      ctx.restore();
-      map.needsUpdate = true;
-      invalidate();
-    };
-    draw(start);
-    return () => cancelAnimationFrame(frame);
-  }, [play, level, trigger, u, ctx, map, invalidate]);
+    }
+    now.last = seconds;
+    ctx.clearRect(0, 0, 504, 704);
+    ctx.save();
+    animation.paint(ctx, seconds);
+    ctx.restore();
+    map.needsUpdate = true;
+  });
   return (
     <mesh
       ref={layer}
