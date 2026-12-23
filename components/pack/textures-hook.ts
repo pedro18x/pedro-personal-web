@@ -4,6 +4,7 @@ import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { artSrc, cards, reverseScene } from "@/lib/cards";
+import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
 import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
 import { ArtLoop } from "./art-loop";
 import { requestFirstImages } from "@/lib/pack/first-images";
@@ -153,6 +154,7 @@ export function usePackTextures(
     let pouchMade: PouchTextures | null = null;
     let cardsMade: CardTextures | null = null;
     let kite: THREE.Texture | null = null;
+    let depth: THREE.Texture | null = null;
     let coast: THREE.Texture[] | null = null;
     let stopWatching: (() => void) | undefined;
     const dpr = textureDpr();
@@ -236,6 +238,10 @@ export function usePackTextures(
       resume.current = null;
       if (!alive) return;
       const small = dpr <= 1.5 ? "-m" : "";
+      image("/art/depth.webp").then((map) => {
+        if (!alive || !map) return;
+        depth = setArtDepth(map, gl, invalidate);
+      });
       image("/backs/kite.webp").then((sail) => {
         if (!alive || !sail) return;
         kite = new THREE.Texture(sail);
@@ -390,6 +396,7 @@ export function usePackTextures(
       stopWatching?.();
       coast?.forEach((tile) => tile.dispose());
       kite?.dispose();
+      if (depth) clearArtDepth(depth);
       if (pouchMade) Object.values(pouchMade).forEach((t) => t.dispose());
       if (cardsMade) {
         cardsMade.fan.dispose();

@@ -398,6 +398,23 @@ export const LEAVES = {
   ],
 };
 
+/** Depth in the cards' pictures as they turn (lib/pack/art-depth.ts). */
+export const DEPTH = {
+  /**
+   * cm from the nearest thing in a picture to the furthest, for a card 6.3 cm wide: as it turns
+   * sideways, and as it tips. Less for tipping, where rails, sills and horizons would sway.
+   */
+  reach: { turn: 2.1, tip: 0.9 },
+  /** Where the person is, 0 far to 1 near: the depth that holds still. */
+  focus: { pedro: 0.43, learning: 0.5, interests: 0.42, github: 0.54, work: 0.36 },
+  /** How far in from the picture's own edge the slide is whole, as a share of the picture. */
+  rim: 0.12,
+  /** Sine of the widest angle it follows. Past it, as in a flip, the picture would fold over itself. */
+  widest: 0.4,
+  /** Lookups in the map for one point of the picture. */
+  halvings: 8,
+};
+
 /** Choreography timings in seconds (GSAP). */
 export const TIMING = {
   /** Automatic tear (tap, button, keyboard): the hand crosses the seam. */

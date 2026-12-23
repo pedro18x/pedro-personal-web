@@ -4,6 +4,7 @@ import { useFrame, useThree, type ThreeEvent } from "@react-three/fiber";
 import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { SET_SIZE, type Card } from "@/lib/cards";
+import { artView, layArt, seeInto, showSlice, type ArtView } from "@/lib/pack/art-depth";
 import type { CardBody } from "@/lib/pack/card-geometry";
 import { lightByFacing } from "@/lib/pack/card-light";
 import { cubicBezier } from "@/lib/pack/entrance";
@@ -165,7 +166,7 @@ function frontMaterial(card: Card, shine: Rig["shine"]): THREE.MeshPhysicalMater
  * The art plane: the video is always unlit so it never blows out. Holographic
  * cards get a thin foil laminate on top of it (see foilMaterial).
  */
-function artMaterial(shine: Rig["shine"]): THREE.MeshBasicMaterial {
+function artMaterial(shine: Rig["shine"], view: ArtView): THREE.MeshBasicMaterial {
   const { print, mask } = standIn();
   const m = new THREE.MeshBasicMaterial({
     color: "#d9ded6",
@@ -174,8 +175,19 @@ function artMaterial(shine: Rig["shine"]): THREE.MeshBasicMaterial {
     map: print,
     alphaMap: mask,
   });
-  finishFace(m, false, shine);
+  finishArt(m, view, shine);
   return m;
+}
+
+/** A card's picture: a face like the others, that is seen into as the card turns. */
+function finishArt(m: THREE.Material, view: ArtView, shine?: Rig["shine"]): void {
+  finishFace(m, false, shine);
+  const face = m.onBeforeCompile;
+  m.onBeforeCompile = (shader, renderer) => {
+    face.call(m, shader, renderer);
+    seeInto(shader, view);
+  };
+  m.customProgramCacheKey = () => "card-art";
 }
 
 /**
@@ -291,6 +303,7 @@ export function CardMesh({
   const gl = useThree((s) => s.gl);
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
+  const view = useMemo(() => artView(index, card.id), [index, card.id]);
   const mats = useMemo(
     () => ({
       front: frontMaterial(card, rig.shine),
@@ -306,10 +319,10 @@ export function CardMesh({
         return m;
       })(),
       edge: new THREE.MeshStandardMaterial({ color: "#c9cbc0", roughness: 0.85, metalness: 0 }),
-      art: artMaterial(rig.shine),
+      art: artMaterial(rig.shine, view),
       foil: foilMaterial(card),
     }),
-    [card, rig],
+    [card, rig, view],
   );
   useEffect(() => () => Object.values(mats).forEach((m) => m?.dispose()), [mats]);
   // The art changes hands from its poster to its loop, and a material that
@@ -321,9 +334,9 @@ export function CardMesh({
     const loop = new THREE.VideoFrameTexture();
     loop.colorSpace = THREE.SRGBColorSpace;
     const twin = Object.assign(mats.art.clone(), { map: loop });
-    finishFace(twin, false);
+    finishArt(twin, view);
     return twin;
-  }, [mats, index]);
+  }, [mats, index, view]);
   useEffect(
     () => () => {
       loopTwin?.map?.dispose();
@@ -391,6 +404,7 @@ export function CardMesh({
     fitVideo(video, win);
     const poster = textures.posters[index];
     if (poster) fitVideo(poster, win);
+    layArt(view, video.repeat);
     art.color.set("#ffffff");
     art.alphaMap = textures.artMasks[index];
     // The same crop in the shared strip. The alpha mask still samples
@@ -454,7 +468,7 @@ export function CardMesh({
     // first unfold never links on its click frame.
     if (veil.current && !rig.cardsInPack) gl.compile(veil.current, camera, scene);
     return cleanup;
-  }, [textures, mats, veilMat, index, card, body, gl, camera, scene, rig]);
+  }, [textures, mats, veilMat, index, card, body, gl, camera, scene, rig, view]);
 
   useEffect(() => {
     mats.front.envMap = env;
@@ -490,6 +504,7 @@ export function CardMesh({
                   : poster;
       if (now === next) return;
       mats.art.map = next;
+      showSlice(view, index, next === fan.texture);
       mats.art.needsUpdate = true;
       invalidate();
     };
@@ -502,7 +517,7 @@ export function CardMesh({
       large.events.removeEventListener("live", update);
       large.events.removeEventListener("posterready", update);
     };
-  }, [textures, index, onTop, reducedMotion, mats, invalidate]);
+  }, [textures, index, onTop, reducedMotion, mats, view, invalidate]);
 
   useEffect(() => {
     rig.objects.cards[index] = poseGroup.current;
