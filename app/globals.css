@@ -1938,6 +1938,16 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     margin-bottom: -4px;
   }
 }
+/* The card's own link (Draw with the kite, Earlier) keeps to the pills it
+   stands with, clear of the shadow under the card. */
+@media (min-height: 601px) {
+  .pack-hud > .pack-draw-hint {
+    margin-bottom: -8px;
+  }
+  .pack-inspect-context {
+    bottom: calc(100% + 1px);
+  }
+}
 /* Keep the full illustration beside a readable caption in landscape. */
 .pack-reading {
   position: absolute;
@@ -1981,18 +1991,6 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   min-height: 44px;
   color: #272a29;
   font-weight: 540;
-}
-@media (max-width: 599px), (max-aspect-ratio: 5/6) {
-  .pack-hand-controls > .pack-pill-primary,
-  .pack-inspect-controls .pack-pill-primary {
-    background: #fff;
-    border-color: #d4d9d3;
-  }
-  .pack-hand-controls > .pack-pill:not(.pack-pill-primary),
-  .pack-inspect-controls > .pack-pill:not(.pack-pill-primary) {
-    background: #ffffff78;
-    box-shadow: 0 1px 3px #18211708;
-  }
 }
 @media (max-width: 599px) and (max-height: 600px) {
   .pack-inspect-context {
