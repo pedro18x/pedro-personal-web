@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { ArrowLeft } from "lucide-react";
-import { Identity } from "@/components/pack/collection-tools";
 import { LostPack } from "@/components/pack/lost-pack";
 import { PalmShade } from "@/components/pack/palm-shade";
 
@@ -20,11 +19,11 @@ export default function NotFound() {
   return (
     <main className="lost">
       <div className="page-bar">
-        <Identity href="/" />
         <a href="/" className="plain press pack-tool text-[#272a29]">
           <ArrowLeft size={15} aria-hidden="true" />
-          <span className="hidden sm:inline">Back to the cards</span>
-          <span className="sm:hidden">Back</span>
+          <span>
+            Back<span className="max-sm:sr-only"> to the cards</span>
+          </span>
         </a>
       </div>
       <div className="mx-auto w-full max-w-[48rem] px-5 sm:px-6">

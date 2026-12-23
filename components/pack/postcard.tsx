@@ -11,7 +11,7 @@ import {
   type MutableRefObject,
 } from "react";
 import { ArrowLeft, PenLine, Play, RotateCcw, SkipForward, Undo2 } from "lucide-react";
-import { Identity, PageLinks } from "@/components/pack/collection-tools";
+import { PageLinks } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
 import { fetchCardsAhead, towardCards } from "@/components/pack/cards-ahead";
 import { PalmShade } from "@/components/pack/palm-shade";
@@ -240,7 +240,6 @@ export function Postcard({ inline }: { inline?: Inline }) {
   return (
     <main className="postcard">
       <header className="page-bar">
-        <Identity href="/?card=interests" onClick={towardCards} />
         <span className="pack-tools">
           <Link
             className="plain press pack-tool"

@@ -28,8 +28,8 @@
 /* A light site by design (spec 2026-07-15): no dark variant. */
 :root {
   color-scheme: light;
-  /* The bar at the top of every screen: the signature on the left, the ways
-     around on the right, in the same place on the stage and on each page. */
+  /* The bar at the top of every screen: the ways around, on the right, in the
+     same place on the stage and on each page. */
   --bar-top: max(14px, env(safe-area-inset-top));
   --bar-side: clamp(20px, 3vw, 44px);
   /* Beside each of its words. */
@@ -80,12 +80,11 @@
 @media (max-width: 599px) {
   :root {
     --title-top: 22px;
-    --tool-pad: 8px;
   }
 }
-@media (max-width: 389px) {
+@media (max-width: 359px) {
   :root {
-    --tool-pad: 6px;
+    --tool-pad: 8px;
   }
 }
 /* A tablet held upright is hardly wider than a page's column: the bar stands
@@ -1284,7 +1283,7 @@ html[data-pack-skip] .pack-poster-shade {
   navigation: auto;
 }
 /* The bar is a picture of its own on every page: it stays where it is and only
-   what differs in it changes. One bar at a time may carry the name, or the
+   what differs in it changes. One bar at a time may carry that name, or the
    browser drops the whole move. */
 .page-bar,
 .pack-status {
@@ -1377,12 +1376,12 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   }
 }
 
-/* A small signature, shared with the paper pages. The stage stays clear
-   all the way up to the active edges of the pack. */
+/* The same few words as on the paper pages. The stage stays clear all the way
+   up to the active edges of the pack. */
 .pack-status {
   padding: var(--bar-top) var(--bar-side) 0;
 }
-/* The signature and speaker stay in their original positions. Repeat the
+/* The links and speaker stay in their original positions. Repeat the
    very top of the sweep over scrolling text, including its fine grain. */
 .pack-stage[data-list] .pack-status {
   position: fixed;
@@ -1432,30 +1431,6 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     mask-composite: intersect;
   }
 }
-/* The name and the role, set as the page links across from them: one line, or
-   one under the other where a phone's bar has no room. */
-.pack-identity {
-  display: inline-flex;
-  gap: 9px;
-  align-items: center;
-  min-height: 44px;
-  text-align: left;
-  text-transform: none;
-  white-space: nowrap;
-  color: #232923;
-  font: 450 14px/1.3 var(--font-sans);
-  letter-spacing: -0.015em;
-}
-.pack-identity strong {
-  font-weight: 540;
-}
-.pack-identity span {
-  color: #5c635d;
-}
-/* Off the stage the name leads back to the cards. */
-.pack-identity[href] strong {
-  transition: color 160ms ease;
-}
 .pack-tools,
 .pack-tool,
 .pack-copy {
@@ -1469,18 +1444,11 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   display: flex;
   align-items: center;
 }
-/* The page on screen keeps its place among them, underlined. A phone's bar
-   has room for the other one only. */
+/* The page on screen keeps its place among them, underlined. */
 .pack-links [aria-current] {
   color: #272a29;
   text-decoration: underline #adb5ae;
   text-underline-offset: 5px;
-}
-@media (max-width: 599px) {
-  .pack-links [aria-current],
-  .pack-links-wide {
-    display: none;
-  }
 }
 .pack-pause {
   display: flex;
@@ -1599,11 +1567,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   .pack-copy:hover {
     color: #1c4677;
   }
-  .pack-identity[href]:hover strong {
-    color: #1c4677;
-  }
-  .pack-tool:hover,
-  .pack-identity[href]:hover strong {
+  .pack-tool:hover {
     text-decoration: underline;
     text-underline-offset: 5px;
     text-decoration-color: #91a1b2;
@@ -1657,41 +1621,11 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     top: 0;
     place-content: end;
   }
-  .pack-identity {
-    flex-direction: column;
-    gap: 0;
-    align-items: flex-start;
-    justify-content: center;
-    font-size: 13px;
-  }
   .pack-tools {
     gap: 0;
   }
-  .pack-tool {
-    font-size: 13px;
-  }
   .pack-tools .pack-sound:not(:only-child) {
     margin-left: 3px;
-  }
-}
-/* Narrower than most phones: the bar still holds both pages, the pause and the
-   sound beside the name. */
-@media (max-width: 389px) {
-  .pack-pause {
-    min-width: 36px;
-  }
-}
-@media (max-width: 359px) {
-  .pack-tool svg {
-    display: none;
-  }
-}
-@media (max-width: 343px) {
-  .pack-pause {
-    min-width: 30px;
-  }
-  .pack-links {
-    --tool-pad: 4px;
   }
 }
 @media (max-height: 480px) {
@@ -1757,8 +1691,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   animation: none;
   transition: none;
 }
-/* A page's bar opens where the stage's bar is, so the signature stays put when
-   a page slides over it. Once the page scrolls the bar rides up and stays
+/* A page's bar opens where the stage's bar is, so its words stay put when a
+   page slides over them. Once the page scrolls the bar rides up and stays
    closer to the top. */
 .pack-page-bar {
   position: sticky;
@@ -1783,8 +1717,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .page-bar {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 16px;
+  justify-content: flex-end;
   padding: var(--bar-top) var(--bar-side) 8px;
 }
 /* The last word of the bar ends on its edge, not its padding. */
@@ -1833,8 +1766,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   background: none;
 }
 /* One bar in both places. The page's takes over from the stage's the moment it
-   is there, and gives way again on Back: the name, the links and the sound do
-   not blink. What only one of them has fades. */
+   is there, and gives way again on Back: the links and the sound do not
+   blink. What only one of them has fades. */
 .pack-stage:has(> .pack-page) > .pack-status {
   z-index: 25;
   transition: none;
@@ -1860,28 +1793,6 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-page-bar .pack-back.pack-fade-in-place {
   animation-delay: 80ms;
 }
-/* A phone's bar names the other page only, so its links change places too. */
-@media (max-width: 599px) {
-  .pack-status [data-visit] {
-    transition:
-      opacity 160ms 80ms ease-out,
-      visibility 0s;
-  }
-  .pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status [data-visit] {
-    opacity: 0;
-    transition:
-      opacity 90ms ease-out,
-      visibility 0s 90ms;
-  }
-  .pack-page:not([data-direct])[data-route="/contact"] .pack-page-bar .pack-links a {
-    animation: pack-fade-in-still 160ms 80ms ease-out backwards;
-  }
-  .pack-stage:has(> .pack-page[data-route="/work"]) > .pack-status [data-visit="/contact"] {
-    opacity: 1;
-    transition: none;
-  }
-}
-
 /* The repeated controls never move when a face, action or calendar changes.
    Context grows upward into the clearance already reserved by inspectPose. */
 .pack-inspect-controls {

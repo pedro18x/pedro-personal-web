@@ -293,9 +293,7 @@ test("a slow kite does not block the first printed card or a returning hand", as
   }
 });
 
-test("the pages and the sound control stand beside the signature while the pack loads", async ({
-  page,
-}) => {
+test("the pages and the sound control stand at the top while the pack loads", async ({ page }) => {
   await page.route("**/pack-print-front*.webp", () => {});
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const header = page.locator(".pack-status");
@@ -313,11 +311,11 @@ test("the fan deals into the list and returns to the same hand after scrolling",
   const paper = page.locator(".pack-list");
   const backdrop = page.locator(".pack-backdrop");
   const scene = page.locator(".pack-canvas");
-  const signature = page.locator(".pack-status [data-identity]");
+  const sound = page.locator(".pack-status .pack-sound");
   await expect(trigger).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".pack-status a")).toHaveText(["Work", "Write to me"]);
   await expect(backdrop).toHaveCSS("opacity", "1");
-  const headerPosition = await signature.boundingBox();
+  const headerPosition = await sound.boundingBox();
   const hasDeal = () =>
     paper.evaluate((el) => el.getAnimations().some((a) => a.id === "pack-list-deal"));
   if (isMobile) await page.getByRole("button", { name: "Next card" }).click();
@@ -351,7 +349,7 @@ test("the fan deals into the list and returns to the same hand after scrolling",
   );
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   // The bar tucks up as the list scrolls, as on the pages.
-  expect((await signature.boundingBox())?.x).toBe(headerPosition?.x);
+  expect((await sound.boundingBox())?.x).toBe(headerPosition?.x);
   const back = page.getByRole("button", { name: "Back to the cards" });
   if (isMobile) await back.tap();
   else {
@@ -360,7 +358,7 @@ test("the fan deals into the list and returns to the same hand after scrolling",
   }
   await expect(paper).toHaveCount(0);
   await expect(scene).toHaveCSS("opacity", "1");
-  expect(await signature.boundingBox()).toEqual(headerPosition);
+  expect(await sound.boundingBox()).toEqual(headerPosition);
   await expect(trigger).toBeFocused();
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
   if (isMobile)

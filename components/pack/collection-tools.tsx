@@ -1,43 +1,10 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { site } from "@/lib/content";
 import { artSrc, collectorString, type Card } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
-
-/**
- * The name in the corner. Off the stage it leads back to the cards, by the
- * same way as the bar's own Back: with no `onClick`, a whole page load.
- */
-export function Identity({
-  href,
-  onClick,
-}: {
-  href?: string;
-  onClick?: (event: React.MouseEvent<HTMLAnchorElement>) => void;
-}) {
-  const inside = (
-    <>
-      <strong>{site.name}</strong>
-      <span>{site.role}</span>
-    </>
-  );
-  if (!href)
-    return (
-      <span data-identity className="pack-identity">
-        {inside}
-      </span>
-    );
-  const link = { "data-identity": true, className: "plain press pack-identity", href };
-  if (!onClick) return <a {...link}>{inside}</a>;
-  return (
-    <Link {...link} prefetch={false} onClick={onClick}>
-      {inside}
-    </Link>
-  );
-}
 
 /**
  * Work and Write to me in the bar of a page outside the stage, where the

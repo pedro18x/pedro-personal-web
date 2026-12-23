@@ -73,7 +73,7 @@ import {
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
-import { Identity, StillPrint } from "./collection-tools";
+import { StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { PalmShade } from "./palm-shade";
@@ -2800,9 +2800,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             // A second click where Back just disappeared should keep focus on the list trigger.
             if (listLeaving && event.target === event.currentTarget) event.preventDefault();
           }}
-          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between transition-[opacity,visibility] duration-150${state.phase === "opening" ? " max-[600px]:invisible max-[600px]:opacity-0" : ""}`}
+          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-end transition-[opacity,visibility] duration-150${state.phase === "opening" ? " max-[600px]:invisible max-[600px]:opacity-0" : ""}`}
         >
-          <Identity />
           <div className="pack-tools pointer-events-auto">
             {listOpen && state.phase !== "fallback" && (
               <button
@@ -2814,7 +2813,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 }}
               >
                 <ArrowLeft size={15} aria-hidden="true" />
-                Back to the cards
+                <span>
+                  Back<span className="max-sm:sr-only"> to the cards</span>
+                </span>
               </button>
             )}
             {!listShown &&
@@ -2838,12 +2839,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   )}
                 </button>
               )}
-            {/* In the list they stay from 600 px up: a phone's bar has its way back there. */}
             {!inCard && (
-              <nav
-                aria-label="Pages"
-                className={`pack-links${listOpen && state.phase !== "fallback" ? " pack-links-wide" : ""}`}
-              >
+              <nav aria-label="Pages" className="pack-links">
                 {PAGE_LINKS.map(([route, label]) => (
                   <a
                     key={route}

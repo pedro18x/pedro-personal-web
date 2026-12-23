@@ -16,7 +16,7 @@ import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { isDetailRoute, PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
 import { GESTURE } from "@/lib/pack/tunables";
-import { CopyButton, Identity } from "./collection-tools";
+import { CopyButton } from "./collection-tools";
 import { enterPage, leavePage, type PageLeave } from "./page-swap";
 import { readyWipe } from "./picture-wipe";
 import { ArrowLeft } from "lucide-react";
@@ -268,15 +268,6 @@ export function UnfoldedPage({
     >
       {/* The bar is the stage's own, in its place: the paper comes and goes under it. */}
       <div className="page-bar pack-page-bar">
-        <Identity
-          href="/"
-          onClick={(e) => {
-            // A new tab or window opens the cards the browser's own way.
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            onReturn();
-          }}
-        />
         <span className="pack-tools">
           <button
             type="button"
@@ -284,8 +275,9 @@ export function UnfoldedPage({
             className={`press pack-tool pack-back text-[#272a29]${direct ? "" : " pack-fade-in-place"}`}
           >
             <ArrowLeft size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">Back to the {backTo}</span>
-            <span className="sm:hidden">Back</span>
+            <span>
+              Back<span className="max-sm:sr-only"> to the {backTo}</span>
+            </span>
           </button>
           <noscript>
             <a href="/">Back to the cards</a>
