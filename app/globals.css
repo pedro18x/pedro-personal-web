@@ -2192,7 +2192,9 @@ html[data-pack-skip] .pack-dealing {
   position: relative;
   display: flex;
   justify-content: center;
-  padding-top: 88px;
+  /* Room for the whole pool of light, at its widest too: past the page's end it
+     made the window scroll on, to a strip of the stage underneath. */
+  padding-block: 88px 32px;
   isolation: isolate;
 }
 .paper-light::before {
