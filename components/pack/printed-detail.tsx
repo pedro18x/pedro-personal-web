@@ -64,7 +64,8 @@ export function PrintedDetail({
       const seconds = Math.min(animation.duration, Math.max(0, (now - start) / 1000));
       if (seconds < animation.duration) {
         frame = requestAnimationFrame(draw);
-        if (seconds - last < 1 / 32) return;
+        // Every refresh at 60 Hz, every other one at 120.
+        if (seconds - last < 1 / 75) return;
       } else if (animation.transient) {
         mesh.visible = false;
         invalidate();

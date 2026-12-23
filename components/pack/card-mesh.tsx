@@ -740,7 +740,8 @@ export function CardMesh({
               <WorkMonitor geometry={body.back} back={textures.backs[index]} rig={rig} />
             )}
             {detail && textures && (
-              <group ref={inkLayer}>
+              // The run plays on the glass, over the hand the monitor is showing.
+              <group ref={inkLayer} renderOrder={onTop && card.id === "work" ? 2 : 0}>
                 <PrintedDetail geometry={body.back} id={card.id} {...detail} />
               </group>
             )}

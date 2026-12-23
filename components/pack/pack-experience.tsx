@@ -269,6 +269,8 @@ function holdFade(
 
 /** How long the hand's rows wait for the cards coming up out of the tray. */
 const RISEN_MS = TIMING.putBack * 1000 * 0.68;
+/** A card's picture plays by itself this long after its reverse is asked for: the turn, then a breath. */
+const PICTURE_PLAYS_MS = 1100;
 
 const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are the cards as text.";
 
@@ -406,6 +408,22 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     (u?: number) => setPrintAction((prev) => ({ state, run: (prev?.run ?? 0) + 1, u })),
     [state],
   );
+  // The first time a card shows its reverse, the picture on it plays once by
+  // itself: a still print gives no sign that it answers a press.
+  const played = useRef(new Set<number>());
+  useEffect(() => {
+    if (reducedMotion || state.phase !== "inspecting" || state.side !== "back") return;
+    if (cards[state.index].id === "interests" || played.current.has(state.index)) return;
+    const { index } = state;
+    const timer = setTimeout(() => {
+      played.current.add(index);
+      // A press got there first: its own run goes on.
+      setPrintAction((prev) =>
+        prev?.state === state ? prev : { state, run: (prev?.run ?? 0) + 1 },
+      );
+    }, PICTURE_PLAYS_MS);
+    return () => clearTimeout(timer);
+  }, [state, reducedMotion]);
   /** The kite on the Interests reverse goes into a loop. */
   const onLoop = useCallback(() => playHit(MIX.loop), []);
   const onCalendar = useCallback((cell: CalendarCell | null, source: "pointer" | "keyboard") => {

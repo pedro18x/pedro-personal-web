@@ -199,7 +199,7 @@ function classroom(sheet?: HTMLImageElement): Play {
 function terminal(ctx: Pen, t: number) {
   // Shear the little run log into the perspective of the illustrated screen.
   ctx.transform(1, 0.15, 0, 1, 318, 513);
-  ctx.fillStyle = "rgba(14,32,60,.9)";
+  ctx.fillStyle = "rgba(14,32,60,.97)";
   ctx.fillRect(0, 0, 94, 65);
   ctx.fillStyle = white;
   ctx.font = "bold 10px monospace";
