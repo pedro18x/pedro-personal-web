@@ -97,6 +97,8 @@ function CityDive() {
               width={1600}
               height={900}
               loading="lazy"
+              // Nothing shows before the whole city does; the rest is for later.
+              fetchPriority={k === 0 ? "high" : "low"}
               decoding="async"
             />
           </picture>

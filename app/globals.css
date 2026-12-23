@@ -1552,6 +1552,10 @@ html[data-pack-skip] .pack-dealing {
 .project-figure img {
   max-width: none;
 }
+/* Not fetched while the first screen is on its way (root layout). */
+html[data-arriving] .project-figure img {
+  display: none;
+}
 /* No scrolling to follow: the picture stands finished. */
 @media (prefers-reduced-motion: reduce), (scripting: none) {
   .project-figure {

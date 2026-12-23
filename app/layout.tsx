@@ -121,6 +121,19 @@ const PAGE_TURN = `(function(){
   getComputedStyle(root).color;
 })()`;
 
+/**
+ * The first screen comes first. The projects' pictures (600 KB of them on a
+ * phone) are lazy, but a phone's browser counts them as near and fetches them
+ * beside the header's. data-arriving keeps them out until the page has loaded
+ * or the reader sets off (see .project-figure in globals.css).
+ */
+const ARRIVING = `(function(){
+  var root=document.documentElement,done=function(){delete root.dataset.arriving};
+  root.dataset.arriving="1";
+  addEventListener("scroll",done,{once:true,passive:true});
+  addEventListener("load",function(){(window.requestIdleCallback||setTimeout)(done,window.requestIdleCallback?{timeout:1000}:200)});
+})()`;
+
 /** The app's root layout: every page renders inside it. */
 export default function RootLayout({
   children,
@@ -140,6 +153,7 @@ export default function RootLayout({
           <style dangerouslySetInnerHTML={{ __html: NO_SCRIPT_CSS }} />
         </noscript>
         <script dangerouslySetInnerHTML={{ __html: PAGE_TURN }} />
+        <script dangerouslySetInnerHTML={{ __html: ARRIVING }} />
         {/* Before the first paint: a direct card link or an already opened
             session must not show the sealed pack's poster at all. */}
         <script
