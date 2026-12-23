@@ -11,7 +11,7 @@ import {
   type MutableRefObject,
 } from "react";
 import { ArrowLeft, PenLine, Play, RotateCcw, SkipForward, Undo2 } from "lucide-react";
-import { Identity } from "@/components/pack/collection-tools";
+import { Identity, PageLinks } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
 import { fetchCardsAhead, towardCards } from "@/components/pack/cards-ahead";
 import { PalmShade } from "@/components/pack/palm-shade";
@@ -241,15 +241,18 @@ export function Postcard({ inline }: { inline?: Inline }) {
     <main className="postcard">
       <header className="page-bar">
         <Identity href="/?card=interests" onClick={towardCards} />
-        <Link
-          className="plain press pack-tool"
-          prefetch={false}
-          href="/?card=interests"
-          onClick={towardCards}
-          aria-label={received ? "See the cards" : "Back to card"}
-        >
-          <ArrowLeft size={15} aria-hidden /> {received ? "Cards" : "Back"}
-        </Link>
+        <span className="pack-tools">
+          <Link
+            className="plain press pack-tool"
+            prefetch={false}
+            href="/?card=interests"
+            onClick={towardCards}
+            aria-label={received ? "See the cards" : "Back to card"}
+          >
+            <ArrowLeft size={15} aria-hidden /> {received ? "Cards" : "Back"}
+          </Link>
+          <PageLinks />
+        </span>
       </header>
       <h1 className="sr-only">{received ? "A flight for you." : "Draw with the kite."}</h1>
       {editor}

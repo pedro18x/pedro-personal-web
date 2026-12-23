@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { PEMark } from "@/components/pack/pe-mark";
-import { Identity } from "@/components/pack/collection-tools";
+import { Identity, PageLinks } from "@/components/pack/collection-tools";
 import { PalmShade } from "@/components/pack/palm-shade";
 import { SoundToggle } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
@@ -53,13 +53,16 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
     <main className="sunset">
       <header className="page-bar">
         <Identity href="/?return=kite" onClick={towardCards} />
-        <SoundToggle
-          on={sound}
-          onToggle={() => {
-            setSoundEnabled(!sound);
-            setSound(!sound);
-          }}
-        />
+        <span className="pack-tools">
+          <PageLinks />
+          <SoundToggle
+            on={sound}
+            onToggle={() => {
+              setSoundEnabled(!sound);
+              setSound(!sound);
+            }}
+          />
+        </span>
       </header>
       <h1 className="sr-only">The other half of the sunset</h1>
       <div

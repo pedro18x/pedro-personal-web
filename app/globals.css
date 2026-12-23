@@ -32,6 +32,8 @@
      around on the right, in the same place on the stage and on each page. */
   --bar-top: max(14px, env(safe-area-inset-top));
   --bar-side: clamp(20px, 3vw, 44px);
+  /* Beside each of its words. */
+  --tool-pad: 12px;
   /* Where a scrolled bar rides up to. */
   --tucked: max(8px, env(safe-area-inset-top));
   /* From the bar to a page's heading, the list's too. */
@@ -78,6 +80,12 @@
 @media (max-width: 599px) {
   :root {
     --title-top: 22px;
+    --tool-pad: 8px;
+  }
+}
+@media (max-width: 389px) {
+  :root {
+    --tool-pad: 6px;
   }
 }
 /* A tablet held upright is hardly wider than a page's column: the bar stands
@@ -378,7 +386,8 @@ html[data-pack-skip] .pack-dealing {
 .page-carry[data-over] {
   opacity: 0;
 }
-.page-carry :is(.bay-actions, .flight-tools, .flight-invitation, .page-bar > :last-child) {
+.page-carry :is(.bay-actions, .flight-tools, .flight-invitation),
+.page-carry.postcard .page-bar > :last-child {
   animation: page-carry-out 120ms ease-out forwards;
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -1107,7 +1116,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   font-size: 14px;
   font-weight: 480;
   letter-spacing: -0.015em;
-  padding: 0 12px;
+  padding: 0 var(--tool-pad);
   touch-action: manipulation;
   transition:
     color 160ms ease,
@@ -1275,7 +1284,6 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   }
   .pack-tool {
     font-size: 13px;
-    padding-inline: 8px;
   }
   .pack-tools .pack-sound:not(:only-child) {
     margin-left: 3px;
@@ -1284,9 +1292,6 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 /* Narrower than most phones: the bar still holds both pages, the pause and the
    sound beside the name. The mark is the first to give way. */
 @media (max-width: 389px) {
-  .pack-tool {
-    padding-inline: 6px;
-  }
   .pack-pause {
     min-width: 36px;
   }
@@ -1308,8 +1313,8 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   .pack-pause {
     min-width: 30px;
   }
-  .pack-links .pack-tool {
-    padding-inline: 4px;
+  .pack-links {
+    --tool-pad: 4px;
   }
 }
 @media (max-height: 480px) {
@@ -1392,8 +1397,9 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   padding: var(--bar-top) var(--bar-side) 8px;
 }
 /* The last word of the bar ends on its edge, not its padding. */
-.page-bar > .pack-tool:last-child {
-  margin-right: -12px;
+.page-bar > .pack-tool:last-child,
+.page-bar .pack-links:last-child {
+  margin-right: calc(-1 * var(--tool-pad));
 }
 /* Paper above the bar. On a phone Safari moves a sticky bar a pixel or two late
    while the page scrolls, and what passes under it showed in the gap. A bar of

@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { Check, Copy } from "lucide-react";
 import { site } from "@/lib/content";
 import { artSrc, collectorString, type Card } from "@/lib/cards";
+import { PAGE_LINKS } from "@/lib/pack/routes";
 import { PEMark } from "./pe-mark";
 
 /**
  * The name in the corner. Off the stage it leads back to the cards, by the
- * same way as the bar's own Back.
+ * same way as the bar's own Back: with no `onClick`, a whole page load.
  */
 export function Identity({
   href,
@@ -33,16 +34,29 @@ export function Identity({
         {inside}
       </span>
     );
+  const link = { "data-identity": true, className: "plain press pack-identity", href };
+  if (!onClick) return <a {...link}>{inside}</a>;
   return (
-    <Link
-      data-identity
-      className="plain press pack-identity"
-      href={href}
-      prefetch={false}
-      onClick={onClick}
-    >
+    <Link {...link} prefetch={false} onClick={onClick}>
       {inside}
     </Link>
+  );
+}
+
+/**
+ * Work and Write to me in the bar of a page outside the stage, where the
+ * stage has them. Whole page loads: the page slides up as it does over the
+ * cards ("Whole page loads" in globals.css).
+ */
+export function PageLinks() {
+  return (
+    <nav aria-label="Pages" className="pack-links">
+      {PAGE_LINKS.map(([route, label]) => (
+        <a key={route} href={route} className="plain press pack-tool">
+          {label}
+        </a>
+      ))}
+    </nav>
   );
 }
 
