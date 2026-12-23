@@ -6,7 +6,6 @@ import { Check, Copy } from "lucide-react";
 import { site } from "@/lib/content";
 import { artSrc, collectorString, type Card } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
-import { PEMark } from "./pe-mark";
 
 /**
  * The name in the corner. Off the stage it leads back to the cards, by the
@@ -21,11 +20,8 @@ export function Identity({
 }) {
   const inside = (
     <>
-      <PEMark size={34} />
-      <span>
-        <strong>{site.name}</strong>
-        <span>{site.role}</span>
-      </span>
+      <strong>{site.name}</strong>
+      <span>{site.role}</span>
     </>
   );
   if (!href)
