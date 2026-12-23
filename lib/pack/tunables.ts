@@ -690,7 +690,7 @@ export const EASE = {
    * Bring the wide hand up from below once its returning card is almost flat.
    * A tenth of the way at once: it answers the press with the card.
    */
-  rejoin: (t: number) => 0.1 * (1 - (1 - t) ** 3) + 0.9 * t ** 4 * (5 - 4 * t),
+  rejoin: (t: number) => 0.1 * (1 - (1 - t) ** 3) + 0.9 * t ** 5 * (6 - 5 * t),
   /** Build speed into the edge-on part of the turn and brake as the print comes into view. */
   // A quintic smoothstep with an early push. The extra term vanishes
   // through the second derivative at rest, avoiding a snap in the flex.
