@@ -13,7 +13,7 @@ export const site = {
   githubUser: "pedro18x",
   linkedin: "https://linkedin.com/in/pedroernestovogado",
   description:
-    "I'm Pedro, a software engineer from Brazil. My work, my GitHub, and how to write to me.",
+    "I’m Pedro, a software engineer from Brazil. My work, my GitHub, and how to write to me.",
 };
 
 const THESIS_URL = "https://github.com/pedro18x/contradicoes-judiciais/tree/main";

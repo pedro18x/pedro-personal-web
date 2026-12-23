@@ -347,7 +347,7 @@ export function ContactForm() {
       setPhase("sent");
       morph("");
       playHit(MIX.sent);
-      showStatus("Sent. I'll reply by email.");
+      showStatus("Sent. I’ll reply by email.");
       // The field grows with its text (field-sizing), so emptying a long
       // message would shrink it in one frame and lift the Send row under the
       // pointer as the check draws. It keeps its height until the next input.

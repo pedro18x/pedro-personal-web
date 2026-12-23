@@ -99,7 +99,7 @@ test("artwork pauses for reduced motion and the text view, then resumes", async 
   await expect.poll(playing).toEqual([isMobile ? "frames" : "/art/cover-fan.mp4"]);
   await page.getByRole("button", { name: "View as a list" }).click();
   await expect.poll(playing).toEqual([]);
-  await page.getByRole("button", { name: "Back to the pack" }).click();
+  await page.getByRole("button", { name: "Back to the cards" }).click();
   await expect.poll(playing).toEqual([isMobile ? "frames" : "/art/cover-fan.mp4"]);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(playing).toEqual([]);
@@ -348,7 +348,7 @@ test("the fan deals into the list and returns to the same hand after scrolling",
   );
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
   expect(await signature.boundingBox()).toEqual(headerPosition);
-  const back = page.getByRole("button", { name: "Back to the pack" });
+  const back = page.getByRole("button", { name: "Back to the cards" });
   if (isMobile) await back.tap();
   else {
     // A second press as Back disappears should leave focus on the list trigger.

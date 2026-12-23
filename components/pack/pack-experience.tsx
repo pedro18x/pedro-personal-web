@@ -319,7 +319,7 @@ function holdFade(
   }
 }
 
-const FALLBACK_INTRO = "This browser can't show the pack in 3D, so here are the cards as text.";
+const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are the cards as text.";
 
 interface PackExperienceProps {
   /** Render already unfolded into this route (direct load of /work or /contact). */
@@ -351,7 +351,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const [coarse, setCoarse] = useState(false);
   /** "View as a list": a second arrangement of the hand on the same stage. */
   const [listOpen, setListOpen] = useState(false);
-  /** After Back to the pack: the list stays drawn while it fades out over the stage. */
+  /** After Back to the cards: the list stays drawn while it fades out over the stage. */
   const [listLeaving, setListLeaving] = useState(false);
   const listSection = useRef<HTMLElement>(null);
   // A card lifted from a row goes back to that list, including after a flip
@@ -921,7 +921,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     closeList(forward ? listScroll.current.y : undefined);
     dispatch({ type: "PICK", index, via: keyed() });
   };
-  /** Back to the pack and Escape: back through the list's entry when this page added it. */
+  /** Back to the cards and Escape: back through the list's entry when this page added it. */
   const leaveList = () => {
     if (listBackPending.current) return;
     if (listPushed.current && listEntry().packList) {
@@ -1355,7 +1355,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
    */
   const visit = (e: React.MouseEvent<HTMLAnchorElement>, route: DetailRoute) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (state.phase === "loading" || state.phase === "fallback") return leaveUnder(e);
+    if (state.phase === "loading" || state.phase === "fallback" || listOpen) return leaveUnder(e);
     e.preventDefault();
     if (screen.phase === "unfolded") return;
     cardPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
@@ -2634,7 +2634,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 }}
               >
                 <ArrowLeft size={15} aria-hidden="true" />
-                Back to the pack
+                Back to the cards
               </button>
             )}
             {!listShown &&
@@ -2655,8 +2655,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                   )}
                 </button>
               )}
-            {!listShown && !inCard && (
-              <nav aria-label="Pages" className="pack-links">
+            {/* In the list they stay from 600 px up: a phone's bar has its way back there. */}
+            {!inCard && (
+              <nav
+                aria-label="Pages"
+                className={`pack-links${listOpen && state.phase !== "fallback" ? " pack-links-wide" : ""}`}
+              >
                 {PAGE_LINKS.map(([route, label]) => (
                   <a
                     key={route}
@@ -2688,7 +2692,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       </p>
 
       {/* Text-first collection: the no-WebGL fallback and "View as a list". Real HTML either way.
-          While it fades out after Back to the pack it is still drawn, but
+          While it fades out after Back to the cards it is still drawn, but
           already out of the accessibility tree and the tab order. */}
       <section
         ref={listSection}

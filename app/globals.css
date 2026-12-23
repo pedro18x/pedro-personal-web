@@ -1012,7 +1012,8 @@ html[data-pack-skip] .pack-dealing {
   text-underline-offset: 5px;
 }
 @media (max-width: 599px) {
-  .pack-links [aria-current] {
+  .pack-links [aria-current],
+  .pack-links-wide {
     display: none;
   }
 }
@@ -2467,6 +2468,7 @@ html[data-pack-skip] .pack-dealing {
 
 .postcard-link {
   display: inline-flex;
+  white-space: nowrap;
   align-items: center;
   min-height: 44px;
   gap: 7px;

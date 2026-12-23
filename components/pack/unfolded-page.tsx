@@ -383,7 +383,7 @@ export function UnfoldedPage({
               <div className="mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
                 <ContactForm />
                 <p className="text-[15px] leading-[1.55] text-[#5f635e]">
-                  I&apos;m also on{" "}
+                  I’m also on{" "}
                   <a
                     href={site.github}
                     target="_blank"

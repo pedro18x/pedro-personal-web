@@ -104,9 +104,9 @@ export const cards: Card[] = [
     rarity: "common",
     collectorNumber: 1,
     frontSummary: "Software engineer\nfrom Brazil.",
-    reverseHeading: "Hi, I'm Pedro.",
+    reverseHeading: "Hi, I’m Pedro.",
     reverseBody: [
-      "I'm a software engineer from Brazil, working at Maestro. I\u00A0go wherever the problem is.",
+      "I’m a software engineer from Brazil, working at Maestro. I\u00A0go wherever the problem is.",
       "No holographic version of me exists. Yet.",
     ],
     primaryAction: { kind: "unfold", label: "Write to me", route: "/contact" },
@@ -127,7 +127,7 @@ export const cards: Card[] = [
       {
         title: "Computer Science",
         note: "2023 to 2026",
-        text: "Bachelor's at UNIPÊ. Thesis with highest honors.",
+        text: "Bachelor’s at UNIPÊ. Thesis with highest honors.",
       },
       {
         title: "Computing tutor",
