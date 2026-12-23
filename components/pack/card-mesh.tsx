@@ -8,7 +8,6 @@ import { artView, layArt, seeInto, showSlice, type ArtView } from "@/lib/pack/ar
 import type { CardBody } from "@/lib/pack/card-geometry";
 import { lightByFacing } from "@/lib/pack/card-light";
 import { coastShader, coastUniforms, tileCorner } from "@/lib/pack/coast-wind";
-import { cubicBezier } from "@/lib/pack/entrance";
 import type { PrintDetail } from "@/lib/pack/illustrations";
 import { portraitCoast } from "@/lib/pack/layout";
 import type { Rig } from "@/lib/pack/rig";
@@ -19,16 +18,8 @@ import { WorkMonitor } from "./work-monitor";
 import { PrintedDetail } from "./printed-detail";
 import { CoastKite } from "./coast-kite";
 import { Kite, kitePrint, kiteShade } from "./kite";
+import { CalendarSlide } from "./calendar-slide";
 import type { CardTextures } from "./textures-hook";
-
-/** The UI curve (`--ease-strong`), for the calendar print's crossfade. */
-const easeStrong = cubicBezier(0.23, 1, 0.32, 1);
-/**
- * Milliseconds the outgoing calendar print takes to fade off: the ghost
- * rows' own fade, and theirs under reduced motion.
- */
-const PRINT_SWAP_MS = 120;
-const PRINT_SWAP_REDUCED_MS = 100;
 
 interface CardMeshProps {
   index: number;
@@ -40,7 +31,6 @@ interface CardMeshProps {
   /** 1 shows the earlier half year on the On GitHub reverse. */
   backRange: 0 | 1;
   detail: PrintDetail | null;
-  /** Shortens the crossfade when that range changes. */
   reducedMotion: boolean;
   /** The text list hides the stage. */
   covered: boolean;
@@ -604,19 +594,7 @@ export function CardMesh({
   // The reverse in use: the printed back for the chosen range, under the
   // veil of clean paper while a page owns the body copy (rig.ink). Also the
   // rig's per-card opacity (receded cards fade to 55%).
-  const backApplied = useRef<THREE.Texture | null>(null);
   const opacityApplied = useRef(1);
-  /**
-   * The print a range change replaced, laid on the veil while it fades off:
-   * its strength when the fade began (`from`), and when (`at`) and for how
-   * long (`ms`) it fades.
-   */
-  const swap = useRef<{ map: THREE.Texture | null; from: number; at: number; ms: number }>({
-    map: null,
-    from: 0,
-    at: 0,
-    ms: PRINT_SWAP_MS,
-  });
   useFrame(({ size }) => {
     const o = rig.opacity[index].v;
     if (o !== opacityApplied.current) {
@@ -646,45 +624,14 @@ export function CardMesh({
     // A slow or missing illustration must never leave objects floating on
     // bare paper. A late image invalidates the scene when it lands.
     if (inkLayer.current) inkLayer.current.visible = !!textures.backs[index].userData.hasScene;
-    const now = performance.now();
-    const s = swap.current;
-    const swapLeft = () =>
-      s.map ? s.from * (1 - easeStrong(Math.min(1, (now - s.at) / s.ms))) : 0;
     const want = (backRange === 1 && textures.backsEarlier[index]) || textures.backs[index];
-    const was = backApplied.current;
-    if (want !== was || mats.back.map !== want) {
-      // Earlier or Later: the other half year fades in under the print it
-      // replaces instead of cutting to it. The two prints share every pixel
-      // outside the calendar, so only the calendar is seen to change.
-      if (
-        want !== was &&
-        was &&
-        (was === textures.backs[index] || was === textures.backsEarlier[index])
-      ) {
-        const left = swapLeft();
-        // Paged back while it still fades: the veil takes the other print at
-        // the strength the eye sees now, so nothing jumps.
-        s.from = left > 0 && s.map === want ? 1 - left : 1;
-        s.map = was;
-        s.at = now;
-        s.ms = reducedMotion ? PRINT_SWAP_REDUCED_MS : PRINT_SWAP_MS;
-      }
+    if (mats.back.map !== want) {
       mats.back.map = want;
       mats.back.needsUpdate = true;
-      backApplied.current = want;
       invalidate();
     }
-    // One owner for the veil: clean paper while a page owns the print
-    // (rig.ink), otherwise the outgoing calendar print while it fades, at the
-    // larger of the two. A page taking the card ends the crossfade for good,
-    // so the old print never comes back when the page lets go.
-    const k = 1 - rig.ink[index].v;
-    if (k > 0.001) s.map = null;
-    const fade = swapLeft();
-    if (fade <= 0) s.map = null;
-    const printing = fade > 0.001 && k <= 0.001;
-    const map = printing ? s.map : textures.blanks[index];
-    const a = printing ? Math.max(k, fade) : k;
+    // Clean paper while a page owns the print.
+    const a = 1 - rig.ink[index].v;
     const trip = rig.picture;
     const away = trip.index === index && trip.print !== "ink" ? +(trip.print === "gone") : a;
     const print = textures.backs[index].userData.print as HTMLCanvasElement | undefined;
@@ -697,16 +644,17 @@ export function CardMesh({
     if (ink) ink.material.opacity = (1 - away) * o;
     const vm = veil.current;
     const shown = Math.max(a, away) > 0.001;
-    if (vm && (vm.visible !== shown || veilMat.opacity !== a * o || veilMat.map !== map)) {
+    if (vm && (vm.visible !== shown || veilMat.opacity !== a * o)) {
       vm.visible = shown;
       veilMat.opacity = a * o;
-      // Both maps are prints of the same size and kind: the program stays,
-      // only the texture uniform changes, so no needsUpdate.
-      veilMat.map = map;
       invalidate();
     }
   });
 
+  const calendars = useMemo(() => {
+    const before = textures?.backsEarlier[index];
+    return textures && before ? ([textures.backs[index], before] as const) : null;
+  }, [textures, index]);
   const t = CARD.thickness;
   // Looked at, never picked: the print over them is the whole card to a ray.
   const quiet = () => null;
@@ -789,6 +737,17 @@ export function CardMesh({
               >
                 <planeGeometry args={[1, 1]} />
               </mesh>
+            )}
+            {calendars && (
+              <CalendarSlide
+                rig={rig}
+                index={index}
+                geometry={body.back}
+                paper={inkPaper}
+                prints={calendars}
+                range={backRange}
+                still={reducedMotion || !onTop}
+              />
             )}
             {card.id === "work" && onTop && textures && (
               <WorkMonitor geometry={body.back} back={textures.backs[index]} rig={rig} />

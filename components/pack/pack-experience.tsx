@@ -674,14 +674,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [state, pathname]);
   const onSceneFailed = useCallback(() => dispatch({ type: "SCENE_FAILED" }), []);
 
-  // Any change of card, side or phase dismisses the calendar day; a new card
-  // starts on the latest half year.
+  // Any change of card, side or phase dismisses the calendar day; a card left
+  // goes back to the latest half year once its reverse is out of sight.
   useEffect(() => {
     setCalendar(null);
   }, [state]);
   const inspectedIndex = state.phase === "inspecting" ? state.index : -1;
   useEffect(() => {
-    setCalendarRange(0);
+    if (cards[inspectedIndex]?.id === "github") return;
+    const timer = setTimeout(() => setCalendarRange(0), 600 * TIMING.putBack);
+    return () => clearTimeout(timer);
   }, [inspectedIndex]);
 
   /* ---------- URL ↔ state: pushState keeps Next's usePathname in sync ---------- */

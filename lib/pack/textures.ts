@@ -70,7 +70,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 const DW = 504;
 const DH = 704;
 const DR = 24;
-const PAPER = "#f7f8f3";
+export const PAPER = "#f7f8f3";
 /** The front summary's size (design px); two lines close to the foot. */
 const FRONT_SIZE = 25;
 /** The text plate on the extended and full-art fronts. */
@@ -507,6 +507,10 @@ export interface CalendarLayout {
   gapY: number;
   cols: number;
   rows: number;
+  /** Where the month names over the days begin. */
+  top: number;
+  /** The line with the first and the last day. */
+  dates: { y: number; w: number; h: number };
 }
 /** Filled in by drawCardBack for cards that print a calendar, keyed "<card>:<range>". */
 export const calendarLayouts = new Map<string, CalendarLayout>();
@@ -852,17 +856,7 @@ function drawCalendar(
     });
   }
   y += type.monthLead;
-  // Remember where the cells are (card UV space) so the live card can hit-test them.
-  calendarLayouts.set(`${card.id}:${range}`, {
-    x: x0 / DW,
-    y: y / DH,
-    cell: cell / DW,
-    cellY: cell / DH,
-    gap: gap / DW,
-    gapY: gap / DH,
-    cols: count,
-    rows: 7,
-  });
+  const days = y;
   for (let cx = 0; cx < count; cx++) {
     const week = github.weeks[offset + cx] ?? [];
     week.forEach((level, ry) => {
@@ -883,7 +877,20 @@ function drawCalendar(
   y += type.totalLead;
   // A size down: a range over two years and the legend only just share the line.
   const small = { ...label, font: mono(fonts, type.range, 500) };
-  text(ctx, rangeLabel(github, range), x0, y, { ...small, color: INK });
+  const w = text(ctx, rangeLabel(github, range), x0, y, { ...small, color: INK });
+  // Remember where the cells are (card UV space) so the live card can hit-test them.
+  calendarLayouts.set(`${card.id}:${range}`, {
+    x: x0 / DW,
+    y: days / DH,
+    cell: cell / DW,
+    cellY: cell / DH,
+    gap: gap / DW,
+    gapY: gap / DH,
+    cols: count,
+    rows: 7,
+    top: top / DH,
+    dates: { y: y / DH, w: w / DW, h: type.range / DH },
+  });
   // Legend, right-aligned: less ▢▢▢▢▢ more.
   const sw = 11;
   let lx = x1;
