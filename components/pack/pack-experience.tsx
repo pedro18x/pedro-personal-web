@@ -271,6 +271,8 @@ function holdFade(
 
 /** How long the hand's rows wait for the cards coming up out of the tray. */
 const RISEN_MS = TIMING.putBack * 1000 * 0.68;
+/** And for those that come up around the card that was a page. */
+const REGROUPED_MS = (PAGE_TRIP.front.rise.at + PAGE_TRIP.front.rise.over * 0.7) * 1000;
 /** A card's picture plays by itself this long after its reverse is asked for: the turn, then a breath. */
 const PICTURE_PLAYS_MS = 1100;
 
@@ -288,8 +290,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // Back can lead to a page that was opened from the one the server sent.
   const [initialRoute] = useState(servedRoute && isDetailRoute(pathname) ? pathname : servedRoute);
   /**
-   * `screen` is what the visitor looks at. A page opened from the top bar lies
-   * over the stage, and `state` is then the stage's own, going on under it.
+   * `screen` is what the visitor looks at. A page opened from the top bar
+   * while the cards are in their pack lies over the stage, and `state` is then
+   * the stage's own, going on under it.
    */
   const [screen, dispatch] = useReducer(
     packReducer,
@@ -297,7 +300,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     (route): PackState =>
       route ? { phase: "unfolded", index: indexForRoute(route), route } : initialPackState,
   );
-  const over = screen.phase === "unfolded" ? screen.over : undefined;
+  const over = screen.phase === "unfolded" && !screen.through ? screen.over : undefined;
   const state: PackState = over ?? screen;
   const [webgl, setWebgl] = useState<"unknown" | "yes" | "no">("unknown");
   const [SceneView, setSceneView] = useState<SceneComponent | null>(null);
@@ -370,6 +373,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const fadingCopies = useRef<Animation[]>([]);
   /** When the cards put back have risen past the hand's rows. */
   const risenAt = useRef(0);
+  /** One of the cards is a page (see "through" in lib/pack/state.ts), the others are out of the window. */
+  const regroups = useRef(false);
+  const risenIn = useRef<string | null>(null);
   /** The hand card that owns hover, written straight to the DOM (no render per pointer move). */
   const onHover = useCallback((i: number | null) => {
     const el = stage.current;
@@ -758,9 +764,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (screen.phase === "unfolded") {
       shownCard.current = cards[screen.index];
       shownRoute.current = screen.route;
-      lastSheet.current = !!screen.over;
+      const through = !!screen.through;
+      lastSheet.current = !!screen.over && !through;
       setPresence((p) => (p === "present" ? p : "entering"));
-      if (screen.over) {
+      if (lastSheet.current) {
         // The sheet sets off once its page is drawn below the frame, two frames on.
         let id: ReturnType<typeof setTimeout>;
         let gone = false;
@@ -775,16 +782,18 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       }
       // The page fades in under the picture on its way to it. A key's flight
       // is capped (TIMING.keyboard), so its page comes in sooner too.
-      const { page, pageAfterReach } = PAGE_TRIP;
+      const { page, pageAfterReach, pageThrough } = PAGE_TRIP;
       const id = setTimeout(
         () => setPresence("present"),
         reducedMotion
           ? 60
           : screen.via === "keyboard"
             ? 120
-            : screen.route === "/work"
-              ? pageAfterReach
-              : page,
+            : through
+              ? pageThrough
+              : screen.route === "/work"
+                ? pageAfterReach
+                : page,
       );
       return () => clearTimeout(id);
     }
@@ -808,9 +817,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [presence]);
   const buried = settled && !!over;
 
-  // The page's own code comes in while its card is read, so it is there when
-  // the card unfolds.
-  const pageAhead = state.phase === "inspecting" && !!cards[state.index].detailRoute;
+  // The page's own code comes in while the cards are out, so it is there when
+  // one of them leads to it.
+  const pageAhead = state.phase === "hand" || state.phase === "inspecting";
   useEffect(() => {
     if (pageAhead) void loadUnfoldedPage().catch(() => {});
   }, [pageAhead]);
@@ -1166,6 +1175,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
 
   /* ---------- Focus management ---------- */
   const lastPutBack = useRef<number | null>(null);
+  /** The state a page opened from the top bar closed into: that link has the focus. */
+  const broughtBack = useRef<PackState | null>(null);
   useEffect(() => {
     if (state.phase === "hand" && lastPutBack.current !== null) {
       giveFocus(cardButtons.current[lastPutBack.current]);
@@ -1173,7 +1184,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     }
     // Refolding keeps the HUD hidden until the paper's exit completes.
     // Focusing a hidden control is ignored by the browser.
-    if (state.phase === "inspecting" && presence === "gone") {
+    if (state.phase === "inspecting" && presence === "gone" && broughtBack.current !== state) {
       giveFocus(flipButton.current);
     }
   }, [state, presence, giveFocus]);
@@ -1352,7 +1363,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   sheetUp.current = !!over;
   /**
    * Work and Write to me in the top bar. Ordinary links until the stage is up
-   * (and for a new tab); then the page slides over it.
+   * (and for a new tab); then the page slides over it, or its card comes out
+   * of the others for it. Cards still on their way out of the list are left to land.
    */
   const visit = (e: React.MouseEvent<HTMLAnchorElement>, route: DetailRoute) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -1360,23 +1372,25 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     e.preventDefault();
     if (screen.phase === "unfolded") return;
     cardPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
-    dispatch({ type: "UNFOLD", route, over: true, via: keyed() });
+    dispatch({ type: "UNFOLD", route, via: keyed(), ...(listLeaving && { over: true }) });
   };
-  // The link that opened a sheet has the focus back once the sheet is closed.
+  // The link that opened a page has the focus back once the page is closed.
   const visited = useRef<DetailRoute | null>(null);
+  const fromBar = screen.phase === "unfolded" && !!screen.over;
   useEffect(() => {
-    if (over) {
+    if (fromBar) {
       visited.current = unfoldedRoute;
       return;
     }
     // Its bar is hidden behind the page's own until the page is on its way out.
-    if (presence === "present") return;
+    if (presence === "present" || presence === "entering") return;
     const route = visited.current;
     visited.current = null;
     if (!route || screen.phase === "unfolded") return;
     const link = stage.current?.querySelector<HTMLElement>(`[data-visit="${route}"]`);
     giveFocus(link);
-  }, [over, unfoldedRoute, screen.phase, presence, giveFocus]);
+    broughtBack.current = screen;
+  }, [fromBar, unfoldedRoute, screen, presence, giveFocus]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const underAt = useRef(-Infinity);
   const onPageReturn = useCallback(() => {
@@ -1874,9 +1888,21 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // them, not under them.
     // A card a finger pulled down lies over the place on a phone too.
     const covered = !narrow || host.hasAttribute("data-pulled");
-    if (state.phase !== "hand" || !covered || reducedMotion || rowsBy < Infinity)
+    if (screen.phase === "unfolded" || reducedMotion || rowsBy < Infinity) {
       risenAt.current = 0;
-    else if (left.some((r) => r.el.dataset.row === "inspect")) risenAt.current = now + RISEN_MS;
+      regroups.current = screen.phase === "unfolded" && !!screen.through;
+    } else if (regroups.current) {
+      // Back from a page: the cards come up from below, the one that was open too.
+      risenAt.current = now + REGROUPED_MS;
+      risenIn.current = state.phase;
+      regroups.current = false;
+    } else if (state.phase !== "hand") {
+      if (risenIn.current !== state.phase) risenAt.current = 0;
+    } else {
+      risenIn.current = null;
+      if (covered && left.some((r) => r.el.dataset.row === "inspect"))
+        risenAt.current = now + RISEN_MS;
+    }
     const wait = Math.max(listWait, risenAt.current - now, holdMs - youngest);
     if (wait > 0 || rowsBy < Infinity)
       for (const el of rows)

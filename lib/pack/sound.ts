@@ -613,7 +613,8 @@ export function hitForTransition(prev: PackState, next: PackState): Hit | null {
   if (prev === next) return null;
   // The tear, the opening and a put back are scored on the choreographer's timeline.
   if (next.phase === "tearing") return prev.phase === "sealed" ? hitFor("grip") : null;
-  // A page laid over the stage closes onto whatever is under it.
+  // A page opened from the top bar closes onto whatever is under it,
+  // or brings its card back to the others.
   if (prev.phase === "unfolded" && prev.over && next.phase !== "unfolded")
     return next.phase === "fallback" ? null : MIX.collapse;
   if (next.phase === "opening") return null;

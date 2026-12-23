@@ -16,6 +16,7 @@ import {
   openingFanPose,
   packPose,
   coastPose,
+  droppedPose,
   recededPose,
   stackPose,
   wideDealPose,
@@ -48,6 +49,7 @@ import {
   sealRelease,
 } from "@/lib/pack/opening";
 import { DEALT_EASE } from "@/lib/pack/dealt";
+import { headerPicture } from "./page-picture";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { placeFan, restFan, turnFan } from "@/lib/pack/fan-turn";
@@ -379,18 +381,46 @@ export function Choreographer({
     const trip = rig.picture;
     /** The page folds back into its sheet: when that starts to get smaller, and for how long. */
     let sheet: { at: number; duration: number } | null = null;
-    if (state.phase !== "unfolded") {
+    /** The card whose page the top bar opened, now that it goes back to the others. */
+    const own = from?.phase === "unfolded" && from.through ? from.index : null;
+    /** A card still away as its page's picture: when that is home, and whether nobody saw its place since. */
+    let away: { index: number; home: number; unseen: boolean } | null = null;
+    if (state.phase === "unfolded") {
+      // It sets off below.
+    } else if (
+      trip.as === "front" &&
+      trip.at.v > 0 &&
+      !reducedMotion &&
+      (own !== null ? trip.at.v < 1 || headerPicture() : trip.to === 0) &&
+      (state.phase === "hand" ||
+        (state.phase === "inspecting" && (own !== null || state.index !== trip.index)))
+    ) {
+      // It flies home, wherever a next move has its card go meanwhile.
+      const unseen = trip.at.v >= 1;
+      const home = d(PAGE_TRIP.front.back) * (own === null ? trip.at.v : 0.5 + 0.5 * trip.at.v);
+      timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
+      timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
+      away = { index: trip.index, home, unseen };
+      trip.to = 0;
+    } else if (trip.as === "front") {
+      // Nothing to fly, or no time for it: the card is with the others.
+      if (own === null && trip.at.v > 0) rig.opacity[trip.index].v = 1;
+      trip.at.v = trip.cover.v = 0;
+      trip.to = 0;
+    } else {
       const back = from?.phase === "unfolded" && !reducedMotion && !early;
       const whole = trip.at.v <= 0 || trip.at.v >= 1;
       // Under way it turns round as what it is. Whole on the page, Work's
       // picture goes back into the monitor it came off.
-      if (!back) trip.held = early;
-      else if (whole) trip.held = state.phase === "inspecting" && !!PAGE_PICTURE[trip.route].front;
-      if (trip.held) rig.lastPick ??= trip.index;
-      const home = d(trip.held ? PAGE_TRIP.held.back : PAGE_TRIP.back);
+      if (!back) trip.as = early ? "held" : "print";
+      else if (whole)
+        trip.as = state.phase === "inspecting" && PAGE_PICTURE[trip.route].desk ? "held" : "print";
+      const held = trip.as === "held";
+      if (held) rig.lastPick ??= trip.index;
+      const home = d(held ? PAGE_TRIP.held.back : PAGE_TRIP.back);
       if (back) {
         if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
-        if (state.phase === "inspecting" && !trip.held)
+        if (state.phase === "inspecting" && !held)
           sheet = { at: whole ? PAGE_TRIP.sheet.at : 0, duration: d(PAGE_TRIP.sheet.back) };
         timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
         timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
@@ -554,6 +584,46 @@ export function Choreographer({
           0,
         );
     }
+
+    /**
+     * Back from a page the top bar opened: its card flies to its place, and
+     * the others come up from below, apart, and close around it. Those that are `out`
+     * of the window as they rest take their place at once.
+     */
+    const regroup = (home: (i: number) => Pose, side: (i: number) => 0 | 1, out = false) => {
+      const { rise } = PAGE_TRIP.front;
+      foldTurns(side);
+      rig.cards.forEach((c, i) => {
+        const to = home(i);
+        const flown = away?.index === i ? away : null;
+        const gone = out && i !== (state.phase === "inspecting" ? state.index : i);
+        const unseen = away?.unseen || gone || rig.opacity[i].v === 0;
+        rig.cardTilt[i].tx = 0;
+        rig.cardTilt[i].ty = 0;
+        timeline.to(rig.lift[i], { v: 0, duration: d(0.2) }, 0);
+        const turn = unseen ? 0 : d(0.3);
+        timeline.to(rig.flip[i], { v: side(i), duration: turn, ease: EASE.inOut }, 0);
+        timeline.to(rig.grab[i], { v: 0, duration: turn, ease: EASE.inOut }, 0);
+        if (flown) {
+          timeline.set(rig.opacity[i], { v: gone ? 0 : 1 }, flown.home);
+          const duration = flown.unseen ? 0 : flown.home;
+          timeline.to(c, { ...to, duration, ease: EASE.travel }, 0);
+          return;
+        }
+        rig.opacity[i].v = gone ? 0 : 1;
+        if (gone) return void set(c, to);
+        const steps = i - (own ?? i);
+        const part = oneCardHand(vp) ? 0 : Math.sign(steps) * rise.part * CARD.width * to.s;
+        if (unseen) set(c, { ...droppedPose(to), x: to.x + part });
+        const at = away ? d(rise.at + Math.abs(steps) * rise.each) : 0;
+        const { x, ...rest } = to;
+        timeline.to(c, { ...rest, duration: d(rise.over), ease: EASE.out }, at);
+        // Those to its right lie over it, and its picture over them: they
+        // leave it clear until it is their card again.
+        const shut = away && steps > 0 ? Math.max(at, away.home - d(rise.shut)) : at;
+        timeline.to(c, { x, duration: d(rise.close), ease: EASE.inOut }, shut);
+      });
+    };
 
     switch (state.phase) {
       case "fallback":
@@ -1234,12 +1304,21 @@ export function Choreographer({
 
       case "hand": {
         rig.transfer = 0;
+        if (own !== null) {
+          restFan(rig, state.focus);
+          regroup(
+            (i) => handPose(vp, i, state.focus),
+            () => 0,
+          );
+          break;
+        }
         foldTurns(() => 0);
         const fromInspect = from?.phase === "inspecting" ? from.index : null;
         rig.cards.forEach((_, i) => {
           // In a one-card hand the others wait past the edge: they slide in whole.
           const tucked = oneCardHand(vp) && fromInspect !== null && fromInspect !== i;
-          timeline.to(rig.opacity[i], { v: 1, duration: tucked ? 0 : d(0.3) }, 0);
+          if (away?.index === i) timeline.set(rig.opacity[i], { v: 1 }, away.home);
+          else timeline.to(rig.opacity[i], { v: 1, duration: tucked ? 0 : d(0.3) }, 0);
         });
         const skipped =
           !from || from.phase === "loading" || from.phase === "sealed" || from.phase === "tearing";
@@ -1316,6 +1395,14 @@ export function Choreographer({
 
       case "inspecting": {
         rig.pulled = null;
+        if (own !== null) {
+          regroup(
+            (i) => (i === state.index ? heldCard(vp, state) : recededPose(vp, i, state.index)),
+            (i) => (i === state.index && state.side === "back" ? 1 : 0),
+            oneCardHand(vp),
+          );
+          break;
+        }
         const alone = !from || from.phase === "loading" || from.phase === "sealed";
         if (alone) hidePouch();
         // Picked on the 404 page: a pick like one from the hand, from where they stood there.
@@ -1367,14 +1454,17 @@ export function Choreographer({
           // printed paper never turns to glass on its way.
           const oneCard = oneCardHand(vp);
           const gone = oneCard && i !== state.index;
-          timeline.to(
-            rig.opacity[i],
-            {
-              v: gone ? 0 : i === state.index ? 1 : HAND.aside,
-              duration: direct || oneCard ? 0 : d(steppingIn ? TIMING.step * 0.35 : 0.4),
-            },
-            gone ? (sameCard ? d(TIMING.flip) : dur) : 0,
-          );
+          if (away?.index === i)
+            timeline.set(rig.opacity[i], { v: gone ? 0 : HAND.aside }, away.home);
+          else
+            timeline.to(
+              rig.opacity[i],
+              {
+                v: gone ? 0 : i === state.index ? 1 : HAND.aside,
+                duration: direct || oneCard ? 0 : d(steppingIn ? TIMING.step * 0.35 : 0.4),
+              },
+              gone ? (sameCard ? d(TIMING.flip) : dur) : 0,
+            );
           if (i === state.index) {
             if (up) {
               set(c, up.from);
@@ -1459,22 +1549,85 @@ export function Choreographer({
       }
 
       case "unfolded": {
+        if (state.through) {
+          // Opened from the top bar with the cards out: the page's own card
+          // is drawn up out of them as they drop below the window, and goes
+          // on to the page as its picture.
+          const { front } = PAGE_TRIP;
+          const direct = from?.phase !== "hand" && from?.phase !== "inspecting";
+          // Called back while it was still on its way home.
+          const again = trip.as === "front" && trip.index === state.index && trip.at.v > 0;
+          trip.index = state.index;
+          trip.route = state.route;
+          trip.to = 1;
+          trip.as = "front";
+          const { behind } = front;
+          const under = oneCardHand(vp) && from?.phase === "hand" && from.focus !== state.index;
+          const wait = again || state.via === "keyboard" ? 0 : (under ? behind : front).at;
+          if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
+          else {
+            if (!again) trip.at.v = trip.cover.v = 0;
+            timeline.to(trip.cover, { v: 1, duration: d(front.lift), ease: "none" }, wait);
+            timeline.to(
+              trip.at,
+              { v: 1, duration: d((under ? behind : front).out), ease: front.ease },
+              wait + d(front.lift) * 0.5,
+            );
+          }
+          rig.cards.forEach((c, i) => {
+            const chosen = i === state.index;
+            rig.cardTilt[i].tx = 0;
+            rig.cardTilt[i].ty = 0;
+            timeline.to(rig.lift[i], { v: 0, duration: direct ? 0 : d(0.2) }, 0);
+            // A card on its way home when another is called stays with the others.
+            if (!chosen && !(oneCardHand(vp) && from?.phase === "inspecting" && i !== from.index))
+              rig.opacity[i].v = 1;
+            if (direct) set(c, droppedPose(c));
+            else if (chosen && under) {
+              const { x, y, rz } = c;
+              const { straight, up } = behind;
+              timeline.to(
+                c,
+                {
+                  x: x * straight,
+                  y: y + up,
+                  rz: rz * straight,
+                  duration: d(behind.turn),
+                  ease: EASE.travel,
+                },
+                0,
+              );
+            } else if (chosen) {
+              const { y, z } = c;
+              timeline.to(c, { y: y + front.up, duration: d(front.raise), ease: EASE.out }, 0);
+              timeline.to(c, { z: z + front.near, duration: d(0.2), ease: "power1.in" }, 0);
+            } else {
+              const steps = i - state.index;
+              const part = Math.sign(steps) * front.part * CARD.width * c.s;
+              const at = Math.abs(steps) * front.each;
+              const duration = d((under ? behind : front).drop);
+              timeline.to(c, { y: droppedPose(c).y, duration, ease: "power1.in" }, d(at));
+              timeline.to(c, { x: c.x + part, duration, ease: EASE.out }, 0);
+            }
+            // Its picture has it from here.
+            if (chosen)
+              timeline.set(rig.opacity[i], { v: 0 }, direct || again ? 0 : wait + d(front.lift));
+          });
+          break;
+        }
         foldTurns((i) => (i === state.index ? 1 : 0));
         // The chosen card flies into the camera until its paper is the page.
         const direct = !from || from.phase !== "inspecting";
         if (direct) hidePouch();
         const dur = direct ? 0 : d(TIMING.unfold);
         const reach =
-          !direct &&
-          !!PAGE_PICTURE[state.route].front &&
-          !reducedMotion &&
-          state.via !== "keyboard";
+          !direct && !!PAGE_PICTURE[state.route].desk && !reducedMotion && state.via !== "keyboard";
         // The picture leaves the card for the page's header. Where a hand
         // takes the card off the monitor first, it leaves out of the hand.
         trip.index = state.index;
         trip.route = state.route;
         trip.to = 1;
-        trip.held = reach;
+        trip.as = reach ? "held" : "print";
         if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
         else {
           const { held } = PAGE_TRIP;

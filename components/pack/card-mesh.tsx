@@ -618,6 +618,8 @@ export function CardMesh({
         m.depthWrite = o >= 0.999;
       }
       if (mats.foil) mats.foil.opacity = o;
+      // One that is away as its page's picture leaves no outline or shadow.
+      if (poseGroup.current) poseGroup.current.visible = o > 0;
     }
     if (landscape && rig.transfer > 0) {
       // Keep the coast until the hand takes over. Perspective can still

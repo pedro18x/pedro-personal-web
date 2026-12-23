@@ -626,6 +626,12 @@ export function zoomPose(vp: Viewport): Pose {
   return pose({ x: 0, y: 0.35 * base.s, z: CAMERA.distance - 12.5, s: base.s });
 }
 
+/** Straight down from where it is until all of it is below the window. */
+export function droppedPose(from: Pose): Pose {
+  const depth = (CAMERA.distance - from.z) / CAMERA.distance;
+  return { ...from, y: (-worldHeight() / 2) * depth - CARD.height * from.s * 0.62 };
+}
+
 /** Half the inspection controls' row width (four pills), in CSS px. */
 const CONTROLS_HALF_PX = 180;
 

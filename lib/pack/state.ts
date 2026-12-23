@@ -39,11 +39,20 @@ export type PackState = (
   /**
    * A page. `failed`: the scene is gone (no WebGL, its module failed, its
    * context was lost): the page stays readable and folds back to the list.
-   * `over`: opened from the top bar instead of a card. The page lies over the
-   * stage, which goes on underneath in this state and is there again once the
-   * page is closed.
+   * `over`: opened from the top bar instead of the card's reverse. While the
+   * cards are still in their pack the page lies over the stage, which goes on
+   * underneath in this state and is there again once the page is closed.
+   * `through`: the cards are out, so the page's own card leaves them for it;
+   * they are put back as `over` has them.
    */
-  | { phase: "unfolded"; index: number; route: DetailRoute; failed?: true; over?: PackState }
+  | {
+      phase: "unfolded";
+      index: number;
+      route: DetailRoute;
+      failed?: true;
+      over?: PackState;
+      through?: true;
+    }
   | { phase: "fallback" }
 ) & {
   /** Set on the state a key or a swipe produced; absent otherwise. */
@@ -80,7 +89,7 @@ export type PackEvent =
   | { type: "PART" }
   /** The cards are back in the hand. */
   | { type: "PARTED" }
-  /** `over`: laid over the stage, not unfolded from the open card. */
+  /** `over`: laid over the stage, wherever the cards are. */
   | { type: "UNFOLD"; route: DetailRoute; via?: EventVia; over?: true }
   /** Page folds back into the card, landing on its reverse, or uncovers the stage it lies over. */
   | { type: "REFOLD"; via?: EventVia }
@@ -108,6 +117,7 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
   if (
     state.phase === "unfolded" &&
     state.over &&
+    !state.through &&
     event.type !== "UNFOLD" &&
     event.type !== "REFOLD" &&
     event.type !== "SCENE_FAILED"
@@ -122,7 +132,9 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
       // (a contact form keeps its typed message), and only its return leads
       // to the list.
       if (state.phase === "unfolded")
-        return state.failed ? state : { ...state, failed: true, over: undefined };
+        return state.failed
+          ? state
+          : { phase: "unfolded", index: state.index, route: state.route, failed: true };
       return { phase: "fallback" };
 
     case "SCENE_READY":
@@ -215,37 +227,39 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
 
     case "UNFOLD": {
       if (state.phase === "fallback") return state;
-      // Only the card a page belongs to unfolds into it. From anywhere else the
-      // page is laid over what is there.
-      const fromCard =
-        state.phase === "inspecting" &&
-        !event.over &&
-        cards[state.index].detailRoute === event.route;
-      const index = fromCard ? state.index : indexForRoute(event.route);
-      // A page swapped for another (Write to me, from /work) stays without the scene too.
-      if (state.phase === "unfolded" && state.failed)
-        return { phase: "unfolded", index, route: event.route, failed: true, via: event.via };
-      // A page swapped for another stays over the same.
-      const under =
-        state.phase === "unfolded"
-          ? state.over
-          : fromCard || state.phase === "loading"
-            ? undefined
-            : state;
-      return {
-        phase: "unfolded",
-        index,
-        route: event.route,
-        via: event.via,
-        ...(under && { over: under }),
-      };
+      const index = indexForRoute(event.route);
+      const page = { phase: "unfolded", index, route: event.route, via: event.via } as const;
+      if (state.phase === "unfolded") {
+        // A page swapped for another (Write to me, from /work) stays without
+        // the scene too, and stays over the same.
+        const { failed, over, through } = state;
+        return {
+          ...page,
+          ...(failed && { failed }),
+          ...(over && { over }),
+          ...(through && { through }),
+        };
+      }
+      if (state.phase === "loading") return page;
+      if (!event.over) {
+        // The reverse a page is printed on unfolds into it.
+        if (state.phase === "inspecting" && state.index === index && state.side === "back")
+          return page;
+        if (state.phase === "hand" || state.phase === "inspecting")
+          return { ...page, over: state, through: true };
+      }
+      return { ...page, over: state };
     }
 
     case "REFOLD":
       if (state.phase !== "unfolded") return state;
       // With no scene to fold back into, the page returns to the list.
       if (state.failed) return { phase: "fallback" };
-      if (state.over) return state.over;
+      if (state.over && !state.through) return state.over;
+      // The card comes back to the others: in front of them, where they show one at a time.
+      if (state.over?.phase === "hand")
+        return { ...state.over, focus: state.index, via: event.via };
+      if (state.over) return { ...state.over, via: event.via };
       return { phase: "inspecting", index: state.index, side: "back", via: event.via };
 
     case "REPLAY":

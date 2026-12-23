@@ -18,8 +18,10 @@ export interface PagePicture {
    * kept apart.
    */
   print: PrintPlace;
-  /** The same for the card's front, which is that drawing too, where a hand holds it up (heldOnDesk). */
-  front?: PrintPlace;
+  /** The same for the card's front, which is that drawing too, and what of it shows between its plates. */
+  front: PrintPlace & { window: { left: number; top: number; right: number; bottom: number } };
+  /** Its card is on the reverse's own desk as well, and a hand takes it off there (heldOnDesk). */
+  desk?: true;
 }
 
 interface PrintPlace {
@@ -35,13 +37,27 @@ export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
     width: 608,
     height: 281,
     print: { x: 284.62, y: 33.32, w: 313.97, h: 196.78 },
-    front: { x: 277.14, y: -71.07, w: 349.08, h: 489.28 },
+    front: {
+      x: 277.14,
+      y: -71.07,
+      w: 349.08,
+      h: 489.28,
+      window: { left: 0.032, top: 0.12, right: 0.968, bottom: 0.708 },
+    },
+    desk: true,
   },
   "/contact": {
     src: "/art/sea.webp",
     width: 608,
     height: 281,
     print: { x: 266.12, y: 104.37, w: 349.41, h: 251.05 },
+    front: {
+      x: 216.22,
+      y: -10.24,
+      w: 431.11,
+      h: 610.52,
+      window: { left: 0.074, top: 0.124, right: 0.926, bottom: 0.688 },
+    },
   },
 };
 
@@ -83,9 +99,12 @@ export interface PictureTrip {
   cover: { v: number };
   /** Where it is headed: a trip that cannot be drawn is over at once. */
   to: 0 | 1;
-  /** It is the card on the desk's monitor that travels, not the reverse's own print. */
-  held: boolean;
-  /** That card is on its way: the desk is without it. */
+  /**
+   * What travels: the reverse's own print, the small card on the desk's
+   * monitor ("held"), or the card itself, front up, from among the others.
+   */
+  as: "print" | "held" | "front";
+  /** The held card is on its way: the desk is without it. */
   out: boolean;
   /**
    * What the card's own print does meanwhile: "ink" follows the writing
@@ -101,7 +120,7 @@ export const pictureTrip = (): PictureTrip => ({
   at: { v: 0 },
   cover: { v: 0 },
   to: 0,
-  held: false,
+  as: "print",
   out: false,
   print: "ink",
 });

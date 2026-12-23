@@ -613,11 +613,36 @@ export const PAGE_TRIP = {
    * (times its own size) and lies down as the header. Back, it flies home.
    */
   held: { at: 0.29, out: 0.7, close: 0.75, back: 0.52, closeBack: 0.12 },
+  /**
+   * From the top bar the page's own card is drawn `up` out of the others and
+   * `near`er as they part around it and drop below the window; `at` this
+   * moment it goes on as the picture. Back, the others `rise` parted and
+   * close around it, those that lie over it only as it lands (card widths,
+   * world units, seconds).
+   */
+  front: {
+    at: 0.1,
+    lift: 0.08,
+    out: 0.58,
+    ease: "power1.inOut",
+    close: 0.06,
+    up: 1.5,
+    near: 1.2,
+    raise: 0.6,
+    drop: 0.36,
+    each: 0.012,
+    part: 0.3,
+    back: 0.5,
+    /** Where it lies behind the one card a phone's hand shows, that one falls clear of it first, and it straightens up meanwhile. */
+    behind: { at: 0.26, out: 0.46, drop: 0.3, up: 0.7, turn: 0.52, straight: 0.4 },
+    rise: { at: 0.08, over: 0.5, part: 0.3, close: 0.4, each: 0.03, shut: 0.14 },
+  },
   /** How far the hand's clock runs on while it lets go and comes down, and the desk's drift. */
   letGo: 1.5,
-  /** When the page comes in under the picture, and after the hand (ms). */
+  /** When the page comes in under the picture, after the hand, and as the other cards leave (ms). */
   page: 250,
   pageAfterReach: 440,
+  pageThrough: 390,
   ease: "power2.inOut",
 } as const;
 

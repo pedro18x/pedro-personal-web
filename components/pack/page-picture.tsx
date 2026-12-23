@@ -10,6 +10,7 @@ import {
   heldOnDesk,
   PAGE_PICTURE,
   type PagePicture,
+  type PictureTrip,
   type Quad,
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
@@ -28,9 +29,12 @@ interface Flight {
   /** The page's writing, which comes in as the picture clears it. */
   words: Words | null;
   picture: PagePicture;
-  /** Where the travelling print lies on it: the reverse's, or the front of the card held up. */
+  /** The card it left, and as what (PictureTrip.as). */
+  index: number;
+  as: PictureTrip["as"];
+  /** Where the travelling print lies on it: the reverse's, or the card's front. */
   print: PagePicture["print"];
-  /** The held card's label, plate and border, over its art until it is close. */
+  /** The front's label, plate and border, over its art until it is close. */
   frame: HTMLCanvasElement | null;
   /** Its own shadow, until it lies down in the page. */
   shade: HTMLDivElement | null;
@@ -57,7 +61,13 @@ interface Words {
 const point = new THREE.Vector3();
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
-const headerImage = () => document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
+/** The page's own picture, while any of it is in the window: scrolled away, there is nothing for the eye to follow. */
+export function headerPicture(): HTMLImageElement | null {
+  const header = document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
+  if (!header?.complete || !header.naturalWidth) return null;
+  const { width, bottom } = header.getBoundingClientRect();
+  return width && bottom > 0 ? header : null;
+}
 
 /** Px between the held card and the window's edge. */
 const CLEAR = 12;
@@ -94,7 +104,6 @@ function cornersInHand(
   { x, y, w, turn }: ReturnType<typeof heldOnDesk>,
   corners: THREE.Vector3[],
 ) {
-  if (!front) return;
   const unit = CARD.width / DESK.width;
   const tall = (w * CARD.height) / CARD.width;
   const cos = Math.cos(turn);
@@ -119,7 +128,18 @@ function frontPrint(rig: Rig, index: number, only: "art" | "frame") {
   return canvas;
 }
 
-/** The picture's corners on the card, reaching past the card where the picture is wider. */
+/** The picture's corners on the front of its card. */
+function cornersOnFront({ front, width, height }: PagePicture): THREE.Vector3[] {
+  const at = (x: number, y: number) =>
+    new THREE.Vector3(
+      ((x - front.x) / front.w - 0.5) * CARD.width,
+      (0.5 - (y - front.y) / front.h) * CARD.height,
+      CARD.thickness / 2,
+    );
+  return [at(0, 0), at(width, 0), at(width, height), at(0, height)];
+}
+
+/** The picture's corners on the card's reverse, reaching past the card where the picture is wider. */
 function cornersOnCard(picture: PagePicture, scene: HTMLCanvasElement): THREE.Vector3[] {
   const { print, width, height } = picture;
   const tall = (CARD.width * scene.height) / scene.width;
@@ -181,14 +201,13 @@ export function PagePictureFlight({
   const lift = (): Flight | null => {
     const trip = rig.picture;
     const layer = rig.objects.picture;
-    const header = headerImage();
-    if (!layer || !header?.complete || !header.naturalWidth) return null;
+    const header = headerPicture();
+    if (!layer || !header) return null;
     const seen = header.getBoundingClientRect();
-    // Scrolled out of sight: there is nothing for the eye to follow.
-    if (!seen.width || seen.bottom <= 0) return null;
     const picture = PAGE_PICTURE[trip.route];
-    const held = trip.held ? picture.front : undefined;
-    const inks = held
+    const { as } = trip;
+    const front = as === "print" ? undefined : picture.front;
+    const inks = front
       ? frontPrint(rig, trip.index, "art")
       : (backs?.[trip.index]?.userData.print as HTMLCanvasElement | undefined);
     if (!inks) return null;
@@ -198,7 +217,7 @@ export function PagePictureFlight({
     root.className = "page-picture";
     // Room for the print where it is larger than the header's picture: what is
     // past the layer's own box a mask would cut off.
-    const print = held ?? picture.print;
+    const print = front ?? picture.print;
     const past = {
       right: Math.max(0, print.x + print.w - picture.width) * unit,
       bottom: Math.max(0, print.y + print.h - picture.height) * unit,
@@ -226,15 +245,18 @@ export function PagePictureFlight({
     stain.append(colour.cloneNode());
     layer.before(stain);
     let shade: HTMLDivElement | null = null;
-    const frame = (held && frontPrint(rig, trip.index, "frame")) || null;
-    if (held && frame) {
+    const frame = (front && frontPrint(rig, trip.index, "frame")) || null;
+    if (front && frame) {
       place(frame, print.x, print.y, print.w, print.h);
       shade = document.createElement("div");
       shade.className = "page-picture";
       shade.style.width = root.style.width;
       shade.style.height = root.style.height;
       const card = document.createElement("i");
-      card.style.boxShadow = `0 ${0.14 * print.w * unit}px ${0.24 * print.w * unit}px #05091b8c`;
+      card.style.boxShadow =
+        as === "held"
+          ? `0 ${0.14 * print.w * unit}px ${0.24 * print.w * unit}px #05091b8c`
+          : `0 ${0.05 * print.w * unit}px ${0.13 * print.w * unit}px #05091b4d`;
       layer.prepend(shade);
       shade.append(card);
     }
@@ -247,15 +269,23 @@ export function PagePictureFlight({
       colour,
       words: trip.to === 1 ? pageWords(seen) : null,
       picture,
+      index: trip.index,
+      as,
       print,
       frame,
       shade,
-      close: trip.to === 1 ? PAGE_TRIP.held.close : PAGE_TRIP.held.closeBack,
+      close:
+        as === "front"
+          ? PAGE_TRIP.front.close
+          : PAGE_TRIP.held[trip.to === 1 ? "close" : "closeBack"],
       unit,
       past,
-      corners: held
-        ? Array.from({ length: 4 }, () => new THREE.Vector3())
-        : cornersOnCard(picture, inks),
+      corners:
+        as === "held"
+          ? Array.from({ length: 4 }, () => new THREE.Vector3())
+          : as === "front"
+            ? cornersOnFront(picture)
+            : cornersOnCard(picture, inks),
       frames: 0,
     };
   };
@@ -267,14 +297,18 @@ export function PagePictureFlight({
     const { at, cover } = trip;
     const onCard = at.v <= 0 && cover.v <= 0;
     const onPage = at.v >= 1;
+    const held = trip.as === "held";
     if (onCard || onPage) {
       land();
       // The hand works on the reverse's own print: it stays until the page has it.
-      const desk = trip.held && (trip.to === 1 || rig.reach.v > 0);
+      const desk = held && (trip.to === 1 || rig.reach.v > 0);
       trip.print = onPage ? "gone" : desk ? "shown" : "ink";
       trip.out = false;
       return;
     }
+    // Another card was called while the last one was in the air.
+    if (flight.current && (flight.current.index !== trip.index || flight.current.as !== trip.as))
+      land();
     const f = (flight.current ??= lift());
     if (!f) {
       trip.print = "ink";
@@ -286,7 +320,8 @@ export function PagePictureFlight({
       }
       return;
     }
-    const mesh = rig.objects.cardBacks[trip.index];
+    const mesh =
+      f.as === "front" ? rig.objects.cardFlipGroups[trip.index] : rig.objects.cardBacks[trip.index];
     if (!mesh) return;
     mesh.updateWorldMatrix(true, false);
     camera.updateMatrixWorld();
@@ -296,7 +331,7 @@ export function PagePictureFlight({
     const e = clamp(at.v, 0, 1);
     const { width, height } = f.picture;
     const { unit, past, print, shade } = f;
-    if (shade)
+    if (held)
       cornersInHand(f.picture, heldOnDesk(rig.reach.v, rig.lastPick === trip.index), f.corners);
     const card = project(mesh, f.corners, camera, size.width, size.height);
     const quad = card.map((v, i) => lerp(v, end[i], e)) as Quad;
@@ -311,34 +346,59 @@ export function PagePictureFlight({
         const middle = lerp(top, foot, v);
         for (let i = axis; i < 8; i += 2) quad[i] = middle + (quad[i] - middle) * grow;
       }
-      // Whole on a narrow screen: its own right edge keeps clear of the window's.
+      // Whole on a narrow screen: its own right edge keeps clear of the window's,
+      // one that lies past it among the others as it sets off.
       const edge = (print.x + print.w) / width;
       const over =
         lerp((quad[0] + quad[6]) / 2, (quad[2] + quad[4]) / 2, edge) - size.width + CLEAR;
-      if (over > 0) for (let i = 0; i < 8; i += 2) quad[i] -= over;
+      const back = over * (f.as === "front" ? smoothstep(e, 0, 0.3) : 1);
+      if (over > 0) for (let i = 0; i < 8; i += 2) quad[i] -= back;
     }
     // What the print has past the header's edge is trimmed first. Then the
     // colours come up through the inks, and the card's window opens to the
     // rest of the header's picture, which the print never had.
-    // The card held up stays a card until it is close to the page.
-    const trim = shade ? smoothstep(e, 0.28, 0.58) : smoothstep(e, 0, 0.5);
-    const open = shade ? smoothstep(e, 0.46, 0.94) : smoothstep(e, 0.34, 0.96);
-    const inset = (past: number) => past * (1 - (past < 0 ? trim : open)) * unit;
-    const top = inset(print.y);
-    const left = inset(print.x);
-    const right = inset(width - print.x - print.w);
-    const bottom = inset(height - print.y - print.h);
-    const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
-    f.colour.style.opacity = (shade ? smoothstep(e, 0.28, 0.58) : smoothstep(e, 0.08, 0.5)).toFixed(
-      3,
+    // A card held up is cut down to the window its picture has between its
+    // plates, and that opens to the whole header: solid paper all the way.
+    const front = f.as === "front";
+    const trim = front
+      ? smoothstep(e, 0.1, 0.42)
+      : shade
+        ? smoothstep(e, 0.22, 0.5)
+        : smoothstep(e, 0, 0.5);
+    const open = front
+      ? smoothstep(e, 0.42, 0.96)
+      : shade
+        ? smoothstep(e, 0.5, 0.94)
+        : smoothstep(e, 0.34, 0.96);
+    const tint = front
+      ? smoothstep(e, 0.3, 0.62)
+      : shade
+        ? smoothstep(e, 0.28, 0.58)
+        : smoothstep(e, 0.08, 0.5);
+    const inset = (past: number, window = past < 0 ? 0 : past) =>
+      lerp(past, Math.max(0, window), trim) * (1 - open) * unit;
+    const { window } = f.picture.front;
+    const cut = (from: number, to: number, share: number) =>
+      shade ? from + (to - from) * share : undefined;
+    const top = inset(print.y, cut(print.y, print.y + print.h, window.top));
+    const left = inset(print.x, cut(print.x, print.x + print.w, window.left));
+    const right = inset(
+      width - print.x - print.w,
+      cut(width - print.x - print.w, width - print.x, 1 - window.right),
     );
+    const bottom = inset(
+      height - print.y - print.h,
+      cut(height - print.y - print.h, height - print.y, 1 - window.bottom),
+    );
+    const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
+    f.colour.style.opacity = tint.toFixed(3);
     // The reverse's print thins out into bare paper at its top: the colours start as softly.
     if (!shade) {
       const sky = smoothstep(e, 0.22, 0.56);
       f.colour.style.maskImage =
         sky < 1 ? `linear-gradient(rgb(0 0 0 / ${sky.toFixed(3)}), #000 45%)` : "";
     }
-    if (f.frame) f.frame.style.opacity = (1 - smoothstep(e, 0.18, 0.4)).toFixed(3);
+    if (f.frame) f.frame.style.opacity = trim < 1 ? "1" : "0";
     // The header's edges are soft: no ink is left under them when it lands.
     f.inks.style.opacity = (1 - smoothstep(e, 0.55, 0.95)).toFixed(3);
     if (f.words) {
@@ -371,7 +431,8 @@ export function PagePictureFlight({
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     if (shade) {
       shade.style.transform = f.root.style.transform;
-      shade.style.opacity = (cover.v * (1 - smoothstep(e, 0.3, 0.62))).toFixed(3);
+      const rise = held ? 1 : smoothstep(e, 0, 0.14);
+      shade.style.opacity = (cover.v * rise * (1 - smoothstep(e, 0.3, 0.62))).toFixed(3);
       // The shadow of what is left of it: a shadow is not drawn under its own box.
       const card = shade.firstElementChild as HTMLElement;
       card.style.inset = `${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px`;
@@ -379,9 +440,9 @@ export function PagePictureFlight({
     }
     // The header's own picture goes once this one has been painted over it.
     if (++f.frames === (trip.to === 1 ? 1 : 2)) f.header.style.visibility = "hidden";
-    trip.print = shade || cover.v < 1 ? "shown" : "gone";
+    trip.print = f.as === "front" ? "ink" : shade || cover.v < 1 ? "shown" : "gone";
     // Down on the desk it is the desk's own card again, under this one as it goes.
-    trip.out = !!shade && (trip.to === 1 || at.v > 0);
+    trip.out = held && (trip.to === 1 || at.v > 0);
   });
   return null;
 }

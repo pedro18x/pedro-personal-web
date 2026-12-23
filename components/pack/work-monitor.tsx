@@ -69,14 +69,14 @@ export function WorkMonitor({
     const mesh = layer.current;
     if (!mesh) return;
     const k = rig.reach.v;
-    const { held, out, print } = rig.picture;
+    const { as, out, print } = rig.picture;
     const last = rig.lastPick;
     mesh.visible =
       !!back.userData.hasScene &&
       print !== "gone" &&
       k < PAGE_TRIP.letGo &&
       // On its way home the card finds its place on the glass before the writing is back.
-      (k > 0 || rig.ink[4].v > 0.95 || (held && print === "shown"));
+      (k > 0 || rig.ink[4].v > 0.95 || (as === "held" && print === "shown"));
     if (!mesh.visible) return;
     const cel = Math.round(k * 24);
     const now = `${cel} ${last} ${out}`;
