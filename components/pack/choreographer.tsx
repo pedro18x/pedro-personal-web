@@ -49,7 +49,7 @@ import {
   sealRelease,
 } from "@/lib/pack/opening";
 import { DEALT_EASE } from "@/lib/pack/dealt";
-import { headerPicture } from "./page-picture";
+import { headerPicture } from "./page-stain";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { placeFan, restFan, runIn, turnFan } from "@/lib/pack/fan-turn";

@@ -15,6 +15,7 @@ import {
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
 import { CARD, PAGE_TRIP } from "@/lib/pack/tunables";
+import { headerPicture, pictureUnit, takeStain } from "./page-stain";
 import { titleFlight } from "./page-title";
 import { scratchOff, strokeIn } from "./picture-wipe";
 
@@ -66,14 +67,6 @@ interface Words {
 
 const point = new THREE.Vector3();
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
-
-/** The page's own picture, while any of it is in the window: scrolled away, there is nothing for the eye to follow. */
-export function headerPicture(): HTMLImageElement | null {
-  const header = document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
-  if (!header?.complete || !header.naturalWidth) return null;
-  const { width, bottom } = header.getBoundingClientRect();
-  return width && bottom > 0 ? header : null;
-}
 
 /** Px between the held card and the window's edge. */
 const CLEAR = 12;
@@ -250,8 +243,7 @@ export function PagePictureFlight({
       ? frontPrint(rig, trip.index, "art")
       : (backs?.[trip.index]?.userData.print as HTMLCanvasElement | undefined);
     if (!inks) return null;
-    // Drawn at about the size it has on the card, so it is never enlarged from a small layer.
-    const unit = Math.min(3, Math.max(1, (seen.width / picture.width) * 2));
+    const unit = pictureUnit(seen.width, trip.route);
     const root = document.createElement("div");
     root.className = "page-picture";
     // Room for the print where it is larger than the header's picture: what is
@@ -281,12 +273,7 @@ export function PagePictureFlight({
     const colour = laid?.canvas ?? whole;
     place(colour, 0, 0, picture.width, picture.height);
     layer.append(root);
-    const stain = root.cloneNode(false) as HTMLDivElement;
-    stain.classList.add("page-stain");
-    const { left, top, width, height } = colour.style;
-    Object.assign(whole.style, { left, top, width, height });
-    stain.append(laid ? whole : whole.cloneNode());
-    layer.before(stain);
+    const stain = takeStain(layer, header, trip.route);
     let shade: HTMLDivElement | null = null;
     const frame = (front && frontPrint(rig, trip.index, "frame")) || null;
     if (front && frame) {
@@ -494,8 +481,9 @@ export function PagePictureFlight({
     const paper = 1 - (shade ? smoothstep(e, 0.6, 0.9) : smoothstep(e, 0.5, 0.86));
     f.root.style.opacity = (cover.v * paper).toFixed(3);
     f.stain.style.opacity = paper < 1 ? "1" : "0";
-    f.root.style.clipPath =
-      f.stain.style.clipPath = `inset(${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px round ${shade ? `${round}px` : `0 0 ${round}px ${round}px`})`;
+    const corners = shade ? `${round}px` : `0 0 ${round}px ${round}px`;
+    f.root.style.clipPath = `inset(${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px round ${corners})`;
+    f.stain.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round ${corners})`;
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     if (shade) {
       shade.style.transform = f.root.style.transform;

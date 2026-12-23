@@ -76,6 +76,7 @@ import { SoundToggle } from "./sound-toggle";
 import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
+import { holdPicture } from "./page-stain";
 import { SceneBoundary } from "./scene-boundary";
 import { readKiteLink, type KiteRow } from "./kite-link";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
@@ -828,6 +829,22 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     );
     return () => clearTimeout(id);
   }, [screen, reducedMotion]);
+  // Its picture leaves before the page does, on its way back to the card.
+  const wasPresent = useRef(false);
+  useLayoutEffect(() => {
+    const { v } = rig.picture.at;
+    if (
+      presence === "leaving" &&
+      wasPresent.current &&
+      !lastSheet.current &&
+      !reducedMotion &&
+      (screen.phase === "inspecting" || screen.phase === "hand") &&
+      (v <= 0 || v >= 1)
+    )
+      holdPicture(rig.objects.picture, shownRoute.current);
+    wasPresent.current = presence === "present";
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [presence]);
   /** The sheet covers the stage: the stage rests, and its controls leave the page. */
   const [settled, setSettled] = useState(false);
   useEffect(() => {
@@ -2379,7 +2396,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   <p key={line}>{line}</p>
                 ))}
                 {current.id === "github" && github && (
-                  <p>{github.total} contributions in the last year.</p>
+                  <p>{`${github.total} contributions in\u00A0the\u00A0last\u00A0year.`}</p>
                 )}
                 {current.reverseRows?.map((row) => (
                   <p key={row.title}>
@@ -2947,7 +2964,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                     <p key={paragraph}>{paragraph}</p>
                   ))}
                   {card.id === "github" && github && (
-                    <p>{github.total} contributions in the last year.</p>
+                    <p>{`${github.total} contributions in\u00A0the\u00A0last\u00A0year.`}</p>
                   )}
                   {card.reverseRows?.map((row) => (
                     <div key={row.title}>
