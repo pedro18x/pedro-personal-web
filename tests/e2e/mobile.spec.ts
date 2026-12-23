@@ -118,18 +118,6 @@ test.describe("phone", () => {
     await expect(pick).toHaveAccessibleName("Pick up Work");
   });
 
-  test("the swipe hint gives way once the hand has moved", async ({ page }) => {
-    await loadSealed(page);
-    const box = page.viewportSize()!;
-    await page.touchscreen.tap(box.width / 2, box.height / 2);
-    await expect(page.locator('main[data-phase="hand"]')).toBeVisible({ timeout: 15000 });
-    await expect(page.getByText("Swipe to browse.", { exact: true })).toBeVisible();
-    await page.getByRole("button", { name: "Next card" }).click();
-    await expect(page.getByText("Swipe to browse.", { exact: true })).toHaveCount(0, {
-      timeout: 3000,
-    });
-  });
-
   test("no horizontal overflow with a card open", async ({ page }) => {
     await page.goto("/?card=work");
     await expect(page.locator('main[data-phase="inspecting"]')).toBeVisible();

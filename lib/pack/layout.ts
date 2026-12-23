@@ -65,13 +65,12 @@ const deg = (d: number): number => (d * Math.PI) / 180;
 /**
  * A phone's stage in CSS px: what the HTML layer keeps for itself, so the
  * cards take all the room between. `top` is the status line; `handHud` and
- * `inspectHud` are the bottom stack in each phase (the links, the hint and
- * the pills; the hint and the pills), measured from the page. The hand
+ * `inspectHud` are the bottom stack in each phase (the links over the
+ * pills; the hint over the pills), measured from the page. The hand
  * keeps a wider gap: the fan's feet hang a little under the focused card.
  */
-const PHONE = { top: 70, handHud: 153, inspectHud: 116, gap: 14, handGap: 22 };
-// On a narrow landscape screen the hand drops its hint, keeping both
-// rows of controls and the focused card clear of one another.
+const PHONE = { top: 70, handHud: 120, inspectHud: 116, gap: 14, handGap: 22 };
+// On a short narrow screen both rows of controls stand nearer the edge.
 const handSpace = (vp: Viewport) =>
   vp.height <= SHORT_SCREEN_MAX_HEIGHT
     ? { top: 54, bottom: 130 }

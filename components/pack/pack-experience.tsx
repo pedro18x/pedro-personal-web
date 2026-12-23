@@ -1330,15 +1330,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   }, [initialRoute, keyed, router]);
   const onPageSwap = useCallback((route: DetailRoute) => dispatch({ type: "UNFOLD", route }), []);
 
-  // On a phone the swipe hint has done its job once the visitor has swiped.
-  const [browsed, setBrowsed] = useState(false);
-  const firstFocus = useRef<number | null>(null);
-  useEffect(() => {
-    if (state.phase !== "hand") return;
-    if (firstFocus.current === null) firstFocus.current = state.focus;
-    else if (state.focus !== firstFocus.current) setBrowsed(true);
-  }, [state]);
-  // The same for the hand's and the open card's hints, which would otherwise
+  // The hand's and the open card's hints would otherwise
   // repeat a control on every visit: Pick a card up gives way after the
   // visit's first pick, the turn hint after the first turn by any route
   // (drag, pill, Space). Worked out in the render the move lands in, so a
@@ -1612,10 +1604,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     state.phase === "tearing" ||
     (state.phase === "arriving" && invited);
   function stageHint() {
-    if (state.phase === "hand") {
-      if (narrow) return browsed ? "" : "Swipe to browse.";
-      return picked ? "" : "Pick a card up.";
-    }
+    // (On a phone the dots, the arrows and Pick up say it all.)
+    if (state.phase === "hand") return narrow || picked ? "" : "Pick a card up.";
     if (state.phase === "inspecting") {
       if (state.side === "front" && !turned)
         return coarse ? "Tap to turn it over." : "Drag to turn it over.";
@@ -2199,28 +2189,19 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       >
         {/* One hint for every phase, so it changes in place. On the GitHub
             card's reverse it fades out before the calendar's range comes up
-            in its place (the range waits for it, see the CSS). In the phone
-            hand its line stays reserved, so the row above it does not drop
-            once the swipe hint has gone. */}
+            in its place (the range waits for it, see the CSS). */}
         {canDraw && !fromList && !(inCard && Postcard) && (
           <div data-row="hint" className="pointer-events-auto pack-fade-in-place pack-draw-hint">
             {invitation}
           </div>
         )}
-        {!canDraw && (hintM.text || (narrow && state.phase === "hand")) && (
+        {!canDraw && hintM.text && (
           <p data-row="hint" className="pack-hint pack-fade-in" aria-hidden="true">
             <span
               className={`morphable${hintM.morphing ? " morphing" : ""}${hintM.leaving ? " leaving" : ""}`}
             >
               {hintM.text}
             </span>
-            {narrow && state.phase === "hand" && !hintM.text && (
-              <span className="pack-position pack-fade-in-place">
-                {cards.map((c, i) => (
-                  <i key={c.id} data-active={i === state.focus || undefined} />
-                ))}
-              </span>
-            )}
           </p>
         )}
 
@@ -2271,13 +2252,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
             ))}
           </ul>
         )}
-        {/* On a phone this row stands above the hint (DOM and tab order
-            unchanged), so the hint sits right above the pills, where it
-            sits above an open card's controls: a pick never moves it. */}
+        {/* On a phone the row is as wide as the pills under it, with the
+            card's place in the hand between the two. */}
         {state.phase === "hand" && (
           <div
             data-row="hand"
-            className={`pack-hand-actions pointer-events-auto flex items-center gap-4${narrow ? " order-first" : ""}`}
+            className="pack-hand-actions pointer-events-auto flex items-center gap-4"
           >
             <button
               type="button"
@@ -2287,6 +2267,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
             >
               View as a list
             </button>
+            {narrow && (
+              <span className="pack-position pack-fade-in" aria-hidden="true">
+                {cards.map((c, i) => (
+                  <i key={c.id} data-active={i === state.focus || undefined} />
+                ))}
+              </span>
+            )}
             <button
               type="button"
               className="press pack-text-action pack-text-action-quiet pack-fade-in"
@@ -2433,7 +2420,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 </button>
               )}
               {/* The calendar's range: half a year at a time; the dates are
-                  printed on the card. One pill pages to the other half and
+                  printed on the card. One word pages to the other half and
                   changes its label in place, as Turn card does. */}
               {calendarShown && github && (
                 <div
@@ -2442,7 +2429,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 >
                   <button
                     type="button"
-                    className="pack-pill"
+                    className="press pack-text-action pack-text-action-quiet"
                     aria-label={calendarRange === 0 ? "Earlier weeks" : "Later weeks"}
                     aria-disabled={(calendarRange === 0 && !canGoEarlier) || undefined}
                     onClick={() => {
