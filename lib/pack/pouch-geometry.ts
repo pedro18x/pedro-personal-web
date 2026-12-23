@@ -348,6 +348,8 @@ export interface PouchState {
   mouth: number;
   recoil: number;
   edge: number;
+  /** Radians the torn strip folds over past upright, toward the seam still closed. */
+  over?: number;
 }
 
 /* --------------------------------------------------------------- sheets */
@@ -432,8 +434,8 @@ const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > 
 /**
  * The lid. Right of the tear front it lies crimped to the pouch. Left of it
  * the film is a ribbon peeled off the seam: it doubles back over the front,
- * rises toward the hand, and the length already torn bends away in one soft
- * arc, twisting a little. One frame per column; rows offset along the
+ * rises toward the hand (or folds over after it: `over`), and the length
+ * already torn bends away in one soft arc, twisting a little. One frame per column; rows offset along the
  * ribbon's height.
  */
 export function deformStrip(sp: Strip, st: PouchState): void {
@@ -452,14 +454,21 @@ export function deformStrip(sp: Strip, st: PouchState): void {
   const hz = clamp(st.hand.z - z0, 0.3, 2.2);
   vR.set(0, 0.35 + 0.8 * hy, 0.75 * hz).normalize();
   const b = Math.min(TEAR.bend, 0.5 * Ld);
-  const sArc = (b * Math.PI) / 2;
+  // A quarter turn stands the strip up; a hand on it folds it further over.
+  const over = st.over ?? 0;
+  const lean = Math.sin(over);
+  const rise = Math.cos(over);
+  const sArc = b * (Math.PI / 2 + over);
   // The straight section leaves the bend along its exact end tangent.
-  vH.copy(vR);
+  vH.copy(vR).multiplyScalar(rise);
+  vH.x += lean;
   const sStr = Math.min(0.9, Math.max(0, Ld - sArc));
-  vArcEnd.copy(vF).addScaledVector(vR, b);
-  vArcEnd.x -= b;
+  vArcEnd.copy(vF).addScaledVector(vR, b * (1 + lean));
+  vArcEnd.x -= b * rise;
   vCurl.copy(vArcEnd).addScaledVector(vH, sStr);
-  vN.crossVectors(Y, vH).normalize();
+  // The rest keeps bending the way the fold does.
+  vN.copy(vR).multiplyScalar(-lean);
+  vN.x += rise;
   const twistAmount = TEAR.twist * Math.min(1, Ld / 2.2);
 
   for (let i = 0; i <= nx; i++) {

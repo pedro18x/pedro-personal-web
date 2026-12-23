@@ -705,7 +705,9 @@ export function Pouch({
   }, [rig]);
 
   // Everything the shape depended on last frame, to skip recomputing when idle.
-  const last = useRef({ p: -1, hx: 0, hy: 0, hz: 0, mouth: -1, recoil: -1, edge: -1 });
+  const last = useRef({ p: -1, hx: 0, hy: 0, hz: 0, mouth: -1, recoil: -1, edge: -1, over: 0 });
+  /** The strip in a dragging hand (`TEAR.held`): how much it is held, and its free end's x behind the hand. */
+  const free = useRef({ held: 0, x: 0, v: 0 });
   const baked = useRef(false);
   const flightStart = useRef(0);
   const centroid = useRef(new THREE.Vector3()).current;
@@ -735,12 +737,32 @@ export function Pouch({
     }
     const edgeLevel = Math.max(t.edge, 0.5 * tension);
 
+    // A strip pulled by hand folds over after it, its free end a moment behind.
+    // A tear that runs by itself keeps it standing.
+    const f = free.current;
+    const { over: fold, by, spring, damping, trail, most } = TEAR.held;
+    const grip = t.holding ? smooth(p / by) : t.autoRun && f.held > 0.1 ? 1 : 0;
+    if (baked.current || (grip === 0 && f.held < 0.001)) {
+      f.held = f.v = 0;
+      f.x = t.hand.x;
+    } else {
+      f.held += (grip - f.held) * (1 - Math.exp(-12 * dt));
+      f.v += ((t.hand.x - f.x) * spring * spring - 2 * damping * spring * f.v) * dt;
+      f.x += f.v * dt;
+      if (Math.abs(t.hand.x - f.x) > 1e-3 || Math.abs(f.v) > 1e-2) moving = true;
+      else f.x = t.hand.x;
+      if (Math.abs(grip - f.held) > 1e-3) moving = true;
+    }
+    const behind = ((f.x - t.hand.x) / Math.max(1.5, p * W)) * trail;
+    const over = f.held * (fold + Math.max(-most, Math.min(most, behind)));
+
     const st: PouchState = {
       progress: p,
       hand: t.hand,
       mouth: t.mouth,
       recoil: t.recoil,
       edge: edgeLevel,
+      over,
     };
     const l = last.current;
     // A put-away asks for the lid as it let go (see TearRig.relid).
@@ -752,6 +774,7 @@ export function Pouch({
       l.mouth !== t.mouth ||
       l.recoil !== t.recoil ||
       l.edge !== edgeLevel ||
+      (tearing && l.over !== over) ||
       (tearing && (l.hx !== t.hand.x || l.hy !== t.hand.y || l.hz !== t.hand.z));
     if (changed) {
       const t0 = profile ? performance.now() : 0;
@@ -791,6 +814,7 @@ export function Pouch({
         mouth: t.mouth,
         recoil: t.recoil,
         edge: edgeLevel,
+        over,
       });
     }
 

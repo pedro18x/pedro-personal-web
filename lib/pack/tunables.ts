@@ -64,6 +64,13 @@ export const TEAR = {
    * rips, and how far back it kicks as the strip lets go.
    */
   lean: { roll: 2.4, turn: 4, up: 0.012, give: 0.6, kick: 0.45 },
+  /**
+   * The strip in a hand that drags it: how far past upright it folds over toward
+   * the pull (radians), over how much of the tear it gets there, and the soft
+   * spring its free end trails the hand on (per second, share of critical,
+   * radians per cm behind per cm of strip, and the most of it).
+   */
+  held: { over: 0.78, by: 0.16, spring: 15, damping: 0.62, trail: 0.9, most: 0.6 },
   /** Tear progress that commits the opening on release. */
   commit: 0.58,
   /** Hand speed along the seam (cm/s) that commits regardless of progress. */
