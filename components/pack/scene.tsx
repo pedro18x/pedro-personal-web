@@ -36,7 +36,7 @@ import { cardLight } from "@/lib/pack/card-light";
 import { frondTexture, leafUniforms } from "@/lib/pack/leaves";
 import { gustOn, kiteAt, printUniforms } from "@/lib/pack/print-wind";
 import { SHADE_OVER } from "./list-transition";
-import { castOnStage, castUniforms } from "@/lib/pack/cast";
+import { cardsCast, cardsOver, castOnStage } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
 import { createDensity, type Density } from "@/lib/pack/density";
 import {
@@ -928,7 +928,7 @@ function Wall({ rig }: { rig: Rig }) {
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
-  const uniforms = useMemo(() => castUniforms(cards.length), []);
+  const uniforms = cardsCast;
   const material = useMemo(() => {
     const m = new THREE.ShadowMaterial({
       transparent: true,
@@ -967,6 +967,8 @@ function Wall({ rig }: { rig: Rig }) {
       // Behind the whole pack the map takes over at once: nothing of the cards shows.
       ease(uniforms.uCastMix, rig.pouchOpacity > 0 ? 0 : 1);
       ease(uniforms.uCastAbut, rig.transfer > 0 && rig.transfer < 1 ? 1 : 0);
+      // The picture is one print: its pieces shade each other as they land in the hand.
+      cardsOver.value = rig.transfer > 0 ? THREE.MathUtils.smoothstep(rig.transfer, 0.8, 1) : 1;
       if (moving) invalidate();
     };
   }, [rig, uniforms, invalidate]);

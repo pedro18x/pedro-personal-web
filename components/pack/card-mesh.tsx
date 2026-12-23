@@ -78,9 +78,9 @@ interface CardMeshProps {
  * The key names the patch: materials that share it share a program, and a
  * clone has to be given it again (three copies neither hook).
  */
-function finishFace(m: THREE.Material, sharp: boolean, shine?: Rig["shine"]): void {
+function finishFace(m: THREE.Material, index: number, sharp: boolean, shine?: Rig["shine"]): void {
   m.onBeforeCompile = (shader) => {
-    lightByFacing(shader, shine);
+    lightByFacing(shader, index, shine);
     if (sharp)
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <map_fragment>",
@@ -102,7 +102,7 @@ function finishFace(m: THREE.Material, sharp: boolean, shine?: Rig["shine"]): vo
  */
 const NO_FILM = 1e-4;
 
-function frontMaterial(card: Card, shine: Rig["shine"]): THREE.MeshPhysicalMaterial {
+function frontMaterial(card: Card, index: number, shine: Rig["shine"]): THREE.MeshPhysicalMaterial {
   const { print, mask } = standIn();
   const m = new THREE.MeshPhysicalMaterial({
     color: "#e9ebe3",
@@ -158,7 +158,7 @@ function frontMaterial(card: Card, shine: Rig["shine"]): THREE.MeshPhysicalMater
       m.clearcoat = 0.05;
       m.clearcoatRoughness = 0.65;
   }
-  finishFace(m, true, shine);
+  finishFace(m, index, true, shine);
   return m;
 }
 
@@ -166,7 +166,7 @@ function frontMaterial(card: Card, shine: Rig["shine"]): THREE.MeshPhysicalMater
  * The art plane: the video is always unlit so it never blows out. Holographic
  * cards get a thin foil laminate on top of it (see foilMaterial).
  */
-function artMaterial(shine: Rig["shine"], view: ArtView): THREE.MeshBasicMaterial {
+function artMaterial(index: number, shine: Rig["shine"], view: ArtView): THREE.MeshBasicMaterial {
   const { print, mask } = standIn();
   const m = new THREE.MeshBasicMaterial({
     color: "#d9ded6",
@@ -175,13 +175,13 @@ function artMaterial(shine: Rig["shine"], view: ArtView): THREE.MeshBasicMateria
     map: print,
     alphaMap: mask,
   });
-  finishArt(m, view, shine);
+  finishArt(m, index, view, shine);
   return m;
 }
 
 /** A card's picture: a face like the others, that is seen into as the card turns. */
-function finishArt(m: THREE.Material, view: ArtView, shine?: Rig["shine"]): void {
-  finishFace(m, false, shine);
+function finishArt(m: THREE.Material, index: number, view: ArtView, shine?: Rig["shine"]): void {
+  finishFace(m, index, false, shine);
   const face = m.onBeforeCompile;
   m.onBeforeCompile = (shader, renderer) => {
     face.call(m, shader, renderer);
@@ -306,7 +306,7 @@ export function CardMesh({
   const view = useMemo(() => artView(index, card.id), [index, card.id]);
   const mats = useMemo(
     () => ({
-      front: frontMaterial(card, rig.shine),
+      front: frontMaterial(card, index, rig.shine),
       back: (() => {
         const m = new THREE.MeshPhysicalMaterial({
           color: "#f4f5f0",
@@ -315,14 +315,14 @@ export function CardMesh({
           envMapIntensity: 0.08,
           map: standIn().print,
         });
-        finishFace(m, true);
+        finishFace(m, index, true);
         return m;
       })(),
       edge: new THREE.MeshStandardMaterial({ color: "#c9cbc0", roughness: 0.85, metalness: 0 }),
-      art: artMaterial(rig.shine, view),
+      art: artMaterial(index, rig.shine, view),
       foil: foilMaterial(card),
     }),
-    [card, rig, view],
+    [card, index, rig, view],
   );
   useEffect(() => () => Object.values(mats).forEach((m) => m?.dispose()), [mats]);
   // The art changes hands from its poster to its loop, and a material that
@@ -334,7 +334,7 @@ export function CardMesh({
     const loop = new THREE.VideoFrameTexture();
     loop.colorSpace = THREE.SRGBColorSpace;
     const twin = Object.assign(mats.art.clone(), { map: loop });
-    finishArt(twin, view);
+    finishArt(twin, index, view);
     return twin;
   }, [mats, index, view]);
   useEffect(
@@ -362,7 +362,7 @@ export function CardMesh({
   const pictureVeil = useMemo(() => ({ value: new THREE.Vector2(0, 0) }), []);
   const veilMat = useMemo(() => {
     const m = Object.assign(mats.back.clone(), { transparent: true, depthWrite: false });
-    finishFace(m, true);
+    finishFace(m, index, true);
     if (!card.detailRoute) return m;
     // The picture under the writing leaves for the page by itself, so the
     // paper can be clean there while the writing is still going, or back.
@@ -379,7 +379,7 @@ export function CardMesh({
     };
     m.customProgramCacheKey = () => "card-face-sharp-picture";
     return m;
-  }, [mats, card.detailRoute, pictureVeil]);
+  }, [mats, index, card.detailRoute, pictureVeil]);
   const veil = useRef<THREE.Mesh>(null);
   useEffect(() => () => veilMat.dispose(), [veilMat]);
   useEffect(() => {

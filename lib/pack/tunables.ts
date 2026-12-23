@@ -367,6 +367,13 @@ export const CAST = {
   roomSpread: 0.3,
   roomLeast: 0.12,
   roomReach: 3.2,
+  /**
+   * The shade of a card on the card under it: how dark, how far apart they
+   * count as held at the least (cm), the edge's width there and per cm, how
+   * much of the deepest shade the paper around it lights again, and how fast
+   * the room's light fills it as the card is lifted clear (per cm).
+   */
+  over: { dark: 0.76, gap: 0.9, least: 0.1, soft: 0.42, bounce: 0.6, fill: 0.3 },
   /** Seconds over which the stage goes from the pack's shadow map to the cards' own shadows. */
   handover: 0.35,
 };

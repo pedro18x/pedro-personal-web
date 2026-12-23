@@ -18,6 +18,7 @@
  */
 import { LIGHT } from "./key-light";
 import { leafShader, leafSpot, leafUniforms } from "./leaves";
+import { SET_SIZE } from "../cards";
 import { CARD, CAST } from "./tunables";
 
 const f = (n: number): string => n.toFixed(6);
@@ -46,6 +47,70 @@ interface Shader {
   fragmentShader: string;
 }
 
+const SHARE = /* glsl */ `
+  // The normal distribution's running total, close enough and smooth.
+  vec2 castUnder( vec2 x ) {
+    return 0.5 + 0.5 * sign( x ) * sqrt( 1.0 - exp( -0.63662 * x * x ) );
+  }
+
+  // The share of a soft round light hidden by a card, seen along \`ray\`
+  // from a point \`at\` (both in the card's space) with the edge \`soft\`
+  // wide for each unit of distance.
+  float castShare( vec3 at, vec3 ray, float soft, float least, out float away ) {
+    float across = abs( ray.z ) < 1e-3 ? 1e-3 : ray.z;
+    away = -at.z / across;
+    if ( away <= 0.0 ) return 0.0;
+    vec2 slope = ray.xy / across;
+    vec2 hit = at.xy + away * ray.xy;
+    // The edge's width on the card, wider along the way the light grazes it.
+    vec2 edge = ( least + soft * away ) * length( ray ) * sqrt( 1.0 + slope * slope );
+    vec2 half2 = vec2( ${f(CARD.width / 2)}, ${f(CARD.height / 2)} );
+    vec2 part = castUnder( ( hit + half2 ) / edge ) - castUnder( ( hit - half2 ) / edge );
+    vec2 q = abs( hit ) - half2 + ${f(CARD.cornerRadius)};
+    float out2 = length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - ${f(CARD.cornerRadius)};
+    return min( part.x * part.y, castUnder( vec2( -out2 / max( edge.x, edge.y ) ) ).x );
+  }
+`;
+
+/**
+ * The cards' places this frame, shared by the stage and by every card's own
+ * faces. The stage writes them just before it is drawn (scene.tsx, Wall).
+ */
+export const cardsCast = castUniforms(SET_SIZE);
+/** How much of the shade the cards lay on each other shows, 0 to 1. */
+export const cardsOver = { value: 0 };
+
+/**
+ * GLSL: `cardsShade( world, self )`, how much of the key light the other cards
+ * keep off a point of card `self`. In the hand the cards lie a third of a
+ * millimetre apart, which would throw no shade at all; they are shaded as if
+ * held a little apart (`CAST.over.gap`), the way a real hand of cards is.
+ */
+export const overShader = (): string => /* glsl */ `
+  uniform mat4 uCast[ ${SET_SIZE} ];
+  uniform float uCastSolid[ ${SET_SIZE} ];
+  ${SHARE}
+  float cardsShade( vec3 world, float self ) {
+    const vec3 toKey = vec3( ${LIGHT.map(f).join(", ")} );
+    float open = 1.0;
+    for ( int i = 0; i < ${SET_SIZE}; i ++ ) {
+      float solid = uCastSolid[ i ];
+      if ( solid <= 0.0 || abs( float( i ) - self ) < 0.5 ) continue;
+      vec3 at = ( uCast[ i ] * vec4( world, 1.0 ) ).xyz;
+      vec3 ray = mat3( uCast[ i ] ) * toKey;
+      float over = -at.z / ( abs( ray.z ) < 1e-3 ? 1e-3 : ray.z );
+      if ( over <= 0.0 ) continue;
+      at -= ray * max( ${f(CAST.over.gap)} - over, 0.0 );
+      float away;
+      float share = castShare( at, ray, ${f(CAST.over.soft)}, ${f(CAST.over.least)}, away );
+      // The room's light comes in under a card held well clear.
+      open *= 1.0 - solid * smoothstep( 0.0, 0.02, over ) * exp( -${f(CAST.over.fill)} * over ) * share;
+    }
+    // Deep under a card the paper around it still sends light back.
+    float shade = 1.0 - open;
+    return shade * ( 1.0 - ${f(CAST.over.bounce)} * shade );
+  }`;
+
 /** Adds the cards' own shadows to three's ShadowMaterial. */
 export function castOnStage(shader: Shader, uniforms: CastUniforms, count: number): void {
   Object.assign(shader.uniforms, uniforms, leafUniforms);
@@ -65,29 +130,7 @@ export function castOnStage(shader: Shader, uniforms: CastUniforms, count: numbe
       uniform float uCastMix;
       uniform float uCastAbut;
 
-      // The normal distribution's running total, close enough and smooth.
-      vec2 castUnder( vec2 x ) {
-        return 0.5 + 0.5 * sign( x ) * sqrt( 1.0 - exp( -0.63662 * x * x ) );
-      }
-
-      // The share of a soft round light hidden by a card, seen along \`ray\`
-      // from a point \`at\` (both in the card's space) with the edge \`soft\`
-      // wide for each unit of distance.
-      float castShare( vec3 at, vec3 ray, float soft, float least, out float away ) {
-        float across = abs( ray.z ) < 1e-3 ? 1e-3 : ray.z;
-        away = -at.z / across;
-        if ( away <= 0.0 ) return 0.0;
-        vec2 slope = ray.xy / across;
-        vec2 hit = at.xy + away * ray.xy;
-        // The edge's width on the card, wider along the way the light grazes it.
-        vec2 edge = ( least + soft * away ) * length( ray ) * sqrt( 1.0 + slope * slope );
-        vec2 half2 = vec2( ${f(CARD.width / 2)}, ${f(CARD.height / 2)} );
-        vec2 part = castUnder( ( hit + half2 ) / edge ) - castUnder( ( hit - half2 ) / edge );
-        vec2 q = abs( hit ) - half2 + ${f(CARD.cornerRadius)};
-        float out2 = length( max( q, 0.0 ) ) + min( max( q.x, q.y ), 0.0 ) - ${f(CARD.cornerRadius)};
-        return min( part.x * part.y, castUnder( vec2( -out2 / max( edge.x, edge.y ) ) ).x );
-      }
-
+      ${SHARE}
       vec2 castShade() {
         const vec3 toKey = vec3( ${LIGHT.map(f).join(", ")} );
         float open = 1.0;
