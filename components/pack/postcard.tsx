@@ -297,9 +297,20 @@ export function Postcard({ inline }: { inline?: Inline }) {
             prefetch={false}
             href="/?card=interests"
             onClick={towardCards}
-            aria-label={received ? "See the cards" : "Back to card"}
           >
-            <ArrowLeft size={15} aria-hidden /> {received ? "Cards" : "Back"}
+            <ArrowLeft size={15} aria-hidden />
+            {received ? (
+              <>
+                <span className="max-sm:sr-only">See the cards</span>
+                <span className="sm:hidden" aria-hidden>
+                  Cards
+                </span>
+              </>
+            ) : (
+              <span>
+                Back<span className="max-sm:sr-only"> to the cards</span>
+              </span>
+            )}
           </Link>
           <PageLinks />
         </span>

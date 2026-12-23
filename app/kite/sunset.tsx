@@ -8,7 +8,14 @@ import { PalmShade } from "@/components/pack/palm-shade";
 import { SoundToggle } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
 import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
-import { soundEnabled, setSoundEnabled, unlockSound, playHit, SOUND } from "@/lib/pack/sound";
+import {
+  soundEnabled,
+  setSoundEnabled,
+  unlockSound,
+  warmAudio,
+  playHit,
+  SOUND,
+} from "@/lib/pack/sound";
 import { Wind } from "./wind";
 import { MIX } from "@/lib/pack/sound-levels";
 
@@ -22,6 +29,8 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   const action = useRef<HTMLDivElement>(null);
   useEffect(() => {
     setSound(soundEnabled());
+    // Left to the press, the first sound holds the halves back a fifth of a second.
+    warmAudio();
   }, []);
   useCardsAhead("/?return=kite");
   useEffect(() => {
@@ -118,7 +127,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
           <ShareLink
             href="/kite"
             manualAction="See my half"
-            className="press send-half"
+            className="press pack-pill pack-pill-primary"
             title="The other half of the sunset"
             onSent={(copied) => {
               setSender(true);
@@ -131,7 +140,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
             Share the right card
           </ShareLink>
         ) : (
-          <button type="button" className="press pack-pill" onClick={join}>
+          <button type="button" className="press pack-pill pack-pill-primary" onClick={join}>
             <BookOpen aria-hidden="true" size={15} />
             Open both halves
           </button>

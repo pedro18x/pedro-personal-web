@@ -97,7 +97,7 @@ test("the Interests card becomes the drawing, then a friend sees the same marks"
   await page.getByRole("button", { name: "Draw your own" }).press("Enter");
   await expect(page).toHaveURL(/\/postcard$/);
   await expect(paper(page)).toBeFocused();
-  await page.getByRole("link", { name: "Back to card" }).click();
+  await page.getByRole("link", { name: "Back to the cards" }).click();
   await expect(page.getByRole("button", { name: "Draw with the kite" })).toBeVisible();
 });
 
@@ -118,7 +118,7 @@ test("keyboard drawing, replay, undo and clipboard sharing", async ({ page }) =>
   });
   await page.goto("/postcard");
   const sky = paper(page);
-  await page.getByRole("link", { name: "Back to card" }).press("Tab");
+  await page.getByRole("link", { name: "Back to the cards" }).press("Tab");
   await expect(sky).toBeFocused();
   await expect(page.locator(".flight-keys")).toBeVisible();
   await expect(sky).toHaveCSS("outline-style", "solid");

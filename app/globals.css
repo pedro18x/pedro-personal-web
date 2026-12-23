@@ -1971,7 +1971,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   }
 }
 /* A landscape phone's inspection: the hint left of the controls and the
-   card's context (the calendar's range) right of them, so the card keeps the height above the one row (inspectPose,
+   card's own link (the calendar's range, the kite) right of them, so the card keeps the height above the one row (inspectPose,
    SHORT_SCREEN_MAX_HEIGHT). Not on narrow screens: the row spans them. */
 @media (max-height: 480px) and (min-width: 548px) {
   .pack-hud:has(> [data-row="inspect"]) {
@@ -1980,10 +1980,15 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     align-items: center;
     column-gap: 28px;
   }
-  .pack-hud:has(> [data-row="inspect"]) > :is([data-row="hint"], [data-row="draw"]) {
+  .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
     grid-area: 1 / 1;
     justify-self: end;
     text-align: right;
+  }
+  .pack-hud:has(> [data-row="inspect"]) > [data-row="draw"] {
+    display: flex;
+    grid-area: 1 / 3;
+    justify-self: start;
   }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="inspect"] {
     grid-area: 1 / 2;
@@ -3046,27 +3051,6 @@ html[data-arriving] .project-figure img {
   background: transparent;
 }
 
-.send-half {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  min-height: 44px;
-  color: #272a29;
-  font-weight: 500;
-  font-size: 14px;
-}
-.pack-hud .send-half {
-  display: inline-flex;
-  gap: 7px;
-  align-items: center;
-  margin-block: -11px;
-}
-.send-half svg {
-  transition: transform 0.2s ease-out;
-}
-.send-half:is(:hover, :focus-visible) svg {
-  transform: translateY(-2px);
-}
 .gift-copy {
   margin: auto;
   padding: 24px;
