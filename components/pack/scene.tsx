@@ -1438,8 +1438,13 @@ function SceneContent({
     index: number;
     /** Pressed on a hand proxy: the proxies own it, never the visual cards. */
     hand?: boolean;
+    /** Pressed on a calendar day: a tap there, or a slide across the days. */
     calendar?: boolean;
     preview?: boolean;
+    /** The slide across the days has begun: it keeps to them. */
+    days?: boolean;
+    /** When the ray last met the card itself (see onCardMove). */
+    met?: number;
     downUv?: THREE.Vector2;
   } | null>(null);
   const suppressor = useRef(new ClickSuppressor()).current;
@@ -2216,7 +2221,8 @@ function SceneContent({
       rig.cardTilt[i].ty = 0;
       if (!cardGesture.current) setCursor("");
       rig.kite.lead = null;
-      if (i === GITHUB_INDEX) pointCalendar(null);
+      // A finger that lifts leaves the day it stopped on, as a tap does.
+      if (i === GITHUB_INDEX && e.pointerType !== "touch") pointCalendar(null);
       invalidate();
     },
     [rig, invalidate, setCursor, pointCalendar, peek],
@@ -2473,7 +2479,7 @@ function SceneContent({
       e.stopPropagation();
       if (heldByOther(e)) return;
       capture(e);
-      // A press on a calendar day belongs to the calendar: no turn can start from it.
+      // A press on a calendar day belongs to the calendar until it sets off.
       const onCalendar = !!calendarAt(i, e);
       cardGesture.current = {
         g: beginGesture(e.pointerId, e.clientX, e.clientY, e.timeStamp),
@@ -2511,10 +2517,26 @@ function SceneContent({
         cg.g = moveGesture(cg.g, e.clientX, e.clientY, e.timeStamp);
         if (cg.preview) return;
         if (cg.calendar) {
-          // Sliding over the calendar inspects days; the card stays put. Off
-          // the card the ray misses and the press's uv comes back: no day.
-          pointCalendar(e.uv !== cg.downUv ? calendarAt(i, e) : null);
-          return;
+          // A swipe that starts on the calendar moves the card, as anywhere
+          // else on it. A finger that rests there first reads the days as it
+          // slides, and the card stays put. (A mouse reads them by hovering.)
+          // While captured, fiber delivers each move twice: where the ray meets
+          // the card, then the press's own hit. Only the first tells the day.
+          if (e.uv !== cg.downUv) cg.met = e.timeStamp;
+          else if (cg.met === e.timeStamp) return;
+          const rested =
+            cg.days || (e.pointerType === "touch" && gestureDelta(cg.g).dt >= GESTURE.daysAfterMs);
+          if (!cg.g.dragging || rested) {
+            cg.days = rested && cg.g.dragging;
+            // Off the card the ray misses and the press's uv comes back: no day.
+            if (rested || e.pointerType !== "touch")
+              pointCalendar(e.uv !== cg.downUv ? calendarAt(i, e) : null);
+            return;
+          }
+          cg.calendar = false;
+          pointCalendar(null);
+          startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
+          if (e.pointerType !== "touch") setCursor("grabbing");
         }
         const fd = flipDrag.current;
         // Until it becomes a turn, a finger moving on the card leans it there.
@@ -2595,6 +2617,7 @@ function SceneContent({
       textures.cards,
       settleCard,
       stepAside,
+      startFlipDrag,
     ],
   );
 

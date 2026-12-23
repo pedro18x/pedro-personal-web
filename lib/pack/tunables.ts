@@ -243,6 +243,8 @@ export const GESTURE = {
   dragThreshold: 8,
   /** Clicks within this window after a drag are ignored. */
   clickSuppressMs: 400,
+  /** A finger resting this long (ms) on the calendar reads its days as it slides; sooner, it moves the card. */
+  daysAfterMs: 220,
   /** Horizontal swipe distance (px) that changes hand focus on mobile. */
   swipeDistance: 35,
   /** Finger speed (px per ms) that changes focus regardless of distance: a flick is enough. */
