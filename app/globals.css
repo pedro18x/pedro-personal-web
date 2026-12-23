@@ -2194,11 +2194,6 @@ html[data-pack-skip] .pack-dealing {
   }
 }
 @media (max-width: 599px) {
-  .paper-intro,
-  .collection-entry {
-    grid-template-columns: minmax(0, 1fr) auto;
-    gap: 12px;
-  }
   .paper-intro {
     display: block;
     margin-top: 22px;
@@ -2207,17 +2202,23 @@ html[data-pack-skip] .pack-dealing {
     align-self: center;
     font-size: clamp(32px, 9.5vw, 42px);
   }
-  .paper-lede,
-  .collection-copy {
-    grid-column: 1 / -1;
-  }
   .paper-lede {
     font-size: 16px;
   }
+  /* The print hangs in the corner and the words run beside it, then under it. */
   .collection-entry {
-    --print-width: 64px;
-    padding: 20px 0 26px;
-    align-items: center;
+    --print-width: 84px;
+    display: flow-root;
+    padding: 26px 0 28px;
+  }
+  .collection-entry h2 {
+    margin-bottom: 10px;
+  }
+  .collection-copy {
+    display: block;
+  }
+  .collection-copy > * + * {
+    margin-top: 14px;
   }
   .paper-intro .paper-lede {
     margin-top: 10px;
@@ -2228,10 +2229,8 @@ html[data-pack-skip] .pack-dealing {
   }
   .collection-entry .collection-pick,
   .collection-entry .collection-still {
-    grid-area: 1 / 2;
-    margin-right: 3px;
-    padding: 3px;
-    border-radius: 4px;
+    float: right;
+    margin: 0 3px 10px 20px;
   }
   .mini-print span {
     padding-top: 2px;

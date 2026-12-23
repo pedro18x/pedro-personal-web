@@ -2691,7 +2691,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                         ) : (
                           row.title
                         )}
-                        <span className="ml-2 inline-block text-[13px] font-normal text-faint">
+                        {/* A wide space, not a margin: it goes when the note wraps. */}
+                        <span className="[word-spacing:4px]"> </span>
+                        <span className="inline-block text-[13px] font-normal text-faint">
                           {row.note}
                         </span>
                       </p>
