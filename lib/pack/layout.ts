@@ -298,13 +298,14 @@ function dealCoast(
     const s = mix(print.s, to.s, oneCard ? easeSpan(u, 0.62, 0.97) : easeSpan(u, 0.7, 0.95));
     const lift = 0.15 * w * easeSpan(u, 0.58, 0.635) + 0.55 * s * CARD.width * arc;
     const lower = oneCard ? easeSpan(u, 0.85, 0.97) : easeSpan(u, 0.81, 0.86);
+    // A phone's hand is already running on as 03 lands: it goes along.
     return pose({
-      x: -w * 0.04 * arc,
+      x: to.x - w * 0.04 * arc,
       y: mix(print.y, to.y, easeSpan(u, 0.63, 0.94)) + w * 0.066 * arc,
       z: mix(print.z + lift, to.z * settle, lower),
       rx: -0.068 * arc,
       ry: Math.PI * (1 - roll),
-      rz: -0.07 * bank + 0.072 * arc,
+      rz: to.rz - 0.07 * bank + 0.072 * arc,
       s,
     });
   }

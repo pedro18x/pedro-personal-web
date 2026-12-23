@@ -9,7 +9,7 @@ import gsap from "gsap";
 import { fanAt, fanTravel, handPose, type Pose, type Viewport } from "./layout";
 import { settling } from "./release";
 import type { Rig } from "./rig";
-import { EASE } from "./tunables";
+import { EASE, TIMING } from "./tunables";
 
 const KEYS = ["x", "y", "z", "rx", "ry", "rz", "s"] as const;
 
@@ -41,6 +41,14 @@ export function takeFan(rig: Rig, vp: Viewport, at: number): void {
 export function restFan(rig: Rig, at: number): void {
   gsap.killTweensOf(rig.fan);
   Object.assign(rig.fan, { at, v: 0, left: 0, off: [] });
+}
+
+/** The hand setting off for its first card, `left` seconds before the deal has landed. */
+export function runIn(rig: Rig, left: number): void {
+  const { lead, speed } = TIMING.fanRun;
+  const t = Math.max(0, lead - left);
+  rig.fan.at = 2 - (speed * t * t) / (2 * lead);
+  rig.fan.v = (-speed * t) / lead;
 }
 
 /** A finger's speed (CSS px a second along its way) as the hand's, in cards a second. */

@@ -569,6 +569,12 @@ export const TIMING = {
   /** A finger letting go of that hand: this long, and this much more per card still to go. */
   fanLand: 0.2,
   fanLandPer: 0.2,
+  /**
+   * Out of the pack that hand never stops on the middle card: it is already
+   * going (cards a second) this long before the deal has landed, and comes
+   * to rest on the first card this long after.
+   */
+  fanRun: { lead: 0.18, speed: 4.6, duration: 0.66 },
   /** The chosen card flying into the camera until its paper is the page. */
   unfold: 0.5,
   /** Cap on any move a key started: keys should not wait on pointer-paced motion. */

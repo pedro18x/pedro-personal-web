@@ -52,7 +52,7 @@ import { DEALT_EASE } from "@/lib/pack/dealt";
 import { headerPicture } from "./page-picture";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
-import { placeFan, restFan, turnFan } from "@/lib/pack/fan-turn";
+import { placeFan, restFan, runIn, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
@@ -74,6 +74,7 @@ import {
   TIMING,
 } from "@/lib/pack/tunables";
 import {
+  playPass,
   resetSeam,
   scoreJoin,
   scoreOpening,
@@ -966,12 +967,14 @@ export function Choreographer({
           t.flight = t.mouth = 1;
           rig.withdraw = 1;
           rig.pouchOpacity = 0;
+          // A phone's hand opens on its first card (runIn).
+          const first = oneCardHand(vp) ? 0 : 2;
           rig.cards.forEach((c, i) => {
-            set(c, handPose(vp, i, 2));
+            set(c, handPose(vp, i, first));
           });
           scoreOpeningBrief(timeline, rig.cards.length);
           timeline.call(
-            () => dispatch({ type: "OPENING_COMPLETE" }),
+            () => dispatch({ type: "OPENING_COMPLETE", focus: first }),
             undefined,
             TIMING.reducedMotion,
           );
@@ -1125,6 +1128,7 @@ export function Choreographer({
         // without a print needs the phone's intermediate fan.
         const mobile = oneCardHand(vp);
         const spread = { u: 0 };
+        restFan(rig, 2);
         const fan = rig.cards.map((_, i) =>
           mobile && !coast ? openingFanPose(vp, i, slot[i]) : handPose(vp, i, 2),
         );
@@ -1155,6 +1159,8 @@ export function Choreographer({
                 rig.transfer = openingAt(seconds);
                 rig.cardsInPack = seconds < COAST.clear;
                 const frame = vpRef.current;
+                runIn(rig, oneCardHand(frame) ? duration * (1 - spread.u) : Infinity);
+                const { at } = rig.fan;
                 rig.cards.forEach((c, i) =>
                   set(
                     c,
@@ -1163,7 +1169,7 @@ export function Choreographer({
                       pack,
                       i,
                       rig.transfer,
-                      frame === vp ? fan[i] : handPose(frame, i, 2),
+                      frame === vp && at === 2 ? fan[i] : handPose(frame, i, at),
                     ),
                   ),
                 );
@@ -1221,7 +1227,8 @@ export function Choreographer({
           TIMING.fanStagger,
           rig.cards.length,
         );
-        timeline.call(() => dispatch({ type: "OPENING_COMPLETE" }));
+        // A phone holds one card up: its hand runs on through to the first.
+        timeline.call(() => dispatch({ type: "OPENING_COMPLETE", focus: rig.fan.v ? 0 : 2 }));
         break;
       }
 
@@ -1345,6 +1352,8 @@ export function Choreographer({
         if (pulled) rig.pulled = null;
         // From card to card, a phone's hand turns as one (lib/pack/fan-turn.ts).
         const turning = from?.phase === "hand" && oneCardHand(vp);
+        // Out of the pack it is still going, from the turn that dealt it.
+        const running = from?.phase === "opening" && oneCardHand(vp) && rig.fan.v !== 0;
         if (turning) {
           const way = Math.abs(state.focus - rig.fan.at);
           const pace =
@@ -1356,6 +1365,17 @@ export function Choreographer({
             turnFan(rig, view, state.focus, { duration, direct: reducedMotion, onUpdate }),
             0,
           );
+        } else if (running) {
+          const { duration } = TIMING.fanRun;
+          let front = 2;
+          const onUpdate = () => {
+            const now = Math.round(rig.fan.at);
+            if (now !== front) playPass(front, now);
+            front = now;
+            invalidate();
+          };
+          const view = () => vpRef.current;
+          timeline.add(turnFan(rig, view, state.focus, { duration, direct: false, onUpdate }), 0);
         } else restFan(rig, state.focus);
         rig.cards.forEach((c, i) => {
           const { z, ...target } = handPose(vp, i, state.focus);
@@ -1365,7 +1385,7 @@ export function Choreographer({
           const travel = fromInspect === null ? browse : returning ? EASE.travel : rejoin;
           const depth = fromInspect !== null ? landing : dur;
           const up = dealt?.[i];
-          if (turning) {
+          if (turning || running) {
             // The hand has it.
           } else if (up) {
             set(c, up.from);
@@ -1381,7 +1401,8 @@ export function Choreographer({
             timeline.to(c, { y, duration: dur, ease }, 0);
           } else timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
           const depthEase = fromInspect === null ? browse : returning ? "sine.inOut" : EASE.out;
-          if (!turning && !up) timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
+          if (!turning && !running && !up)
+            timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
           const turn = returning ? landing : dur;
           const ease = returning ? EASE.flip : EASE.inOut;
           timeline.to(rig.flip[i], { v: 0, duration: turn, ease }, 0);

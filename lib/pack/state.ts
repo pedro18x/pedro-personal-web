@@ -73,7 +73,7 @@ export type PackEvent =
   /** Tear committed: by drag past threshold, or native open button/keyboard. */
   | { type: "OPEN" }
   /** The opening timeline finished; the fan is in place. */
-  | { type: "OPENING_COMPLETE" }
+  | { type: "OPENING_COMPLETE"; focus?: number }
   /** Skip the ceremony ("View collection", session already opened, direct link). */
   | { type: "SHOW_HAND"; focus?: number }
   /** Focus within the hand (a card's button took focus). */
@@ -157,7 +157,9 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
       return state.phase === "sealed" || state.phase === "tearing" ? { phase: "opening" } : state;
 
     case "OPENING_COMPLETE":
-      return state.phase === "opening" ? { phase: "hand", focus: 2 } : state;
+      return state.phase === "opening"
+        ? { phase: "hand", focus: clampIndex(event.focus ?? 2) }
+        : state;
 
     case "SHOW_HAND":
       if (state.phase === "fallback") return state;

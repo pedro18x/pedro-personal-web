@@ -605,6 +605,11 @@ export const currentSoundPack = (): PackName => devPack() ?? SOUND.pack;
 const toward = (h: Hit, from: number, to: number): Hit =>
   to < from ? { ...h, rate: BACK_RATE } : h;
 
+/** A card passing the front of a phone's hand as it runs on through. */
+export function playPass(from: number, to: number): void {
+  playHit(toward(MIX.browse, from, to), { retrigger: "overlap", cooldownMs: 0 });
+}
+
 /**
  * The hit a transition earns, if any. Reading the state machine keeps every
  * sound in one place and out of the gesture code.
