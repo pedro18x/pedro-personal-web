@@ -1086,15 +1086,23 @@ export function Choreographer({
         if (direct) hidePouch();
         const sameCard = from?.phase === "inspecting" && from.index === state.index;
         const flipOnly = sameCard && from?.phase === "inspecting" && from.side !== state.side;
-        // A step between inspected cards and a pick from the hand each have their own pace.
-        const pace = from?.phase === "inspecting" ? TIMING.step : TIMING.pickup;
-        const dur = direct ? 0 : flipOnly ? 0 : sameCard ? 0 : d(pace);
         const target = state.side === "back" ? 1 : 0;
         // A dragged turn's own landing is under way (the scene's snap): leave it.
         if (!(flipOnly && state.via === "gesture"))
           foldTurns((i) => (i === state.index ? target : 0));
+        // In a one-card hand the next card waits out of sight, so it comes in
+        // with the side being read already up.
+        const step = from?.phase === "inspecting" && !sameCard;
+        if (step && oneCardHand(vp) && rig.opacity[state.index].v < 0.01) {
+          rig.flip[state.index].v = target;
+          rig.grab[state.index].v = 0;
+        }
         // A drag-to-flip already left the card on its face: settle immediately.
         const alreadyThere = Math.abs(rig.flip[state.index].v - target) < 0.01;
+        // A step between inspected cards and a pick from the hand each have their own pace.
+        // One that turns the card on its way takes a little longer.
+        const pace = !step ? TIMING.pickup : alreadyThere ? TIMING.step : TIMING.stepTurned;
+        const dur = direct || sameCard ? 0 : d(pace);
         const flipDur = alreadyThere ? 0 : d(TIMING.flip);
 
         rig.cards.forEach((c, i) => {
@@ -1104,7 +1112,7 @@ export function Choreographer({
           // A card stepping in from another open card turns solid early, so
           // the one stepping out (under it, see onTop in card-mesh) does not
           // show through it on their shared path.
-          const steppingIn = i === state.index && from?.phase === "inspecting" && !sameCard;
+          const steppingIn = i === state.index && step;
           // The desktop tray keeps its shortcuts. In a one-card hand the
           // others leave whole, past either edge, and are put out only there:
           // printed paper never turns to glass on its way.
@@ -1147,19 +1155,17 @@ export function Choreographer({
             }
             // A dragged turn is the scene's own snap, already under way.
             if (!(flipOnly && state.via === "gesture")) {
-              // A step that keeps the reverse turns the card as it rises, so it
-              // lands turned instead of arriving, stopping, then turning.
-              const at = sameCard ? 0 : dur * 0.1;
-              timeline.to(
-                rig.flip[i],
-                { v: target, duration: direct ? 0 : flipDur, ease: EASE.flip },
-                at,
-              );
-              timeline.to(
-                rig.grab[i],
-                { v: 0, duration: direct ? 0 : flipDur, ease: EASE.flip },
-                at,
-              );
+              // A step that keeps the reverse turns the card with its travel:
+              // it stands edge-on half way, while the one it replaces is still
+              // there to see, and lands turned.
+              const stepping = step && !alreadyThere;
+              const turn = {
+                duration: direct ? 0 : stepping ? dur * 0.84 : flipDur,
+                ease: stepping ? "power2.inOut" : EASE.flip,
+              };
+              const at = sameCard || stepping ? 0 : dur * 0.1;
+              timeline.to(rig.flip[i], { v: target, ...turn }, at);
+              timeline.to(rig.grab[i], { v: 0, ...turn }, at);
             }
           } else {
             // A turn mid-move lets the others finish their way too, not jump there.
@@ -1169,8 +1175,10 @@ export function Choreographer({
               { ...recededPose(vp, i, state.index), duration: settle, ease: EASE.travel },
               0,
             );
-            timeline.to(rig.flip[i], { v: 0, duration: settle, ease: EASE.inOut }, 0);
-            timeline.to(rig.grab[i], { v: 0, duration: settle, ease: EASE.inOut }, 0);
+            // Out of a one-card hand it slides as it is, and turns back once unseen.
+            const [turn, at] = oneCard && step ? [0, settle] : [settle, 0];
+            timeline.to(rig.flip[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
+            timeline.to(rig.grab[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
           }
         });
         break;

@@ -511,6 +511,8 @@ export const TIMING = {
   /** A card losing hover sinks back faster than the next one rises (exits beat entrances). */
   hoverOut: 0.145,
   step: 0.285,
+  /** The same step where the reverse is kept: the card turns over on its way. */
+  stepTurned: 0.36,
   /** One arrow's turn of a phone's hand: the front card draws aside, goes behind, and the next comes in. */
   fanTurn: 0.42,
   /** A finger letting go of that hand: this long, and this much more per card still to go. */
