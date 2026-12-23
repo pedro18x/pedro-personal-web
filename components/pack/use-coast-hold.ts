@@ -11,15 +11,13 @@ import type { Rig } from "@/lib/pack/rig";
  * Steer relative to the press so taking hold never jumps the sail.
  *
  * `joined`: the hand has been joined into the picture again and it stays up.
- * The wind keeps blowing (`still`: it has been paused) and the kite leans to
- * where the pointer is.
+ * The wind is the visitor's then (use-coast-wind.ts).
  */
 export function useCoastHold(
   rig: Rig,
   active: boolean,
   timeline: RefObject<gsap.core.Timeline>,
   joined: boolean,
-  still: boolean,
 ) {
   const input = useRef({ id: -1, x: 0, y: 0, originX: 0, originY: 0, held: false });
   const invalidate = useThree((s) => s.invalidate);
@@ -95,43 +93,10 @@ export function useCoastHold(
     };
   }, [active, timeline, invalidate]);
 
-  const lean = useRef({ x: 0, y: 0 });
-  useEffect(() => {
-    const at = lean.current;
-    at.x = at.y = 0;
-    if (!joined) return;
-    const aim = (e: PointerEvent) => {
-      at.x = Math.max(-1, Math.min(1, (2 * e.clientX) / innerWidth - 1));
-      at.y = Math.max(-1, Math.min(1, (2 * e.clientY) / innerHeight - 1));
-      invalidate();
-    };
-    // A finger that lifts, or a mouse that leaves the window, lets the kite go.
-    const leave = (e: PointerEvent) => {
-      if (e.type === "pointerup" && e.pointerType === "mouse") return;
-      at.x = at.y = 0;
-      invalidate();
-    };
-    const events = new AbortController();
-    const opts = { capture: true, signal: events.signal };
-    window.addEventListener("pointermove", aim, opts);
-    window.addEventListener("pointerup", leave, opts);
-    window.addEventListener("pointercancel", leave, opts);
-    document.documentElement.addEventListener("pointerleave", leave, { signal: events.signal });
-    return () => events.abort();
-  }, [joined, invalidate]);
-
   useFrame((_, dt) => {
     const grip = input.current;
     const breeze = rig.wind;
-    if (joined && rig.transfer) {
-      const at = lean.current;
-      const k = 1 - Math.exp(-Math.min(dt, 0.05) * 3.2);
-      breeze.x += (at.x - breeze.x) * k;
-      breeze.y += (at.y - breeze.y) * k;
-      if (!still) breeze.time += Math.min(dt, 0.05);
-      if (!still || Math.abs(at.x - breeze.x) + Math.abs(at.y - breeze.y) > 0.002) invalidate();
-      return;
-    }
+    if (joined) return;
     if ((!active && !breeze.time) || !rig.transfer) {
       breeze.x = breeze.y = breeze.time = 0;
       return;

@@ -122,6 +122,11 @@ export interface Rig {
   /** A missing release print keeps the real cards inside the foil. */
   coastReady: boolean;
   wind: { x: number; y: number; time: number };
+  /**
+   * The joined picture's kite, flown by the visitor: null until the picture is
+   * up, and how far it has taken over from the opening's own flight, 0 to 1.
+   */
+  coast: { kite: Kite | null; mix: number };
   /** The kite returns to the print with an extra bow. */
   souvenir: boolean;
   lastPick: number | null;
@@ -256,6 +261,7 @@ export function createRig(count: number): Rig {
     transfer: 0,
     coastReady: false,
     wind: { x: 0, y: 0, time: 0 },
+    coast: { kite: null, mix: 0 },
     souvenir: false,
     lastPick: null,
     reach: { v: 0 },

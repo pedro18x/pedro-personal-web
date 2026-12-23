@@ -7,8 +7,10 @@ import { SET_SIZE, type Card } from "@/lib/cards";
 import { artView, layArt, seeInto, showSlice, type ArtView } from "@/lib/pack/art-depth";
 import type { CardBody } from "@/lib/pack/card-geometry";
 import { lightByFacing } from "@/lib/pack/card-light";
+import { coastShader, coastUniforms, tileCorner } from "@/lib/pack/coast-wind";
 import { cubicBezier } from "@/lib/pack/entrance";
 import type { PrintDetail } from "@/lib/pack/illustrations";
+import { portraitCoast } from "@/lib/pack/layout";
 import type { Rig } from "@/lib/pack/rig";
 import { standIn } from "@/lib/pack/stand-in";
 import { artWindow, layoutOf } from "@/lib/pack/textures";
@@ -75,23 +77,40 @@ interface CardMeshProps {
  * ratio), and the mip that picks blurred its small type into grey; a little
  * sharper reads, and the paper is plain enough not to shimmer.
  *
+ * The wind of the picture the five backs make (lib/pack/coast-wind.ts) is in
+ * the same program, asleep on every face but those (`tile`).
+ *
  * The key names the patch: materials that share it share a program, and a
  * clone has to be given it again (three copies neither hook).
  */
-function finishFace(m: THREE.Material, index: number, sharp: boolean, shine?: Rig["shine"]): void {
+function finishFace(
+  m: THREE.Material,
+  index: number,
+  sharp: boolean,
+  shine?: Rig["shine"],
+  tile = NO_TILE,
+): void {
   m.onBeforeCompile = (shader) => {
     lightByFacing(shader, index, shine);
-    if (sharp)
-      shader.fragmentShader = shader.fragmentShader.replace(
+    if (!sharp) return;
+    Object.assign(shader.uniforms, coastUniforms, { uCoastTile: tile });
+    shader.fragmentShader = shader.fragmentShader
+      .replace("void main() {", `${coastShader()}\nvoid main() {`)
+      .replace(
         "#include <map_fragment>",
         THREE.ShaderChunk.map_fragment.replace(
-          "texture2D( map, vMapUv )",
-          "texture2D( map, vMapUv, -0.5 )",
+          "vec4 sampledDiffuseColor = texture2D( map, vMapUv );",
+          `vec4 sampledDiffuseColor = texture2D( map, coastAt( vMapUv ), -0.5 );
+	sampledDiffuseColor.rgb = coastLight( sampledDiffuseColor.rgb, vMapUv );`,
         ),
       );
   };
   m.customProgramCacheKey = () => (sharp ? "card-face-sharp" : "card-face");
 }
+
+/** A face that is no part of the coast: its strip index is below 0. */
+const NO_TILE = { value: new THREE.Vector3(0, 0, -1) };
+const corner = new THREE.Vector2();
 
 /**
  * A film too thin to see, on the fronts that have none: with it, and with a
@@ -325,6 +344,8 @@ export function CardMesh({
   const camera = useThree((s) => s.camera);
   const scene = useThree((s) => s.scene);
   const view = useMemo(() => artView(index, card.id), [index, card.id]);
+  /** Where this card's back is in the picture the five make: asleep but for that picture. */
+  const coastTile = useMemo(() => ({ value: new THREE.Vector3(0, 0, -1) }), []);
   const mats = useMemo(
     () => ({
       front: frontMaterial(card, index, rig.shine),
@@ -336,15 +357,23 @@ export function CardMesh({
           envMapIntensity: 0.08,
           map: standIn().print,
         });
-        finishFace(m, index, true);
+        finishFace(m, index, true, undefined, coastTile);
         return m;
       })(),
       edge: new THREE.MeshStandardMaterial({ color: "#c9cbc0", roughness: 0.85, metalness: 0 }),
       art: artMaterial(index, rig.shine, view),
       foil: foilMaterial(card),
     }),
-    [card, index, rig, view],
+    [card, index, rig, view, coastTile],
   );
+  /** The Interests card's print again, for its figure to stand in front of the coast's kite. */
+  const figure = useMemo(() => {
+    if (card.id !== "interests") return null;
+    const m = Object.assign(mats.back.clone(), { depthFunc: THREE.AlwaysDepth });
+    finishFace(m, index, true, undefined, coastTile);
+    return m;
+  }, [card.id, mats, index, coastTile]);
+  useEffect(() => () => figure?.dispose(), [figure]);
   useEffect(() => () => Object.values(mats).forEach((m) => m?.dispose()), [mats]);
   // The art changes hands from its poster to its loop, and a material that
   // samples a video is another program (it decodes the frame's colours
@@ -572,7 +601,7 @@ export function CardMesh({
     at: 0,
     ms: PRINT_SWAP_MS,
   });
-  useFrame(() => {
+  useFrame(({ size }) => {
     const o = rig.opacity[index].v;
     if (o !== opacityApplied.current) {
       opacityApplied.current = o;
@@ -587,10 +616,14 @@ export function CardMesh({
       // Keep the coast until the hand takes over. Perspective can still
       // show the far edge of a back past a quarter turn in world space.
       mats.back.map = landscape;
+      if (figure) figure.map = landscape;
+      tileCorner(index, portraitCoast(size), corner);
+      coastTile.value.set(corner.x, corner.y, index);
       if (inkLayer.current) inkLayer.current.visible = false;
       if (veil.current) veil.current.visible = false;
       return;
     }
+    coastTile.value.z = -1;
     if (!textures) return;
     // A slow or missing illustration must never leave objects floating on
     // bare paper. A late image invalidates the scene when it lands.
@@ -745,7 +778,7 @@ export function CardMesh({
                 <PrintedDetail geometry={body.back} id={card.id} {...detail} />
               </group>
             )}
-            {card.id === "interests" && <CoastKite rig={rig} />}
+            {figure && <CoastKite rig={rig} figure={figure} />}
             {textures?.kite && card.id === "interests" && (
               <Kite
                 rig={rig}

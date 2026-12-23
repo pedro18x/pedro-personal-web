@@ -1124,6 +1124,7 @@ function SceneContent({
     github,
     !willArrive || (state.phase !== "loading" && state.phase !== "arriving"),
     rig.souvenir,
+    state.phase === "joined",
   );
   useLayoutEffect(() => {
     rig.coastReady = !!textures.coast;
@@ -2804,6 +2805,7 @@ function SceneContent({
         paused={artPaused || covered}
         willArrive={willArrive}
         onBeat={onBeat}
+        onLoop={onLoop}
         onResealed={onResealed}
       />
       <FrameDriver rig={rig} bodies={bodies} reducedMotion={reducedMotion} covered={covered} />

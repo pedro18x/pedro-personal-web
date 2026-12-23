@@ -1382,7 +1382,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 .pack-hand-actions button ~ button ~ button {
   animation-delay: 90ms;
 }
-/* A click on the joined picture deals the cards again. */
+/* A press on the joined picture sends its kite round; standing still, it deals the cards again. */
 [data-phase="joined"] .pack-canvas {
   cursor: pointer;
 }

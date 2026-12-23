@@ -8,6 +8,7 @@ import { artSrc, cards, reverseScene } from "@/lib/cards";
 import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
 import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
 import { ArtLoop } from "./art-loop";
+import { coastUniforms } from "@/lib/pack/coast-wind";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
@@ -104,6 +105,9 @@ const refreshPeriod = () =>
 /** What the kite's page waits at most for the picture on the card it goes back to. */
 const SOUVENIR_WAIT_MS = 300;
 
+/** The joined picture's finer print is laid down this long after the press, when the cards lie still. */
+const FINE_AFTER_MS = 1100;
+
 /**
  * Draws the canvas textures in two stages. The pouch print comes first and
  * is uploaded to the GPU straight away, so the pack can be revealed as soon
@@ -116,6 +120,8 @@ export function usePackTextures(
   /** False while the pack is entering: the cards' textures wait so the entrance keeps its frames. */
   cardsMayDraw: boolean,
   souvenir: boolean,
+  /** The visitor put the five together again to look at the picture. */
+  joined: boolean,
 ): PackTextures {
   const store = useStore();
   const gl = useThree((s) => s.gl);
@@ -125,6 +131,19 @@ export function usePackTextures(
   const [cardTex, setCardTex] = useState<CardTextures | null>(null);
   const mayDraw = useRef(cardsMayDraw);
   const resume = useRef<(() => void) | null>(null);
+  /** The coast's finer print: fetched when the cards are joined, laid down once they lie still. */
+  const refine = useRef<(() => void) | null>(null);
+  const fine = useRef<"no" | "fetch" | "show">("no");
+  useEffect(() => {
+    if (!joined) return;
+    if (fine.current === "no") fine.current = "fetch";
+    refine.current?.();
+    const settled = setTimeout(() => {
+      fine.current = "show";
+      refine.current?.();
+    }, FINE_AFTER_MS);
+    return () => clearTimeout(settled);
+  }, [joined]);
   useEffect(() => {
     mayDraw.current = cardsMayDraw;
     if (cardsMayDraw) resume.current?.();
@@ -186,8 +205,27 @@ export function usePackTextures(
         const tall = portraitCoast(store.getState().size);
         if (!first.print || tall === wantedPortrait) return;
         wantedPortrait = tall;
-        const print = await image(tall ? "/art/coast-tall.webp" : "/art/coast-wide.webp");
+        const name = `/art/coast-${tall ? "tall" : "wide"}`;
+        const [print, wind] = await Promise.all([
+          image(`${name}.webp`),
+          image(`${name}-wind.webp`),
+        ]);
         if (!alive || !print || tall !== wantedPortrait) return;
+        // Where its wind blows (lib/pack/coast-wind.ts). Without it the picture stands still.
+        coastUniforms.uCoastMap.value?.dispose();
+        coastUniforms.uCoastMap.value = null;
+        if (wind) {
+          const map = new THREE.Texture(wind);
+          map.generateMipmaps = false;
+          map.minFilter = THREE.LinearFilter;
+          map.needsUpdate = true;
+          coastUniforms.uCoastMap.value = map;
+        }
+        layCoast(print);
+        finer.name = "";
+        refine.current?.();
+      };
+      const layCoast = (print: HTMLImageElement) => {
         const sheet = new THREE.Texture(print);
         sheet.colorSpace = THREE.SRGBColorSpace;
         sheet.anisotropy = Math.min(4, aniso);
@@ -202,6 +240,32 @@ export function usePackTextures(
         gl.initTexture(sheet);
         setLandscape(coast);
         invalidate();
+      };
+      // In the opening the picture is up for a second and moving. Joined, it
+      // stays to be looked at: the same print again with nearly twice the grain.
+      const finer = {
+        name: "",
+        laid: false,
+        print: Promise.resolve<HTMLImageElement | null>(null),
+      };
+      refine.current = () => {
+        if (fine.current === "no" || !coast) return;
+        const name = `/art/coast-${wantedPortrait ? "tall" : "wide"}-fine.avif`;
+        if (finer.name !== name)
+          Object.assign(finer, {
+            name,
+            laid: false,
+            print: image(name).then(async (img) => {
+              await img?.decode().catch(() => {});
+              return img;
+            }),
+          });
+        if (fine.current !== "show" || finer.laid) return;
+        void finer.print.then((print) => {
+          if (!alive || !print || finer.name !== name || finer.laid) return;
+          finer.laid = true;
+          layCoast(print);
+        });
       };
       void loadCoast();
       stopWatching = store.subscribe((state, last) => {
@@ -380,6 +444,7 @@ export function usePackTextures(
     return () => {
       alive = false;
       resume.current?.();
+      refine.current = null;
       stopWatching?.();
       coast?.forEach((tile) => tile.dispose());
       kite?.dispose();

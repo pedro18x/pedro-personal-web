@@ -1574,23 +1574,15 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, state, listOpen, listPick, calendar, onPageReturn, drawing, closeDrawing]);
 
-  /* ---------- A click on the joined picture deals the cards again ---------- */
-  const joined = state.phase === "joined" && !state.parting && screen.phase !== "unfolded";
+  /* ---------- The joined picture stands still: a click on it deals the cards again ---------- */
+  const joined =
+    reducedMotion && state.phase === "joined" && !state.parting && screen.phase !== "unfolded";
   useEffect(() => {
     const canvas = stage.current?.querySelector<HTMLElement>(".pack-canvas");
     if (!joined || !canvas) return;
-    // A press that travelled was steering the kite.
-    let from = { x: 0, y: 0 };
-    const down = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY });
-    const click = (e: MouseEvent) => {
-      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) dispatch({ type: "PART" });
-    };
-    canvas.addEventListener("pointerdown", down);
+    const click = () => dispatch({ type: "PART" });
     canvas.addEventListener("click", click);
-    return () => {
-      canvas.removeEventListener("pointerdown", down);
-      canvas.removeEventListener("click", click);
-    };
+    return () => canvas.removeEventListener("click", click);
   }, [joined]);
 
   /* ---------- The calendar grid for the keyboard: one tab stop, arrows move ---------- */

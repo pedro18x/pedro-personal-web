@@ -469,6 +469,25 @@ export const PRINT_WIND = {
   grass: 0.02,
 };
 
+/**
+ * The wind in the picture the five cards make (lib/pack/coast-wind.ts). Lengths in the drawing's
+ * own units: a card is 560 of them wide.
+ */
+export const COAST_WIND = {
+  /** The palms and the grass: how slowly they swing, how soon that dies, and how far a full wind takes their tips. */
+  palm: { period: 1.55, damping: 0.17, bend: 24, dip: 5, flutter: 2.8 },
+  /** The boat leans (radians) and rides the swell. */
+  boat: { period: 2.3, damping: 0.16, lean: 0.07, bob: 2.4 },
+  /** The hanging lamp swings (radians). */
+  lamp: { period: 1.35, damping: 0.07, swing: 0.06 },
+  /** The lighthouse: seconds from one pair of flashes to the next, and how bright. */
+  beacon: { every: 6.4, glow: 0.8 },
+  water: 5.5,
+  /** Seconds for the hands to take the kite over from the opening's flight, and to give it back. */
+  take: 0.6,
+  give: 0.35,
+};
+
 /** Depth in the cards' pictures as they turn (lib/pack/art-depth.ts). */
 export const DEPTH = {
   /**

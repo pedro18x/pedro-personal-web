@@ -3,6 +3,7 @@
 import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useCoastHold } from "./use-coast-hold";
+import { useCoastWind } from "./use-coast-wind";
 import { useEffect, useRef, type Dispatch } from "react";
 import * as THREE from "three";
 import {
@@ -90,6 +91,8 @@ interface ChoreographerProps {
   /** Whether the opening scene plays after readiness: decides the first frame's composition. */
   willArrive: boolean;
   onBeat?: (beat: EntranceBeat) => void;
+  /** The joined picture's kite was pressed into a loop. */
+  onLoop: () => void;
   /** The sealed pack is whole: a put-away closed its seam, or there was none to wait for. */
   onResealed?: () => void;
 }
@@ -248,6 +251,7 @@ export function Choreographer({
   paused,
   willArrive,
   onBeat,
+  onLoop,
   onResealed,
 }: ChoreographerProps) {
   // Read when it is called: a put-away outlives the effect run that began it.
@@ -272,7 +276,13 @@ export function Choreographer({
     state.phase === "opening" && !reducedMotion,
     tl,
     state.phase === "joined" && !state.parting && !reducedMotion,
+  );
+  useCoastWind(
+    rig,
+    state.phase === "joined" && !state.parting && !reducedMotion,
     paused,
+    reducedMotion,
+    onLoop,
   );
   /** How long the opening scene's early settle runs on `tl` (0: none). */
   const settleFor = useRef(0);
