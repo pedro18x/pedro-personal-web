@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { LostBack, LostPack } from "@/components/pack/lost-pack";
-import { PalmShade } from "@/components/pack/palm-shade";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -31,7 +30,6 @@ export default function NotFound() {
       </div>
 
       <LostPack />
-      <PalmShade />
     </main>
   );
 }

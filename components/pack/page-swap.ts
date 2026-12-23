@@ -58,27 +58,6 @@ const isColumn = (el: HTMLElement, all: HTMLElement[]) => all.some((o) => o.pare
 /** How far down the window something stands, 0 at its head and 1 at its foot. */
 const down = (top: number) => Math.min(1, Math.max(0, top / window.innerHeight));
 
-/** The window is about to jump away from the palm's shade: a copy that sways on fades where it stood. */
-function leavePalm(page: HTMLElement, duration: number) {
-  const palm = page.querySelector<HTMLElement>(":scope > .palm");
-  const at = palm?.getBoundingClientRect();
-  if (!palm || !at || at.bottom <= 0) return;
-  const copy = palm.cloneNode(true) as HTMLElement;
-  Object.assign(copy.style, { position: "fixed", top: `${at.top}px` });
-  page.append(copy);
-  const sway = palm.getAnimations({ subtree: true });
-  copy.getAnimations({ subtree: true }).forEach((a, i) => {
-    if (sway[i]) a.currentTime = sway[i].currentTime;
-  });
-  const { opacity } = getComputedStyle(palm);
-  const fade = copy.animate([{ opacity }, { opacity: 0 }], {
-    duration,
-    easing: "ease-out",
-    fill: "forwards",
-  });
-  fade.onfinish = fade.oncancel = () => copy.remove();
-}
-
 /**
  * Lays a copy of the page's words over the page, just before the next page's
  * are drawn. `top`: the next page is shown from its start, so its header
@@ -161,8 +140,7 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     });
     frame.append(spare);
   }
-  const { out, shift, picture, down: later } = PACE[pace];
-  if (!seen) leavePalm(page, picture);
+  const { out, shift, down: later } = PACE[pace];
   const all = seen ? pieces(ghost.text) : [sheet];
   const gone = all.flatMap((el) => {
     const { top: head, bottom } = el.getBoundingClientRect();
@@ -228,8 +206,6 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
   }
   const done = () => frame.remove();
   if (!crosses) {
-    const palm = words.closest(".page-body")?.querySelector(":scope > .palm");
-    palm?.animate([{ opacity: 0 }, {}], { duration: picture, easing: "ease-out" });
     setTimeout(done, duration);
     return;
   }

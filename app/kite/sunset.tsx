@@ -4,7 +4,6 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { PEMark } from "@/components/pack/pe-mark";
 import { PageLinks } from "@/components/pack/collection-tools";
-import { PalmShade } from "@/components/pack/palm-shade";
 import { SoundToggle } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
 import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
@@ -154,7 +153,6 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
           Put away
         </Link>
       </div>
-      <PalmShade />
     </main>
   );
 }

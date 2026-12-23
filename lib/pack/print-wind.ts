@@ -2,17 +2,17 @@
  * The wind in the wrapper's picture. The print is one flat image and stays
  * exactly as drawn: the shader only reads it a little to one side, so the kite
  * pulls on its string, the tail streams, the sun's path on the water breaks up
- * and mends, and the wash runs up the sand. It is the wind that moves the palm
- * (lib/pack/leaves.ts), so the two come and go together.
+ * and mends, and the wash runs up the sand.
  *
  * Only the ink moves. The film's folds and its shine belong to the wrapper.
  */
 import * as THREE from "three";
-import { LEAVES, PRINT_WIND } from "./tunables";
+import { PRINT_WIND, WIND } from "./tunables";
 
 export const printUniforms = {
   /** How much of the wind there is, 0 (as printed) to 1. */
   uPrintWind: { value: 0 },
+  /** The wind's clock, in seconds. It also moves the garden on GitHub's reverse. */
   uPrintTime: { value: 0 },
   /** The kite: its swing about the hands, its own rock (radians), and the pull along the string. */
   uPrintKite: { value: new THREE.Vector3() },
@@ -36,7 +36,7 @@ export function gustOn(g: Gust, push: number, dt: number): void {
 /** The kite in the wind at a moment (seconds), and in a hand's gust: swing, rock, pull. */
 export function kiteAt(t: number, gust: Gust, out: THREE.Vector3): THREE.Vector3 {
   const wave = (period: number, phase = 0) => Math.sin((2 * Math.PI * t) / period + phase);
-  const { breeze, sway, gust: flurry } = LEAVES.periods;
+  const { breeze, sway, gust: flurry } = WIND;
   const force = 0.72 + 0.4 * wave(breeze);
   const { swing, rock, pull } = PRINT_WIND.kite;
   return out.set(

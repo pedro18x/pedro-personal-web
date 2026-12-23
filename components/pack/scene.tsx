@@ -33,9 +33,7 @@ import {
   type CardBody,
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
-import { frondTexture, leafUniforms } from "@/lib/pack/leaves";
 import { gustOn, kiteAt, printUniforms } from "@/lib/pack/print-wind";
-import { SHADE_OVER } from "./list-transition";
 import { cardsCast, cardsOver, castOnStage } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
 import { createDensity, type Density } from "@/lib/pack/density";
@@ -92,7 +90,6 @@ import {
   CAMERA,
   CARD,
   CAST,
-  DEALT,
   ENTRANCE,
   FLEX,
   FORM,
@@ -101,7 +98,6 @@ import {
   HAND,
   HOLD,
   IDLE,
-  LEAVES,
   PACK,
   PAGE_TRIP,
   PRINT_WIND,
@@ -123,8 +119,8 @@ import { usePackTextures } from "./textures-hook";
 const KITE_HOLD_MS = 4000;
 /** How long the art plays on once its fronts are turning or going away. */
 const ART_REST_MS = 900;
-/** Between two draws of the palm alone: as often as the art's own frames. */
-const PALM_DRAW_MS = 1000 / 30;
+/** Between two draws of the garden alone, swaying on its reverse: as often as the art's own frames. */
+const WIND_DRAW_MS = 1000 / 30;
 
 /** A day on the printed calendar and who chose it. */
 export interface CalendarCell {
@@ -1024,19 +1020,11 @@ function Wall({ rig }: { rig: Rig }) {
 }
 
 /**
- * The sun through the palm (lib/pack/leaves.ts): draws the frond once the
- * scene is showing, lets the sun out over the first moments, and moves the
- * wind on. It wakes nothing by itself: the resting pack's sway, the cards'
- * art and, over a reverse, a clock are what draw the frames it rides on.
+ * Moves the wind on, for the wrapper's picture (lib/pack/print-wind.ts) and
+ * the garden on GitHub's reverse. It wakes nothing by itself: the resting
+ * pack's sway and, over that reverse, a clock draw the frames it rides on.
  */
-/** How much of the palm's shade has come up behind the still (.pack-poster-shade), 0 to 1. */
-function stillShade(): number {
-  const palm = document.querySelector(".pack-poster-shade .palm");
-  const t = palm?.getAnimations()[0]?.currentTime;
-  return Math.min(1, Number(t ?? 0) / 1000 / LEAVES.appear);
-}
-
-function Leaves({
+function PrintWind({
   on,
   phase,
   still,
@@ -1050,84 +1038,40 @@ function Leaves({
   paused: boolean;
   rig: Rig;
 }) {
-  const shown = useRef(0);
-  const before = useRef<number>();
   const wind = useRef(0);
   const gust = useRef({ x: 0, v: 0, from: 0 });
   const pointer = useThree((s) => s.pointer);
   const size = useThree((s) => s.size);
-  const invalidate = useThree((s) => s.invalidate);
-  const s = packPose({ width: size.width, height: size.height }).s;
-  useEffect(() => {
-    // The stage as the resting camera sees it, a little further back than the pack.
-    const back = 1.05 * s;
-    const half = (worldHeight() / 2) * (1 + back / CAMERA.distance);
-    leafUniforms.uLeafStage.value.set((half * size.width) / size.height, half, -back);
-  }, [s, size]);
-  useEffect(() => {
-    if (!on) return;
-    let gone = false;
-    void frondTexture().then((texture) => {
-      if (gone) return texture.dispose();
-      leafUniforms.uFrond.value = texture;
-      invalidate();
-    });
-    return () => {
-      gone = true;
-      leafUniforms.uFrond.value?.dispose();
-      leafUniforms.uFrond.value = null;
-      leafUniforms.uLeaves.value = shown.current = 0;
+  useEffect(
+    () => () => {
       printUniforms.uPrintWind.value = wind.current = 0;
-    };
-  }, [on, invalidate]);
+    },
+    [on],
+  );
   useFrame((_, delta) => {
-    if (!leafUniforms.uFrond.value) return;
+    if (!on || still || paused) return;
     const dt = Math.min(delta, 0.05);
-    if (!still && !paused) {
-      leafUniforms.uLeafTime.value += dt;
-      // The same wind in the wrapper's picture. It drops as the pack opens:
-      // the picture is as printed when the cards take it over.
-      const blows = phase === "sealed" || phase === "tearing" ? 1 : 0;
-      const w = printUniforms.uPrintWind;
-      const most = dt / (blows > w.value ? PRINT_WIND.rise : PRINT_WIND.drop);
-      const eased = Math.min(1, Math.max(0, wind.current + Math.sign(blows - wind.current) * most));
-      wind.current = eased;
-      w.value = eased * eased * (3 - 2 * eased);
-      printUniforms.uPrintTime.value += dt;
-      // A hand that passes over the pack pushes the kite; one that turns the
-      // pack leaves the kite behind.
-      const g = gust.current;
-      const half = ((worldHeight() / 2) * size.width) / size.height;
-      const away = Math.abs(pointer.x * half - rig.pack.x) / (PACK.width * rig.pack.s);
-      const passed = THREE.MathUtils.clamp(pointer.x - g.from, -0.08, 0.08);
-      g.from = pointer.x;
-      const { pass, turn } = PRINT_WIND.gust;
-      const push =
-        (rig.packGrabbed ? -pass : pass) * passed * (1 - THREE.MathUtils.smoothstep(away, 0.5, 1));
-      gustOn(g, push - turn * rig.packVel.y * dt, dt);
-      kiteAt(printUniforms.uPrintTime.value, g, printUniforms.uPrintKite.value);
-    }
-    const to = LEAVES.shows[phase];
-    const d = to - shown.current;
-    if (d !== 0) {
-      // Over a card or a hand the visit starts on, the page's own shade is
-      // there already, and behind the still some of it is.
-      let whole = still;
-      if (d > 0 && before.current === undefined) {
-        before.current = stillShade();
-        // The 404's page has it, and lies over this on its way here.
-        whole ||= document.querySelector(".page-carry[data-home]") !== null;
-      }
-      const there =
-        d > 0 &&
-        (phase === "hand" || phase === "inspecting" || shown.current < (before.current ?? 0));
-      const step = whole ? 1 : dt / (there ? DEALT.palm : LEAVES.appear);
-      shown.current = Math.abs(d) <= step ? to : shown.current + Math.sign(d) * step;
-      invalidate();
-    }
-    // Over the list the shade is the page's own: one gives way to the other.
-    const listed = rig.listFlight ? Math.min(1, rig.listFlight.progress() / SHADE_OVER) : 0;
-    leafUniforms.uLeaves.value = shown.current * (1 - listed);
+    printUniforms.uPrintTime.value += dt;
+    // It drops as the pack opens: the picture is as printed when the cards
+    // take it over.
+    const blows = phase === "sealed" || phase === "tearing" ? 1 : 0;
+    const w = printUniforms.uPrintWind;
+    const most = dt / (blows > w.value ? PRINT_WIND.rise : PRINT_WIND.drop);
+    const eased = Math.min(1, Math.max(0, wind.current + Math.sign(blows - wind.current) * most));
+    wind.current = eased;
+    w.value = eased * eased * (3 - 2 * eased);
+    // A hand that passes over the pack pushes the kite; one that turns the
+    // pack leaves the kite behind.
+    const g = gust.current;
+    const half = ((worldHeight() / 2) * size.width) / size.height;
+    const away = Math.abs(pointer.x * half - rig.pack.x) / (PACK.width * rig.pack.s);
+    const passed = THREE.MathUtils.clamp(pointer.x - g.from, -0.08, 0.08);
+    g.from = pointer.x;
+    const { pass, turn } = PRINT_WIND.gust;
+    const push =
+      (rig.packGrabbed ? -pass : pass) * passed * (1 - THREE.MathUtils.smoothstep(away, 0.5, 1));
+    gustOn(g, push - turn * rig.packVel.y * dt, dt);
+    kiteAt(printUniforms.uPrintTime.value, g, printUniforms.uPrintKite.value);
   });
   return null;
 }
@@ -1347,6 +1291,8 @@ function SceneContent({
   // reading a reverse or under the list.
   const face = state.phase === "inspecting" && state.side === "front" ? state.index : -1;
   const showArt = face >= 0 || ["tearing", "opening", "hand", "joined"].includes(state.phase);
+  const garden =
+    state.phase === "inspecting" && state.side === "back" && cards[state.index].id === "github";
   useEffect(() => {
     const art = textures.cards;
     if (!art) return;
@@ -1374,16 +1320,16 @@ function SceneContent({
     }
     if (!showArt) {
       // The front is still in sight for the first half of a turn: the art
-      // goes on until it is not. Then the palm is all that moves, and nothing
-      // else draws it while the reverse is read.
-      let palm = 0;
+      // goes on until it is not. Then the wind in GitHub's garden is all that
+      // moves, and nothing else draws it while the reverse is read.
+      let wind = 0;
       const turned = window.setTimeout(() => {
         rest();
-        if (state.phase === "inspecting") palm = window.setInterval(invalidate, PALM_DRAW_MS);
+        if (garden) wind = window.setInterval(invalidate, WIND_DRAW_MS);
       }, ART_REST_MS);
       return () => {
         clearTimeout(turned);
-        clearInterval(palm);
+        clearInterval(wind);
       };
     }
     // One draw for each new frame of the art: the open card's, or the strip's.
@@ -1407,17 +1353,7 @@ function SceneContent({
       if (id) clearTimeout(id);
       document.removeEventListener("visibilitychange", play);
     };
-  }, [
-    textures.cards,
-    face,
-    showArt,
-    state.phase,
-    reducedMotion,
-    covered,
-    artPaused,
-    invalidate,
-    rig,
-  ]);
+  }, [textures.cards, face, showArt, garden, reducedMotion, covered, artPaused, invalidate, rig]);
 
   // A page swapped in from another (Write to me, from /work) picks its card too.
   const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
@@ -2915,7 +2851,7 @@ function SceneContent({
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
       <Wall rig={rig} />
-      <Leaves
+      <PrintWind
         on={afterReady}
         phase={state.phase}
         still={reducedMotion}

@@ -403,9 +403,6 @@ html[data-pack-deal] .pack-dealing {
   isolation: isolate;
   pointer-events: none;
 }
-.pack-dealing .palm {
-  z-index: 0;
-}
 .dealt {
   --ratio: 1.39683;
   display: none;
@@ -540,14 +537,10 @@ html[data-pack-deal="hand"] .dealt-hand {
     --y: calc(50svh + (var(--head) - var(--foot)) / 2);
   }
 }
-/* The canvas has them now. The palm's shade gives way to the scene's own. */
+/* The canvas has them now. */
 .pack-dealing[data-shown="0"] .dealt {
   visibility: hidden;
   transition: visibility 0s calc(var(--dealt-over) + 40ms);
-}
-.pack-dealing[data-shown="0"] .palm {
-  opacity: 0;
-  transition: opacity 500ms linear;
 }
 /* A linked card is held from the first moment: so is the stage. */
 html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
@@ -666,10 +659,6 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     visibility: hidden;
     transition: visibility 0s 260ms;
   }
-  .page-carry:is(.sunset[data-lifted], .postcard[data-over]) .palm {
-    opacity: 0;
-    transition: opacity 500ms linear;
-  }
 }
 @keyframes page-carry-reel {
   to {
@@ -701,7 +690,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 /* From the 404 the picked card starts out of the pack at once. The scene then
    has all five where they stood (carriedFan): the pictures come off the real
    cards while those still hold (DEALT.carried), and the empty pack drops out
-   of the window. Paper, palm and bar are the stage's own from there. */
+   of the window. Paper and bar are the stage's own from there. */
 .page-carry.lost :is(.page-bar > :last-child, header) {
   animation: page-carry-out 160ms ease-out forwards;
 }
@@ -750,10 +739,6 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     translate: 0 100%;
     transition: translate 460ms cubic-bezier(0.55, 0, 0.85, 0.4);
   }
-  .page-carry.lost[data-over]:not([data-home]) .palm {
-    opacity: 0;
-    transition: opacity 500ms linear;
-  }
 }
 /* Out along its own length, a little straighter as it clears the others. */
 @keyframes page-carry-pick {
@@ -781,32 +766,6 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 /* Into the opening shot: a cut, not a fade (see cutToScene). */
 .pack-poster[data-cut="1"] {
   transition: none;
-}
-/* The palm's shade behind the still. It asks for its two small pictures once the
-   still is in, comes up in the scene's own time (LEAVES.appear), and gives way
-   to the scene's palm (DEALT.palm). */
-.pack-poster-shade {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-}
-html:not([data-pack-still]) .pack-poster-shade,
-html[data-pack-skip] .pack-poster-shade {
-  display: none;
-}
-.pack-poster-shade[data-shown="0"] {
-  opacity: 0;
-  transition: opacity 500ms linear;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .pack-poster-shade .palm {
-    animation: pack-shade-in 2.4s linear both;
-  }
-}
-@keyframes pack-shade-in {
-  from {
-    opacity: 0;
-  }
 }
 /* The still's own box, so it can carry its arrival (the focus pull, in PREROLL_CSS). */
 .pack-poster-motion {
@@ -1281,10 +1240,6 @@ html[data-pack-skip] .pack-poster-shade {
   opacity: 0.4;
   transition: opacity 900ms var(--ease-strong);
 }
-/* The scene has its own palm in the same place, there at once. */
-.pack-canvas[data-over] ~ .pack-page .palm {
-  display: none;
-}
 .page-body {
   min-height: 100svh;
   padding-top: calc(var(--bar-top) + 52px);
@@ -1351,7 +1306,7 @@ html[data-pack-skip] .pack-poster-shade {
 ::view-transition-new(page-bar) {
   animation-duration: 220ms;
 }
-/* Without its paper, so the sheet and its palm shade show through. */
+/* Without its paper: the sheet under it shows through. */
 html[data-turn] .pack-page[data-presence] .pack-page-bar,
 html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   background: none;
@@ -2299,78 +2254,6 @@ html[data-arriving] .project-figure img {
       translateY(calc(var(--up) * -23cqw - var(--near) * 4cqw));
   }
 }
-/* The palm's shade over the top of a page (components/pack/palm-shade.tsx). */
-.palm {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 11;
-  height: 100svh;
-  overflow: clip;
-  pointer-events: none;
-  opacity: 0.13;
-  -webkit-mask-image: linear-gradient(#000 55%, transparent);
-  mask-image: linear-gradient(#000 55%, transparent);
-}
-@media (max-width: 599px) {
-  .palm {
-    opacity: 0.11;
-    /* The phone's own status line is plain paper: the shade is gone where they meet. */
-    -webkit-mask-image: linear-gradient(transparent, #000 60px 55%, transparent);
-    mask-image: linear-gradient(transparent, #000 60px 55%, transparent);
-  }
-}
-/* Over the list it lies on the fixed bar as well. */
-.pack-stage > .palm {
-  z-index: 31;
-}
-@media (prefers-reduced-motion: reduce) {
-  .pack-stage > .palm {
-    animation: pack-fade-in-still 200ms var(--ease-strong) backwards;
-  }
-}
-.palm i {
-  position: absolute;
-  width: 0;
-  height: var(--size);
-  transform: rotate(var(--turn));
-}
-.palm i::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: var(--size);
-  height: var(--size);
-  background: url("/palm-near.webp") 0 0 / 100% 100% no-repeat;
-  transform-origin: 0 50%;
-}
-.palm i[data-far]::before {
-  background-image: url("/palm-far.webp");
-}
-@media (prefers-reduced-motion: no-preference) {
-  .palm i::before {
-    animation:
-      palm-sway 3.35s ease-in-out var(--phase) infinite alternate,
-      palm-gust 5.2s ease-in-out var(--phase) infinite alternate;
-  }
-  @keyframes palm-sway {
-    from {
-      rotate: -1.3deg;
-    }
-    to {
-      rotate: 1.1deg;
-    }
-  }
-  @keyframes palm-gust {
-    from {
-      scale: 1 0.95;
-    }
-    to {
-      scale: 1.015 1.04;
-    }
-  }
-}
-
 /* The contact form is one sheet of paper, written straight on, with another
    under it: the top one is what folds into the plane (lib/pack/message-plane.ts). */
 .letter-pad {

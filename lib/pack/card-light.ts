@@ -14,8 +14,7 @@
  */
 import { cardsCast, cardsOver, overShader } from "./cast";
 import { LIGHT } from "./key-light";
-import { leafShader, leafSpot, leafUniforms } from "./leaves";
-import { CAST, FORM, LEAVES } from "./tunables";
+import { CAST, FORM } from "./tunables";
 
 export { LIGHT };
 
@@ -69,11 +68,10 @@ export function lightByFacing(shader: Shader, self: number, shine = { value: -2 
   shader.uniforms.uCardSelf = { value: self };
   shader.uniforms.uShine = shine;
   shader.uniforms.uCardLight = cardLight;
-  Object.assign(shader.uniforms, leafUniforms);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nvarying vec2 vSetCoord;\nvarying vec3 vLeafSpot;\nvarying vec3 vCardWorld;\nuniform vec3 uLeafStage;",
+      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nvarying vec2 vSetCoord;\nvarying vec3 vCardWorld;",
     )
     .replace(
       "#include <project_vertex>",
@@ -86,16 +84,12 @@ export function lightByFacing(shader: Shader, self: number, shine = { value: -2 
       // From this point to the card's lamp: along the key light from the card's middle.
       vCardLamp = vec3( ${LIGHT.map(f).join(", ")} ) * ( ${f(FORM.lamp)} * length( modelMatrix[ 0 ].xyz ) )
         - mat3( modelMatrix ) * transformed;
-      // Under the palm like the stage behind; a card held up to be read is clear of it.
-      vec3 leafWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
-      vCardWorld = leafWorld;
-      vLeafSpot = vec3( ${leafSpot("leafWorld")}, 1.0 - smoothstep( ${f(LEAVES.clear.from)}, ${f(LEAVES.clear.to)}, leafWorld.z ) );`,
+      vCardWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nuniform float uCardLight;\nvarying vec2 vSetCoord;\nuniform float uShine;\nvarying vec3 vLeafSpot;\nvarying vec3 vCardWorld;\nuniform float uCardSelf;\nuniform float uCardsOver;" +
-        leafShader() +
+      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nuniform float uCardLight;\nvarying vec2 vSetCoord;\nuniform float uShine;\nvarying vec3 vCardWorld;\nuniform float uCardSelf;\nuniform float uCardsOver;" +
         overShader(),
     )
     .replace(
@@ -105,7 +99,6 @@ export function lightByFacing(shader: Shader, self: number, shine = { value: -2 
         float cardLit = min( max( dot( normalize( vCardNormal ), vCardLamp ), 0.0 ) / max( vCardLamp.z, 1e-4 ), 1.0 );
         float cardForm = mix( ${f(FORM.floor)}, 1.0, pow( cardLit, ${f(FORM.keen)} ) );
         gl_FragColor.rgb *= mix( 1.0, cardForm, uCardLight );
-        if ( vLeafSpot.z > 0.0 ) gl_FragColor.rgb *= 1.0 - ${f(LEAVES.onCards)} * vLeafSpot.z * leafShade( vLeafSpot.xy );
         if ( uCardsOver > 0.0 ) gl_FragColor.rgb *= 1.0 - ${f(CAST.over.dark)} * uCardsOver * cardsShade( vCardWorld, uCardSelf );
         if (uShine > -1.6 && uShine < 1.6) {
           float d = vSetCoord.x - 0.28 * vSetCoord.y - uShine;

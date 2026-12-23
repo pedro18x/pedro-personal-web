@@ -479,7 +479,7 @@ export function PagePictureFlight({
       });
     }
     // From half way there is only paper underneath. The picture's own paper
-    // goes, so it hides neither the writing nor the palm's shade.
+    // goes, so it does not hide the writing.
     const paper = 1 - (shade ? smoothstep(e, 0.6, 0.9) : smoothstep(e, 0.5, 0.86));
     f.root.style.opacity = (cover.v * paper).toFixed(3);
     f.stain.style.opacity = paper < 1 ? "1" : "0";

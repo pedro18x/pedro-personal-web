@@ -4,7 +4,7 @@ import * as THREE from "three";
 import type { CardId } from "@/lib/cards";
 import { createIllustration, HAND_PRINT, type PrintDetail } from "@/lib/pack/illustrations";
 import { textureDpr } from "@/lib/pack/layout";
-import { leafUniforms } from "@/lib/pack/leaves";
+import { printUniforms } from "@/lib/pack/print-wind";
 
 /** What each reverse draws on, in card units (504 × 704), and how finely. */
 const PATCH = {
@@ -111,7 +111,7 @@ export function PrintedDetail({
       // Every refresh at 60 Hz, every other one at 120.
       if (seconds - last < 1 / 75) return;
     } else if (animation.sways) {
-      // The wind alone is slow: as often as the stage draws its palm, at most.
+      // The wind alone is slow: as often as the stage draws it (WIND_DRAW_MS), at most.
       if (last >= 0 && (resting || seconds - last < 1 / 32)) return;
     } else {
       playing.current = undefined;
@@ -123,7 +123,7 @@ export function PrintedDetail({
     now.last = seconds;
     ctx.clearRect(0, 0, 504, 704);
     ctx.save();
-    animation.paint(ctx, seconds, leafUniforms.uLeafTime.value);
+    animation.paint(ctx, seconds, printUniforms.uPrintTime.value);
     ctx.restore();
     map.needsUpdate = true;
   });

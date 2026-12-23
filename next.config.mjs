@@ -12,7 +12,6 @@ const nextConfig = {
       "/backs/:path*",
       "/pack-:file.webp",
       "/pack-:file.avif",
-      "/palm-:file.webp",
     ].map((source) => ({
       source,
       headers: [

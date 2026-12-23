@@ -174,7 +174,7 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   else if (href === "/")
     copy.querySelectorAll<HTMLElement>(".lost-card").forEach((el) => (el.dataset.picked = ""));
   document.body.append(copy);
-  // The leaves and the kite go on from where they are.
+  // The kite goes on from where it is.
   const twins = copy.getAnimations({ subtree: true });
   const place = (a: Animation, all: Element[]) => {
     const { target, pseudoElement } = a.effect as KeyframeEffect;

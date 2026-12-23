@@ -15,10 +15,9 @@ import {
 } from "@/lib/pack/pouch-geometry";
 import { linksSettled } from "@/lib/pack/compile";
 import { lowPowerDevice } from "@/lib/pack/layout";
-import { leafShader, leafSpot, leafUniforms } from "@/lib/pack/leaves";
 import { printShader, printUniforms } from "@/lib/pack/print-wind";
 import { tearY, type Rig } from "@/lib/pack/rig";
-import { LEAVES, PACK, TEAR } from "@/lib/pack/tunables";
+import { PACK, TEAR } from "@/lib/pack/tunables";
 import { tearProgress } from "@/lib/pack/sound";
 import { followTearHand } from "@/lib/pack/tear-motion";
 import type { PouchTextures } from "./textures-hook";
@@ -267,15 +266,9 @@ ${CREASES.map(crease).join("\n")}
  * film faces (the paper's flat ambient otherwise irons the pack's volume out).
  */
 function filmPatch(shader: THREE.WebGLProgramParametersWithUniforms, back: boolean): void {
-  Object.assign(shader.uniforms, filmUniforms, leafUniforms);
+  Object.assign(shader.uniforms, filmUniforms);
   shader.fragmentShader = shader.fragmentShader
-    .replace("#include <common>", `#include <common>\n${filmShader(back)}\n${leafShader()}`)
-    .replace(
-      "#include <tonemapping_fragment>",
-      `#include <tonemapping_fragment>
-vec3 filmWorld = cameraPosition - vViewPosition * mat3( viewMatrix );
-gl_FragColor.rgb *= 1.0 - ${LEAVES.onPack.toFixed(3)} * leafShade( ${leafSpot("filmWorld")} );`,
-    )
+    .replace("#include <common>", `#include <common>\n${filmShader(back)}`)
     .replace(
       "#include <metalnessmap_fragment>",
       `#include <metalnessmap_fragment>

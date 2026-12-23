@@ -76,7 +76,6 @@ import { SoundToggle } from "./sound-toggle";
 import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
-import { PalmShade } from "./palm-shade";
 import { SceneBoundary } from "./scene-boundary";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
 
@@ -2086,9 +2085,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       });
   }, [slowLoad, showPoster]);
   // The poster never shows again once it has gone (nothing returns to
-  // "loading"): once it has hidden, and the palm behind it has given way to
-  // the scene's, its stills are dropped, and with them its layer and the
-  // decoded images. The element itself stays, hidden, as it was. Not
+  // "loading"): once it has hidden its stills are dropped, and with them its
+  // layer and the decoded images. The element itself stays, hidden, as it was. Not
   // while the opening shot's camera still runs on the still's clock
   // (`rig.preroll`, see entranceZoom): removing the still would stop that
   // clock and cut the zoom in one frame. Checked again every 700 ms.
@@ -2166,12 +2164,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           reduced motion), from the moment the HTML arrives until the live
           scene has rendered the same pose. Hidden up front for card links and
           opened sessions (see the inline script in the layout). */}
-      {!initialRoute && !posterGone && (
-        // Behind the still, the sun comes out as it does in the scene, which takes it up from there.
-        <div className="pack-poster-shade" data-shown={showPoster ? "1" : "0"}>
-          <PalmShade />
-        </div>
-      )}
       {!initialRoute && (
         <div
           ref={poster}
@@ -2247,7 +2239,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       {(showPoster || (dealt && !posterGone)) && <DealtCards shown={showPoster} />}
       {showScene && (
         <div
-          data-over={sceneOver ? "" : undefined}
           className="pack-canvas fixed inset-x-0 top-0 h-[100svh] transition-opacity duration-300 [transition-timing-function:var(--ease-strong)]"
           style={{
             opacity: sceneHidden ? 0 : 1,
@@ -2999,9 +2990,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           </ol>
         </div>
       </section>
-      {/* The stage goes and its light with it: over the list the shade is the
-          page's own (dealList crosses the one into the other). */}
-      {listDrawn && <PalmShade />}
       {process.env.NODE_ENV !== "production" &&
         entryParams.current?.get("debug") === "entrance" && <EntranceScrubber />}
       {process.env.NODE_ENV !== "production" && entryParams.current?.get("soundlab") && (

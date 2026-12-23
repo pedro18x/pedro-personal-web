@@ -10,7 +10,6 @@ import {
   workEntries,
   type TimelineEntry,
 } from "@/lib/content";
-import { PalmShade } from "./palm-shade";
 import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
@@ -322,7 +321,6 @@ export function UnfoldedPage({
       <div className="page-paper">
         <div className="page-body">
           <span className="pack-page-lip" aria-hidden="true" />
-          <PalmShade />
           <div
             className={`mx-auto max-w-[48rem] px-5 sm:px-6 ${route === "/contact" ? "pb-8" : "pb-16"}`}
           >

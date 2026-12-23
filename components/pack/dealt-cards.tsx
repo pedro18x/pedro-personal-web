@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import { cards } from "@/lib/cards";
 import { DEALT_READY_JS } from "@/lib/pack/dealt";
-import { PalmShade } from "./palm-shade";
 
 /** Only the card the link names. */
 const LINKED_CSS = `${cards
@@ -68,7 +67,6 @@ export function DealtCards({ shown }: { shown: boolean }) {
           </div>
         );
       })}
-      <PalmShade />
       {/* The server's own copy of the function: minified, it reads differently here. */}
       <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: DEALT_READY_JS }} />
     </div>

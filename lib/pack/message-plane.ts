@@ -379,7 +379,7 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
     width: `${vw}px`,
     height: `${vh}px`,
     pointerEvents: "none",
-    // Over the page and its bar, under the palm's shade.
+    // Over the page and its bar.
     zIndex: "10",
   });
 

@@ -1,5 +1,5 @@
 import type { CardId } from "../cards";
-import { LEAVES } from "./tunables";
+import { WIND } from "./tunables";
 import { LOWERED, LOWERING, RAISED_HAND } from "./raised-hand";
 
 /**
@@ -35,7 +35,7 @@ export interface PrintDetail {
 type Pen = CanvasRenderingContext2D;
 type Play = (press: PrintDetail) => {
   duration: number;
-  /** `wind` is the palm's own clock, for what it moves in the print. */
+  /** `wind` is the wind's own clock (print-wind.ts), for what it moves in the print. */
   paint: (ctx: Pen, t: number, wind: number) => void;
   /** Nothing is left of it once it has played. */
   transient?: boolean;
@@ -296,9 +296,9 @@ const NODDED = 1.6;
 
 function garden(): (ctx: Pen, bed: Bed) => void {
   const marks = brushMarks();
-  const breeze = (2 * Math.PI) / LEAVES.periods.breeze;
-  const gust = (2 * Math.PI) / LEAVES.periods.gust;
-  const flutter = (2 * Math.PI) / LEAVES.periods.flutter;
+  const breeze = (2 * Math.PI) / WIND.breeze;
+  const gust = (2 * Math.PI) / WIND.gust;
+  const flutter = (2 * Math.PI) / WIND.flutter;
   return (ctx, { age, wind, open, presses }) => {
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
