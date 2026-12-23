@@ -342,6 +342,46 @@
 html[data-pack-skip] .pack-poster {
   opacity: 0;
 }
+/* A press on the still, before there is a pack to tear (STILL_READY_JS): it
+   gives in the hand at once, and tears when it has landed. Two names, so a
+   second press moves it again. */
+@media (prefers-reduced-motion: no-preference) {
+  html[data-pack-eager="1"] .pack-poster {
+    animation: pack-give-1 560ms ease-in-out;
+  }
+  html[data-pack-eager="2"] .pack-poster {
+    animation: pack-give-2 560ms ease-in-out;
+  }
+}
+.pack-poster {
+  transform-origin: 50% calc(50% - 2.77svh);
+}
+@keyframes pack-give-1 {
+  from {
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  28% {
+    transform: rotate(-4deg) scale(1.06);
+  }
+  66% {
+    transform: rotate(1.2deg) scale(1.02);
+  }
+}
+@keyframes pack-give-2 {
+  from {
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.4, 1);
+  }
+  28% {
+    transform: rotate(-4deg) scale(1.06);
+  }
+  66% {
+    transform: rotate(1.2deg) scale(1.02);
+  }
+}
+/* It is on its way to being torn: nobody has to be told how. */
+html[data-pack-eager] .pack-invitation {
+  visibility: hidden;
+}
 /*
  * A visit that skips the pack (lib/pack/dealt.ts): the cards it starts on, as
  * pictures, where the scene will have them. The places are handPose's and

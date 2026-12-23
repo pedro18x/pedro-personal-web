@@ -217,6 +217,10 @@ export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspe
  * The line is free from then on, so the pack's two prints start here rather
  * than once the app has run (first-images.ts asks for the same files and gets
  * these; the sizes follow textureDpr).
+ *
+ * A press on the still is kept from here too (`html[data-pack-eager]`, the
+ * count of them), also before the app has run: the pack gives at once
+ * (globals.css), and opens as soon as it has landed.
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
@@ -226,6 +230,10 @@ export const STILL_READY_JS =
   "print('front'+m+'.webp');print('back'+m+'.avif')}" +
   "function go(){d.dataset.packStill='1';if(!d.dataset.packSkip)prints()}" +
   "function ok(){i.decode?i.decode().then(go,go):go()}" +
+  "addEventListener('click',function(e){" +
+  "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip||e.target.closest('a,button'))return;" +
+  "var h=innerHeight;if(Math.abs(e.clientX-innerWidth/2)<h*.25&&Math.abs(e.clientY-h*.472)<h*.33)" +
+  "d.dataset.packEager=1+(+d.dataset.packEager||0)%2});" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**

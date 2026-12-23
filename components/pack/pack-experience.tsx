@@ -278,6 +278,9 @@ const PICTURE_PLAYS_MS = 1100;
 
 const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are the cards as text.";
 
+/** How long a pack pressed before it was there waits for the opening's picture, once it has landed. */
+const EAGER_WAIT_MS = 1600;
+
 interface PackExperienceProps {
   /** Render already unfolded into this route (direct load of /work or /contact). */
   initialRoute?: DetailRoute;
@@ -1226,6 +1229,24 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       openQueued.current = false;
     }
   }, [state.phase]);
+  // So is a press on the still the page loads with (STILL_READY_JS). That one
+  // was early, so the connection is slow: the picture on the cards' reverses
+  // gets a moment more to come in, or the opening would go without it.
+  useEffect(() => {
+    const { dataset } = document.documentElement;
+    if (!dataset.packEager || state.phase === "loading" || state.phase === "arriving") return;
+    if (state.phase !== "sealed") {
+      if (state.phase !== "opening") delete dataset.packEager;
+      return;
+    }
+    const until = performance.now() + EAGER_WAIT_MS;
+    const id = setInterval(() => {
+      if (!rig.coastReady && performance.now() < until) return;
+      clearInterval(id);
+      dispatch({ type: "OPEN" });
+    }, 40);
+    return () => clearInterval(id);
+  }, [state.phase, rig]);
 
   // The moves that take away the control that had focus hand it on, so a
   // keyboard or screen-reader visitor never lands on the page's body: the
