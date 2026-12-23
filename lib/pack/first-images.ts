@@ -6,8 +6,10 @@
  * 1x desktops), the full set only 2x screens.
  * No three.js here: this runs in the first load.
  */
-import { artSrc, cards } from "@/lib/cards";
-import { textureDpr } from "./layout";
+import { artSrc, cards, reverseScene } from "@/lib/cards";
+import { loadFonts } from "./fonts";
+import { portraitCoast, textureDpr } from "./layout";
+import { refreshPeriod } from "./refresh";
 
 type Picture = HTMLImageElement | null;
 
@@ -29,7 +31,7 @@ const GIVE_UP_MS = 5000;
 const WRAPPER_MS = 60_000;
 
 /** `older` is the same picture for a browser that cannot read `src` (AVIF, before iOS 16). */
-const image = (src: string, priority: "high" | "low", older?: string) =>
+const image = (src: string, priority: "high" | "low" | "auto", older?: string) =>
   new Promise<Picture>((resolve) => {
     const img = new Image();
     img.onload = () => resolve(img);
@@ -51,11 +53,43 @@ const within = (ms: number, picture: Promise<Picture>) =>
     });
   });
 
+/** Pictures asked for before the scene that lays them down is there. */
+const ahead = new Map<string, Promise<Picture>>();
+const fetchAhead = (src: string) => {
+  if (!ahead.has(src)) ahead.set(src, image(src, "low"));
+};
+/** A picture for the scene: the one already on its way, or a request of its own. */
+export function picture(src: string): Promise<Picture> {
+  const coming = ahead.get(src);
+  ahead.delete(src);
+  return coming ?? image(src, "auto");
+}
+
+const small = () => (textureDpr() <= 1.5 ? "-m" : "");
+/** The illustration on a card's reverse. */
+export const reversePicture = (card: (typeof cards)[number]) =>
+  `${reverseScene(card)}${small()}.webp`;
+/** The open picture's print cut for this window. */
+export const coastPicture = (tall: boolean) => `/art/coast-${tall ? "tall" : "wide"}`;
+
+/** All that the first cards on the stage wait for, on a page that leads to them. */
+export function requestCards(id: string | null): void {
+  void requestFirstImages();
+  void loadFonts();
+  void refreshPeriod();
+  const card = cards.find((c) => c.id === id);
+  if (card) fetchAhead(reversePicture(card));
+  const coast = coastPicture(portraitCoast({ width: innerWidth, height: innerHeight }));
+  [`${coast}.webp`, `${coast}-wind.webp`, "/art/depth.webp", "/backs/kite.webp"].forEach(
+    fetchAhead,
+  );
+}
+
 let pending: Promise<FirstImages> | null = null;
 
 export function requestFirstImages(): Promise<FirstImages> {
   pending ??= (() => {
-    const m = textureDpr() <= 1.5 ? "-m" : "";
+    const m = small();
     const dealt = document.documentElement.hasAttribute("data-pack-skip");
     const patience = !dealt && document.querySelector(".pack-poster") ? WRAPPER_MS : GIVE_UP_MS;
     const front = image(
@@ -79,6 +113,9 @@ export function requestFirstImages(): Promise<FirstImages> {
         ),
       );
     const posters = dealt ? covers() : prints.then(covers);
+    // A linked card opens on its reverse.
+    const linked = cards.find((c) => c.id === document.documentElement.dataset.packDeal);
+    if (linked) fetchAhead(reversePicture(linked));
     return prints.then(([print, backPrint]) => ({ print, backPrint, wrapper, posters }));
   })();
   return pending;

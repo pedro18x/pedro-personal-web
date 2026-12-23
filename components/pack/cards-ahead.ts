@@ -1,5 +1,6 @@
-import type { MouseEvent } from "react";
-import { requestFirstImages } from "@/lib/pack/first-images";
+import { useRouter } from "next/navigation";
+import { useEffect, type MouseEvent } from "react";
+import { requestCards, requestFirstImages } from "@/lib/pack/first-images";
 
 export type SceneComponent = typeof import("./scene").Scene;
 let sceneModule: Promise<SceneComponent> | null = null;
@@ -40,7 +41,7 @@ const MOVES = ["pointermove", "pointerdown", "touchmove", "wheel", "scroll", "ke
  * never in the way of a scroll or of typing. "Back to the cards" used to start
  * from nothing. Never on a visitor who asked the browser to save data.
  */
-export function fetchCardsAhead(setOut?: () => void): () => void {
+export function fetchCardsAhead(setOut?: () => void, also?: () => void): () => void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return () => {};
   const whenIdle = (run: () => void) => {
@@ -58,6 +59,7 @@ export function fetchCardsAhead(setOut?: () => void): () => void {
   const fetchNow = () => {
     if (!hasWebGL()) return;
     requestFirstImages();
+    also?.();
     loadScene().then(
       () => {
         if (left || !setOut) return;
@@ -78,19 +80,47 @@ export function fetchCardsAhead(setOut?: () => void): () => void {
   };
 }
 
-/** The page left behind holds this long at most once the stage is there: after that the loader shows. */
-const CARRY_MS = 1200;
-/** And this long for the stage itself, on a connection that keeps the link waiting. */
-const CROSS_MS = 6000;
+/**
+ * The same behind a page of its own (the kite's two, the 404) whose links lead
+ * to the cards through the app: the stage itself as well, and what the card
+ * under `href` shows. A hand on its way to such a link has them fetched at once.
+ */
+export function useCardsAhead(href: string | null): void {
+  const router = useRouter();
+  useEffect(() => {
+    if (href === null || !hasWebGL()) return;
+    const fetchFor = (to: string) => {
+      const [, name, value] = /[?&](card|return)=(\w+)/.exec(to) ?? [];
+      void loadScene().catch(() => {});
+      requestCards(name === "return" ? "interests" : (value ?? null));
+      router.prefetch(to);
+    };
+    const reach = (e: Event) => {
+      const to = (e.target as Element).closest?.('a[href^="/?"]')?.getAttribute("href");
+      if (to) fetchFor(to);
+    };
+    const ways = ["pointerover", "pointerdown", "focusin"];
+    ways.forEach((type) => window.addEventListener(type, reach));
+    const stop = fetchCardsAhead(undefined, () => fetchFor(href));
+    return () => {
+      stop();
+      ways.forEach((type) => window.removeEventListener(type, reach));
+    };
+  }, [href, router]);
+}
+
+/** The page left behind holds this long at most for the stage: after that the loader shows. */
+const CARRY_MS = 12_000;
 
 /**
  * A link inside the app from a page of its own (the kite's two, the 404) to the cards.
  * On a whole page load the root layout reads off the address that the sealed
  * pack is not next; here the link says it, or the pack shows for a moment.
  *
- * The scene needs half a second to draw its first card. The page that leaves
- * holds the place for it: its controls go at once, its picture settles, and it
- * gives way when the cards are there. The page is never empty.
+ * The scene needs a third of a second to draw its first card, and a slow phone
+ * a whole one. The page that leaves holds the place for it: its controls go at
+ * once, its picture is picked up, and it gives way when the cards are there.
+ * The page is never empty.
  */
 export function towardCards(e: MouseEvent<HTMLElement>) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -132,20 +162,17 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   // Two halves held together part again: one card goes back in the pack.
   const whole = copy.querySelector<HTMLElement>('.bay[data-open="true"]');
   if (whole?.offsetWidth) whole.dataset.open = "false";
-  let until = performance.now() + CROSS_MS;
-  let there = false;
+  const until = performance.now() + CARRY_MS;
   const wait = () => {
-    const stage = document.querySelector<HTMLElement>(".pack-stage");
-    if (stage && !there) {
-      there = true;
-      until = performance.now() + CARRY_MS;
-    }
-    const { phase } = stage?.dataset ?? {};
-    if ((!phase || phase === "loading") && performance.now() < until)
-      return requestAnimationFrame(wait);
-    copy.dataset.over = "";
-    // The kite's print goes round with its card first (CarriedPrint).
-    setTimeout(() => copy.remove(), copy.classList.contains("sunset") ? 1600 : 600);
+    const { phase } = document.querySelector<HTMLElement>(".pack-stage")?.dataset ?? {};
+    // Set out by the choreographer, and one frame on from there drawn.
+    const early = phase !== "fallback" && !("laid" in copy.dataset);
+    if (early && performance.now() < until) return requestAnimationFrame(wait);
+    requestAnimationFrame(() => {
+      copy.dataset.over = "";
+      // The kite's print goes round with its card first (CarriedPrint).
+      setTimeout(() => copy.remove(), early ? 280 : copy.classList.contains("sunset") ? 1600 : 600);
+    });
   };
   wait();
 }

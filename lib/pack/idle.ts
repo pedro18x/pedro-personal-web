@@ -20,3 +20,24 @@ export const idle = () =>
     });
     setTimeout(finish, 400);
   });
+
+/** What a run of draws may take of one frame while somebody waits for all of them. */
+const RUN_MS = 12;
+
+/**
+ * The rest between two draws. In a `hurry` (the visitor is waiting for the
+ * last of them, and nothing on the page is moving that they could hold up)
+ * there is none until a frame's worth is done, instead of a frame for each.
+ */
+export function rests(hurry: boolean): () => Promise<void> {
+  if (!hurry) return idle;
+  let since = performance.now();
+  return async () => {
+    if (performance.now() - since < RUN_MS) return;
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => setTimeout(resolve, 0));
+      setTimeout(resolve, 100);
+    });
+    since = performance.now();
+  };
+}

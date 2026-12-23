@@ -588,12 +588,12 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   opacity: 0;
 }
 .page-carry :is(.bay-actions, .flight-tools, .flight-invitation),
-.page-carry.postcard .page-bar > :last-child {
+.page-carry.postcard[data-over] .page-bar > :last-child {
   animation: page-carry-out 120ms ease-out forwards;
 }
 @media (prefers-reduced-motion: no-preference) {
   .page-carry :is(.bay, .flight-print) {
-    animation: page-carry-settle 1300ms var(--ease-strong) forwards;
+    animation: page-carry-lift 1500ms cubic-bezier(0.2, 0.65, 0.3, 1) forwards;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -647,8 +647,10 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
       translate 520ms cubic-bezier(0.5, 0, 0.9, 0.55),
       rotate 520ms cubic-bezier(0.5, 0, 0.9, 0.55);
   }
+  /* Its menu goes once the paper over the stage's own is clear. */
   .page-carry:is(.sunset[data-lifted], .postcard[data-over]) .page-bar {
     visibility: hidden;
+    transition: visibility 0s 260ms;
   }
   .page-carry:is(.sunset[data-lifted], .postcard[data-over]) .palm {
     opacity: 0;
@@ -670,10 +672,11 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     opacity: 0;
   }
 }
-/* Down, not smaller: the kite's string runs off the window's edge. */
-@keyframes page-carry-settle {
+/* Picked up. Larger, never smaller: the kite's string runs off the window's edge. */
+@keyframes page-carry-lift {
   to {
-    translate: 0 10px;
+    translate: 0 -6px;
+    scale: 1.035;
   }
 }
 /* From the 404 the picked card starts out of the pack at once. The scene then
@@ -694,7 +697,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   .page-carry.lost[data-over] .page-bar {
     visibility: hidden;
   }
-  .page-carry.lost[data-over] .lost-card {
+  .page-carry.lost[data-laid] .lost-card {
     animation-play-state: paused;
   }
   .page-carry.lost[data-over] .lost-cards {
@@ -721,9 +724,13 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   opacity: 0.001 !important;
   transition: none;
 }
-/* The cards are drawn whole under it. */
+/* The cards are drawn whole under it, and the menu is the same one: it does not
+   fade in again. (No "animation: none": it would play when the page is gone.) */
 body:has(.page-carry) .pack-canvas {
   transition: none;
+}
+body:has(.page-carry) .pack-status {
+  animation-duration: 1ms;
 }
 /* It stands in for the loader too, unless the cards take longer. */
 body:has(.page-carry:not([data-over])) .pack-dealing {

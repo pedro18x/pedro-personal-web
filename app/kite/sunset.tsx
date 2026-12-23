@@ -7,7 +7,7 @@ import { PageLinks } from "@/components/pack/collection-tools";
 import { PalmShade } from "@/components/pack/palm-shade";
 import { SoundToggle } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
-import { fetchCardsAhead, towardCards } from "@/components/pack/cards-ahead";
+import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
 import { soundEnabled, setSoundEnabled, unlockSound, playHit, SOUND } from "@/lib/pack/sound";
 import { Wind } from "./wind";
 import { MIX } from "@/lib/pack/sound-levels";
@@ -23,7 +23,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   useEffect(() => {
     setSound(soundEnabled());
   }, []);
-  useEffect(() => fetchCardsAhead(), []);
+  useCardsAhead("/?return=kite");
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => setNotice(false), 2600);

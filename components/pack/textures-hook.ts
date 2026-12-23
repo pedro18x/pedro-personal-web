@@ -3,14 +3,22 @@
 import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { idle } from "@/lib/pack/idle";
-import { artSrc, cards, reverseScene } from "@/lib/cards";
+import { loadFonts } from "@/lib/pack/fonts";
+import { idle, rests } from "@/lib/pack/idle";
+import { refreshPeriod } from "@/lib/pack/refresh";
+import { artSrc, cards } from "@/lib/cards";
 import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
 import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
 import { ArtLoop } from "./art-loop";
 import { readyScratch } from "./picture-wipe";
 import { coastUniforms } from "@/lib/pack/coast-wind";
-import { requestFirstImages } from "@/lib/pack/first-images";
+import {
+  coastPicture,
+  picture,
+  requestCards,
+  requestFirstImages,
+  reversePicture,
+} from "@/lib/pack/first-images";
 import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
 import { inksUnderLight, PAGE_PICTURE } from "@/lib/pack/page-picture";
@@ -21,7 +29,6 @@ import {
   drawCardFront,
   drawFinishMasks,
   drawPouch,
-  loadFonts,
   pouchAlpha,
   type PouchPrint,
 } from "@/lib/pack/textures";
@@ -79,30 +86,6 @@ export interface PackTextures {
   pouch: PouchTextures | null;
   cards: CardTextures | null;
 }
-
-/**
- * The screen's refresh period in ms, from the gaps in a short run of frames.
- * A busy frame only ever makes a gap longer, so the period is near the
- * shortest; the lower quartile keeps one stray short gap from deciding it.
- * Infinity if no frames come (a background tab).
- */
-const refreshPeriod = () =>
-  new Promise<number>((resolve) => {
-    const gaps: number[] = [];
-    let last = 0;
-    const done = () => {
-      gaps.sort((x, y) => x - y);
-      resolve(gaps.length ? gaps[Math.floor(gaps.length / 4)] : Infinity);
-    };
-    const tick = (now: number) => {
-      if (last) gaps.push(now - last);
-      last = now;
-      if (gaps.length < 10) requestAnimationFrame(tick);
-      else done();
-    };
-    requestAnimationFrame(tick);
-    setTimeout(done, 500);
-  });
 
 /** What the kite's page waits at most for the picture on the card it goes back to. */
 const SOUVENIR_WAIT_MS = 300;
@@ -174,13 +157,9 @@ export function usePackTextures(
       return t;
     };
     const period = refreshPeriod();
-    const image = (src: string) =>
-      new Promise<HTMLImageElement | null>((resolve) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = src;
-      });
+    // Nothing but the cards is waited for: a link to one of them, the hand come back to.
+    const awaited = mayDraw.current && under === null;
+    if (souvenir) requestCards("interests");
     (async () => {
       // Stage one: the pack's skin, drawn and uploaded before anything else.
       // The prints start loading alongside the scene module.
@@ -238,12 +217,12 @@ export function usePackTextures(
         const tall = portraitCoast(store.getState().size);
         if (!print || tall === wantedPortrait) return;
         wantedPortrait = tall;
-        const name = `/art/coast-${tall ? "tall" : "wide"}`;
-        const [picture, wind] = await Promise.all([
-          image(`${name}.webp`),
-          image(`${name}-wind.webp`),
+        const name = coastPicture(tall);
+        const [sea, wind] = await Promise.all([
+          picture(`${name}.webp`),
+          picture(`${name}-wind.webp`),
         ]);
-        if (!alive || !picture || tall !== wantedPortrait) return;
+        if (!alive || !sea || tall !== wantedPortrait) return;
         // Where its wind blows (lib/pack/coast-wind.ts). Without it the picture stands still.
         coastUniforms.uCoastMap.value?.dispose();
         coastUniforms.uCoastMap.value = null;
@@ -254,7 +233,7 @@ export function usePackTextures(
           map.needsUpdate = true;
           coastUniforms.uCoastMap.value = map;
         }
-        layCoast(picture);
+        layCoast(sea);
         finer.name = "";
         refine.current?.();
       };
@@ -283,12 +262,12 @@ export function usePackTextures(
       };
       refine.current = () => {
         if (fine.current === "no" || !coast) return;
-        const name = `/art/coast-${wantedPortrait ? "tall" : "wide"}-fine.avif`;
+        const name = `${coastPicture(!!wantedPortrait)}-fine.avif`;
         if (finer.name !== name)
           Object.assign(finer, {
             name,
             laid: false,
-            print: image(name).then(async (img) => {
+            print: picture(name).then(async (img) => {
               await img?.decode().catch(() => {});
               return img;
             }),
@@ -315,12 +294,12 @@ export function usePackTextures(
         });
       resume.current = null;
       if (!alive) return;
-      const small = dpr <= 1.5 ? "-m" : "";
-      image("/art/depth.webp").then((map) => {
+      const rest = rests(awaited);
+      picture("/art/depth.webp").then((map) => {
         if (!alive || !map) return;
         depth = setArtDepth(map, gl, invalidate);
       });
-      image("/backs/kite.webp").then((sail) => {
+      picture("/backs/kite.webp").then((sail) => {
         if (!alive || !sail) return;
         kite = new THREE.Texture(sail);
         kite.colorSpace = THREE.SRGBColorSpace;
@@ -333,7 +312,7 @@ export function usePackTextures(
           invalidate();
         }
       });
-      await idle();
+      await rest();
       if (!alive) return;
       const fronts: THREE.CanvasTexture[] = [];
       const backs: THREE.CanvasTexture[] = [];
@@ -355,7 +334,7 @@ export function usePackTextures(
       // five, drawn and uploaded once (about 12 MB of GPU memory each at 2x).
       const blank = made(wrap(drawCardBack(cards[0], fonts, dpr, true)));
       blanks.push(blank);
-      await idle();
+      await rest();
       if (!alive) return bail();
       // Text, links and both calendar ranges are immediately usable. The
       // decorative scene is shared between ranges and never gates a turn.
@@ -371,8 +350,8 @@ export function usePackTextures(
         const card = cards[index];
         // The page's header picture with it: the print turns into it (page-picture).
         if (card.detailRoute)
-          void image(PAGE_PICTURE[card.detailRoute].src).then((img) => img && readyScratch(img));
-        return image(`${reverseScene(card)}${small}.webp`).then((img) => {
+          void picture(PAGE_PICTURE[card.detailRoute].src).then((img) => img && readyScratch(img));
+        return picture(reversePicture(card)).then((img) => {
           if (!alive || !img) return;
           for (const t of [backs[index], backsEarlier[index]]) {
             if (!t) continue;
@@ -389,10 +368,10 @@ export function usePackTextures(
       };
       for (const c of cards) {
         fronts.push(made(wrap(drawCardFront(c, fonts, dpr))));
-        await idle();
+        await rest();
         if (!alive) return bail();
         backs.push(reverse(c));
-        await idle();
+        await rest();
         if (!alive) return bail();
         backsEarlier.push(c.id === "github" && github ? reverse(c, 1) : null);
         if (c !== cards[0]) blanks.push(blank);
@@ -408,7 +387,7 @@ export function usePackTextures(
           emboss: m.emboss ? wrap(m.emboss, false) : null,
           clearcoat: m.clearcoat ? wrap(m.clearcoat, false) : null,
         });
-        await idle();
+        await rest();
         if (!alive) return bail();
       }
       // From a page a card shows its reverse from the first frame: it comes

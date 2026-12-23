@@ -49,6 +49,8 @@ export function CarriedPrint({ rig }: { rig: Rig }) {
       if (other && left) {
         other.style.left = `${left.left}px`;
         other.style.top = `${left.top}px`;
+        other.style.scale = `${left.width / w}`;
+        other.style.transformOrigin = "0 0";
       }
       el.dataset.held = "";
       print.current = { el, w, h };

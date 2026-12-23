@@ -1745,6 +1745,9 @@ export function Choreographer({
     moving.current = timeline;
     // Make sure the first frame after a change renders even with zero-length tweens.
     invalidate();
+    // The page left behind waits for that frame: until now the pack was set out.
+    if (from?.phase === "loading")
+      document.querySelector<HTMLElement>(".page-carry")?.setAttribute("data-laid", "");
     return () => {
       timeline.kill();
       score.kill();

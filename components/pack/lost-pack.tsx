@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { cards } from "@/lib/cards";
-import { fetchCardsAhead, towardCards } from "./cards-ahead";
+import { towardCards, useCardsAhead } from "./cards-ahead";
 
 /**
  * The pack at the foot of the 404 page, with the five cards coming out of it;
@@ -13,7 +13,7 @@ import { fetchCardsAhead, towardCards } from "./cards-ahead";
 export function LostPack() {
   const box = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
-  useEffect(() => fetchCardsAhead(), []);
+  useCardsAhead("/?card=interests");
 
   useEffect(() => {
     let gone = false;
