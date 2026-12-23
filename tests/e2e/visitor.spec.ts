@@ -9,11 +9,10 @@ test("an open card keeps its playback controls together and the list stays acces
   await expect(header.getByRole("button")).toHaveCount(2);
   await expect(header.getByRole("button", { name: "Pause artwork" })).toBeVisible();
   await expect(header.getByRole("button", { name: "Sound" })).toBeVisible();
-  await expect(header.getByRole("link")).toHaveCount(0);
+  await expect(header.getByRole("link")).toHaveText(["Work", "Write to me"]);
   await expect(page.locator(".pack-backdrop")).toHaveCSS("opacity", "0");
   const closingLine = "That last one got a little out of hand.";
   await expect(page.getByRole("status")).toContainText(closingLine);
-  await expect(page.getByRole("link", { name: /Write to me/ })).toHaveCount(0);
   // The SSR collection stays in the document, but none of its hidden links takes focus.
   expect(
     await page
@@ -149,7 +148,7 @@ test("the sealed pack sleeps and the hand shares one loop until pickup", async (
   await expect(page.locator('main[data-phase="sealed"][data-textures="ready"]')).toBeVisible({
     timeout: 30000,
   });
-  await expect(page.locator(".pack-status a")).toHaveCount(0);
+  await expect(page.locator(".pack-status a")).toHaveText(["Work", "Write to me"]);
   expect([...media]).toEqual([]);
   await page.getByRole("button", { name: "Open the pack" }).click();
   await expect(page.locator('main[data-phase="hand"]')).toBeVisible({ timeout: 15000 });
@@ -170,7 +169,8 @@ test("a paper visit loads no hidden scene and returns to its own card", async ({
   const art: string[] = [];
   page.on("request", (request) => {
     const path = new URL(request.url()).pathname;
-    if (/^\/(pack-|backs\/)|\.(mp4|webm)$/.test(path)) art.push(path);
+    // pack-rest is this website's own picture among the projects.
+    if (/^\/(pack-(?!rest)|backs\/)|\.(mp4|webm)$/.test(path)) art.push(path);
   });
   await page.goto("/work");
   await page.getByRole("link", { name: "Projects", exact: true }).click();
@@ -235,7 +235,10 @@ test("copy email works on the first tap after leaving Work", async ({ page }) =>
     });
   });
   await page.goto("/work");
-  await page.getByRole("link", { name: /Write to me/ }).click();
+  await page
+    .getByRole("link", { name: /Write to me/ })
+    .last()
+    .click();
   await page.getByRole("button", { name: "Copy email address" }).click();
   await expect(page.getByText("Email copied")).toBeVisible();
   const email = await page.locator('a[href^="mailto:"]').innerText();
@@ -290,14 +293,14 @@ test("a slow kite does not block the first printed card or a returning hand", as
   }
 });
 
-test("only the sound control appears beside the signature while the pack loads", async ({
+test("the pages and the sound control stand beside the signature while the pack loads", async ({
   page,
 }) => {
   await page.route("**/pack-print-front*.webp", () => {});
   await page.goto("/", { waitUntil: "domcontentloaded" });
   const header = page.locator(".pack-status");
   await expect(header.getByRole("button", { name: "Sound" })).toBeInViewport();
-  await expect(header.locator("a")).toHaveCount(0);
+  await expect(header.locator("a")).toHaveText(["Work", "Write to me"]);
 });
 
 test("the fan deals into the list and returns to the same hand after scrolling", async ({
@@ -312,7 +315,7 @@ test("the fan deals into the list and returns to the same hand after scrolling",
   const scene = page.locator(".pack-canvas");
   const signature = page.locator(".pack-status [data-identity]");
   await expect(trigger).toBeVisible({ timeout: 30000 });
-  await expect(page.locator(".pack-status a")).toHaveCount(0);
+  await expect(page.locator(".pack-status a")).toHaveText(["Work", "Write to me"]);
   await expect(backdrop).toHaveCSS("opacity", "1");
   const headerPosition = await signature.boundingBox();
   const hasDeal = () =>
@@ -347,7 +350,8 @@ test("the fan deals into the list and returns to the same hand after scrolling",
     window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }),
   );
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
-  expect(await signature.boundingBox()).toEqual(headerPosition);
+  // The bar tucks up as the list scrolls, as on the pages.
+  expect((await signature.boundingBox())?.x).toBe(headerPosition?.x);
   const back = page.getByRole("button", { name: "Back to the cards" });
   if (isMobile) await back.tap();
   else {

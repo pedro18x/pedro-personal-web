@@ -799,8 +799,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   };
   /**
    * A click that brings other words under the mouse: they neither light up nor
-   * take a click until the mouse moves, so a second click never undoes the
-   * first. Only the mouse rests anywhere; a finger's next tap is always meant.
+   * take a click until the mouse moves, a key is pressed or a moment has gone
+   * by, so a double click never undoes itself. Only the mouse rests anywhere;
+   * a finger's next tap is always meant.
    */
   const restMouse = useCallback(() => {
     if (lastInput.current === "pointer" && lastPress.current.mouse && stage.current)
@@ -1272,6 +1273,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // A shortcut held with Control, Alt or Meta is not keyboard use: the
       // browser draws no ring for it either.
       if (e.ctrlKey || e.altKey || e.metaKey) return;
+      delete stage.current?.dataset.mouseRests;
       // A control focused by a click shows its ring from this key on, so the
       // ring was never on screen: a row this key swaps leaves without it.
       const ringShown =

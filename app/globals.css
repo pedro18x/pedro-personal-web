@@ -1169,10 +1169,17 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   animation-delay: 45ms;
 }
 /* What has just come under a mouse that has not moved since its click takes
-   neither the light nor the next click (restMouse in pack-experience). */
-[data-mouse-rests] .pack-hand-actions button,
-[data-mouse-rests] .pack-links a {
-  pointer-events: none;
+   neither the light nor the next click (restMouse in pack-experience). Only
+   for a moment: later a click in the same spot is meant. */
+[data-mouse-rests] .pack-hand-actions,
+[data-mouse-rests] .pack-links {
+  animation: pack-mouse-rests 1.2s step-end;
+}
+@keyframes pack-mouse-rests {
+  from,
+  to {
+    pointer-events: none;
+  }
 }
 .pack-pill svg {
   flex: none;
