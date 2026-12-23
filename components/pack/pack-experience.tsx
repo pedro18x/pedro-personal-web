@@ -1695,13 +1695,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     (sheet ? buried : screen.phase === "unfolded" || presence === "leaving");
   // On a phone the arrow pills stand in the same place in the hand and on an
   // open card, so between those two they carry over; anywhere else they fade
-  // in with their row. Decided as a phase begins and reset while the controls
-  // are hidden, never on a pill already shown: a fade added there would blink it.
+  // in with their row, also when a finger pulled the card down over them.
+  // Decided as a phase begins and reset while the controls are hidden, never on a pill already shown: a fade added there would blink it.
   const [rowEntry, setRowEntry] = useState({ phase: state.phase, carry: false });
   if (rowEntry.phase !== state.phase) {
     const swap =
       (rowEntry.phase === "hand" && state.phase === "inspecting") ||
-      (rowEntry.phase === "inspecting" && state.phase === "hand");
+      (rowEntry.phase === "inspecting" && state.phase === "hand" && state.via !== "gesture");
     setRowEntry({ phase: state.phase, carry: narrow && swap && !hudHidden && !listLeaving });
   } else if (rowEntry.carry && hudHidden) {
     setRowEntry({ phase: state.phase, carry: false });
@@ -1841,7 +1841,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // Above a phone's width the other cards rise from the tray, over the place
     // these rows take: the rows (and the hint, a commit later) come up behind
     // them, not under them.
-    if (state.phase !== "hand" || narrow || reducedMotion || rowsBy < Infinity) risenAt.current = 0;
+    // A card a finger pulled down lies over the place on a phone too.
+    const covered = !narrow || host.hasAttribute("data-pulled");
+    if (state.phase !== "hand" || !covered || reducedMotion || rowsBy < Infinity)
+      risenAt.current = 0;
     else if (left.some((r) => r.el.dataset.row === "inspect")) risenAt.current = now + RISEN_MS;
     const wait = Math.max(listWait, risenAt.current - now, holdMs - youngest);
     if (wait > 0 || rowsBy < Infinity)

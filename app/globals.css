@@ -2604,14 +2604,18 @@ html[data-arriving] .project-figure img {
 .pack-hud .postcard-link {
   margin-block: -11px;
 }
-/* A finger is pulling the open card down over these words. */
+/* A finger is pulling the open card down over these words and controls. Let go
+   early, they come back once the card is up off them again. */
 .pack-hint,
 .pack-draw-hint,
-.pack-calendar-range {
-  transition: opacity 160ms ease-out;
+.pack-calendar-range,
+.pack-inspect-controls {
+  transition: opacity 180ms ease-out 120ms;
 }
-.pack-stage[data-pulled] :is(.pack-hint, .pack-draw-hint, .pack-calendar-range) {
+.pack-stage[data-pulled]
+  :is(.pack-hint, .pack-draw-hint, .pack-calendar-range, .pack-inspect-controls) {
   opacity: 0;
+  transition: opacity 110ms ease-out;
 }
 @media (prefers-reduced-motion: no-preference) {
   /* Let the kite round the edge before its invitation appears. */
