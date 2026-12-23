@@ -396,7 +396,6 @@ export function UnfoldedPage({
                     <Section label="Projects">
                       {projects.map((item) => (
                         <article key={item.name} className="project-entry">
-                          <ProjectFigure kind={item.art} />
                           <div className={ENTRY_GRID}>
                             <Meta>
                               {item.tags.map((tag, k) => (
@@ -406,28 +405,29 @@ export function UnfoldedPage({
                                 </span>
                               ))}
                             </Meta>
-                            <div>
-                              <h3 className="text-[22px] font-medium leading-[1.3] tracking-[-0.03em]">
-                                <a
-                                  className="project-link"
-                                  href={item.url}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                            <h3 className="text-[22px] font-medium leading-[1.3] tracking-[-0.03em]">
+                              <a
+                                className="project-link"
+                                href={item.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                              >
+                                {item.name}
+                                <span
+                                  aria-hidden="true"
+                                  className="ml-1.5 text-[0.8em] text-[#5f635e]"
                                 >
-                                  {item.name}
-                                  <span
-                                    aria-hidden="true"
-                                    className="ml-1.5 text-[0.8em] text-[#5f635e]"
-                                  >
-                                    ↗
-                                  </span>
-                                  <span className="sr-only"> (opens in a new tab)</span>
-                                </a>
-                              </h3>
-                              <p className="mt-1.5 text-balance text-[16px] leading-[1.55] text-[#4d524c]">
-                                {item.description}
-                              </p>
-                            </div>
+                                  ↗
+                                </span>
+                                <span className="sr-only"> (opens in a new tab)</span>
+                              </a>
+                            </h3>
+                          </div>
+                          <ProjectFigure kind={item.art} />
+                          <div className={ENTRY_GRID}>
+                            <p className="text-balance text-[16px] leading-[1.55] text-[#4d524c] sm:col-start-2">
+                              {item.description}
+                            </p>
                           </div>
                         </article>
                       ))}
