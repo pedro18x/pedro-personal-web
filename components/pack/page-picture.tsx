@@ -54,8 +54,8 @@ interface Flight {
 
 interface Words {
   root: HTMLElement;
-  /** Each piece of the page, and whether it stands right beside the header's picture. */
-  blocks: { el: HTMLElement; box: DOMRect; beside: boolean }[];
+  /** Each piece of the page, and since when the picture is past it for good (ms). */
+  blocks: { el: HTMLElement; box: DOMRect; since: number | null }[];
   from: DOMRect;
   /** The header, for the line the picture comes to stand on. */
   line: HTMLElement | null;
@@ -80,8 +80,28 @@ const apart = (a: Edges, b: Edges) =>
 
 type Edges = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
-/** Writing this close to the picture's place waits for it to land: it would be passed over again. */
-const BESIDE = 28;
+/** The left end and the top of the header's picture are loose strokes (their share of it): writing reads through those. */
+const LOOSE = { left: 0.2, top: 0.14 };
+/** Writing comes in over this once the picture is past it, and the page under the intro this long after the intro (ms). */
+const WORDS_IN = 150;
+const BODY_AFTER = 45;
+/** It starts while this much of the picture is still over it: that is gone before there is anything to read (px). */
+const PASSING = 10;
+/** How near the picture still comes to `box` on its way from `now` to `end`. */
+const nearest = (box: Edges, now: Edges, end: Edges) => {
+  let near = Infinity;
+  for (let k = 0; k <= 1; k += 0.1)
+    near = Math.min(
+      near,
+      apart(box, {
+        left: lerp(now.left, end.left, k),
+        right: lerp(now.right, end.right, k),
+        top: lerp(now.top, end.top, k),
+        bottom: lerp(now.bottom, end.bottom, k),
+      }),
+    );
+  return near;
+};
 
 /** The title, the intro, the links and the page under them, each to come in by itself. */
 function pageWords(from: DOMRect): Words | null {
@@ -95,8 +115,7 @@ function pageWords(from: DOMRect): Words | null {
     // The writing itself, not its column: a short title is clear long before.
     const range = document.createRange();
     range.selectNodeContents(el);
-    const box = range.getBoundingClientRect();
-    return { el, box, beside: apart(box, from) < BESIDE };
+    return { el, box: range.getBoundingClientRect(), since: null };
   });
   return { root, blocks, from, line: root.querySelector<HTMLElement>(".paper-intro") };
 }
@@ -194,7 +213,16 @@ export function PagePictureFlight({
     f.header.style.visibility = "";
     if (f.words) {
       const { root, blocks, line } = f.words;
-      for (const el of [root, ...blocks.map((b) => b.el)]) el.style.opacity = "";
+      for (const el of [root, ...blocks.map((b) => b.el)]) {
+        const from = +el.style.opacity;
+        el.style.opacity = "";
+        // What has only begun to come in goes on by itself.
+        if (from < 1)
+          el.animate([{ opacity: from }, { opacity: 1 }], {
+            duration: (1 - from) * WORDS_IN,
+            easing: "ease-out",
+          });
+      }
       line?.style.removeProperty("border-color");
     }
     f.root.remove();
@@ -426,18 +454,29 @@ export function PagePictureFlight({
       const px = (quad[2] - quad[0]) / (width * unit);
       const py = (quad[7] - quad[1]) / (height * unit);
       const r = quad[2] - right * px;
-      // Its left end is loose strokes by then: writing reads through those.
-      const l = lerp(quad[0] + left * px, r, 0.14 * open);
-      const t = quad[1] + top * py;
+      const l = lerp(quad[0] + left * px, r, LOOSE.left * open);
       const b = quad[7] - bottom * py;
+      const t = lerp(quad[1] + top * py, b, LOOSE.top * open);
       const scrolled = to.top - from.top;
-      const home = smoothstep(e, 0.92, 0.995);
       if (line) line.style.borderColor = `rgb(173 181 174 / ${smoothstep(e, 0.8, 1).toFixed(3)})`;
       const now = { left: l, right: r, top: t - scrolled, bottom: b - scrolled };
-      for (const { el, box, beside } of blocks) {
-        const clear = beside ? 0 : smoothstep(apart(box, now), -8, 6);
-        el.style.opacity = Math.max(home, clear).toFixed(3);
-      }
+      const end = {
+        left: lerp(from.left, from.right, LOOSE.left),
+        right: from.right,
+        top: lerp(from.top, from.bottom, LOOSE.top),
+        bottom: from.bottom,
+      };
+      const time = performance.now();
+      blocks.forEach((block, i) => {
+        // Once, when nothing of the picture is to cross it any more, and in the order it reads.
+        const before = i
+          ? (blocks[Math.min(i, 2) - 1].since ?? Infinity) + (i > 1 ? BODY_AFTER : 0)
+          : 0;
+        if (e > 0.4 && time >= before && nearest(block.box, now, end) > -PASSING)
+          block.since ??= time;
+        const shown = block.since === null ? 0 : (time - block.since) / WORDS_IN;
+        block.el.style.opacity = smoothstep(shown, 0, 1).toFixed(3);
+      });
     }
     // From half way there is only paper underneath. The picture's own paper
     // goes, so it hides neither the writing nor the palm's shade.
