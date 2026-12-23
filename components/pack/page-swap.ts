@@ -12,6 +12,8 @@ export interface PageLeave {
   head: { bottom: number; left: number; width: number; tall: number } | null;
   frame: HTMLElement;
   view: HTMLElement | null;
+  /** When the words started to go: the next page's drawing comes out of the wait. */
+  at: number;
   /** 1 toward a page further right in the bar, -1 toward one further left. */
   dir: 1 | -1;
   pace: "press" | "key" | "still";
@@ -75,7 +77,10 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
   frame.className = "page-ghost";
   frame.inert = true;
   frame.setAttribute("aria-hidden", "true");
-  frame.append(copy);
+  // As tall as the window, however long the page is.
+  const sheet = document.createElement("div");
+  sheet.append(copy);
+  frame.append(sheet);
   page.append(frame);
   // The sheet may still be on its way up: the frame moves with it.
   const base = frame.getBoundingClientRect();
@@ -92,20 +97,36 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     copy.style.top = `${box.top - base.top + off}px`;
   }
   if (ghost.header) ghost.header.style.borderColor = "transparent";
+  const seen = line && view && line.bottom > 80;
+  const bar = page.querySelector<HTMLElement>(".page-bar");
+  if (!seen && bar) {
+    // The window is about to jump to the top. Safari has the bar and a long
+    // page's words a frame late after that: a bar of the copy's own holds the
+    // place, and the words go as one sheet the size of the window.
+    const at = bar.getBoundingClientRect();
+    const spare = bar.cloneNode(true) as HTMLElement;
+    Object.assign(spare.style, {
+      position: "absolute",
+      top: `${at.top - base.top}px`,
+      left: `${at.left - base.left}px`,
+      width: `${at.width}px`,
+    });
+    frame.append(spare);
+  }
   const { out, shift } = PACE[pace];
-  for (const el of ghost.text)
+  for (const el of seen ? ghost.text : [sheet])
     el.animate([{}, { opacity: 0, transform: `translateX(${-dir * shift}px)` }], {
       duration: out,
       easing: "ease-out",
       fill: "forwards",
     });
   return {
-    head:
-      line && view && line.bottom > 80
-        ? { bottom: line.bottom, left: line.left, width: line.width, tall: view.offsetHeight }
-        : null,
+    head: seen
+      ? { bottom: line.bottom, left: line.left, width: line.width, tall: view.offsetHeight }
+      : null,
     frame,
     view: ghost.view,
+    at: performance.now(),
     dir,
     pace,
   } satisfies PageLeave;
@@ -113,8 +134,9 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
 
 /** The next page's words, drawn under the copy and scrolled to their start, come in. */
 export function enterPage(words: HTMLElement, leave: PageLeave) {
-  const { frame, head, dir, pace } = leave;
-  const { in: duration, wait, picture, shift } = PACE[pace];
+  const { frame, head, at, dir, pace } = leave;
+  const { in: duration, picture, shift } = PACE[pace];
+  const wait = Math.max(0, PACE[pace].wait - (performance.now() - at));
   const { header, view, text } = parts(words);
   const comes = (el: Element, over = duration) =>
     el.animate([{ opacity: 0, transform: `translateX(${dir * shift}px)` }, {}], {
@@ -128,7 +150,6 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
   if (!header || !view || !leave.view || !head) {
     // The header was out of sight: it comes in with its words.
     if (header) comes(header);
-    leave.view?.animate([{ opacity: 0 }], { duration: 0, fill: "forwards" });
     const palm = words.closest(".pack-page")?.querySelector(":scope > .palm");
     palm?.animate([{ opacity: 0 }, {}], { duration: picture, easing: "ease-out" });
     setTimeout(done, duration + wait);

@@ -1348,10 +1348,16 @@ html[data-pack-skip] .pack-dealing {
 /* The page that just gave way to the other one, under the bar (page-swap.ts). */
 .page-ghost {
   position: fixed;
-  inset: 0;
   z-index: 5;
-  overflow: clip;
   pointer-events: none;
+}
+.page-ghost,
+.page-ghost > div:first-child {
+  inset: 0;
+  overflow: clip;
+}
+.page-ghost > div:first-child {
+  position: absolute;
 }
 .pack-page-bar::after {
   content: "";
