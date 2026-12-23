@@ -105,6 +105,8 @@ const refreshPeriod = () =>
 
 /** What the kite's page waits at most for the picture on the card it goes back to. */
 const SOUVENIR_WAIT_MS = 300;
+/** And a page opened directly, whose own picture goes into its card's. */
+const PAGE_WAIT_MS = 1500;
 
 /** The joined picture's finer print is laid down this long after the press, when the cards lie still. */
 const FINE_AFTER_MS = 1100;
@@ -121,6 +123,8 @@ export function usePackTextures(
   /** False while the pack is entering: the cards' textures wait so the entrance keeps its frames. */
   cardsMayDraw: boolean,
   souvenir: boolean,
+  /** The card whose page is open over the stage as it is set out. */
+  under: number | null,
   /** The visitor put the five together again to look at the picture. */
   joined: boolean,
 ): PackTextures {
@@ -350,7 +354,7 @@ export function usePackTextures(
           }
           invalidate();
           if (!card.detailRoute) return;
-          void idle().then(() => {
+          return idle().then(() => {
             if (alive) backs[index].userData.print = inksUnderLight(img);
           });
         });
@@ -379,11 +383,15 @@ export function usePackTextures(
         await idle();
         if (!alive) return bail();
       }
-      // From the kite's page a card shows its reverse from the first frame: it
-      // comes with its picture, unless that keeps the page waiting.
-      if (souvenir) {
-        const held = illustrate(cards.findIndex((c) => c.id === "interests"));
-        await Promise.race([held, new Promise((resolve) => setTimeout(resolve, SOUVENIR_WAIT_MS))]);
+      // From a page a card shows its reverse from the first frame: it comes
+      // with its picture, unless that keeps the page waiting.
+      const shown = souvenir ? cards.findIndex((c) => c.id === "interests") : under;
+      if (shown !== null) {
+        const wait = souvenir ? SOUVENIR_WAIT_MS : PAGE_WAIT_MS;
+        await Promise.race([
+          illustrate(shown),
+          new Promise((resolve) => setTimeout(resolve, wait)),
+        ]);
         if (!alive) return bail();
       }
       // The scene samples each video once per screen refresh. A loop plays
@@ -464,7 +472,7 @@ export function usePackTextures(
         cardsMade.backsEarlier.forEach((t) => t?.dispose());
       }
     };
-  }, [gl, invalidate, github, souvenir, store]);
+  }, [gl, invalidate, github, souvenir, under, store]);
 
   return { pouch, cards: cardTex, coast: landscape };
 }

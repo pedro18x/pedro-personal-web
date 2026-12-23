@@ -28,33 +28,53 @@ export const hasWebGL = () => (supported ??= detectWebGL2());
 
 /** Reading time on a page opened directly, before the cards are fetched behind it. */
 const CARDS_AHEAD_MS = 2500;
+/** How long the visitor's hands are still before the cards are set out behind that page. */
+const STILL_MS = 700;
+/** And where nothing has moved at all since they were fetched. */
+const UNTOUCHED_MS = 8000;
+const MOVES = ["pointermove", "pointerdown", "touchmove", "wheel", "scroll", "keydown"];
 
 /**
  * Behind a page opened directly, once it has loaded and been read a little,
- * what the cards need: "Back to the cards" used to start from nothing.
- * Never on a visitor who asked the browser to save data.
+ * what the cards need; then the cards themselves (`setOut`), in a pause and
+ * never in the way of a scroll or of typing. "Back to the cards" used to start
+ * from nothing. Never on a visitor who asked the browser to save data.
  */
-export function fetchCardsAhead(): () => void {
+export function fetchCardsAhead(setOut?: () => void): () => void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return () => {};
-  const fetchNow = () => {
-    if (!hasWebGL()) return;
-    loadScene().catch(() => {});
-    requestFirstImages();
+  const whenIdle = (run: () => void) => {
+    if (typeof window.requestIdleCallback === "function")
+      window.requestIdleCallback(run, { timeout: 2000 });
+    else run();
   };
   let timer: ReturnType<typeof setTimeout>;
-  const begin = () => {
-    timer = setTimeout(() => {
-      if (typeof window.requestIdleCallback === "function")
-        window.requestIdleCallback(fetchNow, { timeout: 2000 });
-      else fetchNow();
-    }, CARDS_AHEAD_MS);
+  let left = false;
+  const later = (run: () => void, ms: number) => {
+    clearTimeout(timer);
+    timer = setTimeout(() => whenIdle(() => left || run()), ms);
   };
+  const moved = () => setOut && later(setOut, STILL_MS);
+  const fetchNow = () => {
+    if (!hasWebGL()) return;
+    requestFirstImages();
+    loadScene().then(
+      () => {
+        if (left || !setOut) return;
+        MOVES.forEach((type) => window.addEventListener(type, moved, { passive: true }));
+        later(setOut, UNTOUCHED_MS);
+      },
+      () => {},
+    );
+  };
+  const begin = () => later(fetchNow, CARDS_AHEAD_MS);
   if (document.readyState === "complete") begin();
   else window.addEventListener("load", begin, { once: true });
   return () => {
+    left = true;
     clearTimeout(timer);
     window.removeEventListener("load", begin);
+    MOVES.forEach((type) => window.removeEventListener(type, moved));
   };
 }
 

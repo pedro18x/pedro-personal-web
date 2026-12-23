@@ -1124,10 +1124,12 @@ function SceneContent({
   const shadowMap = lowPower ? 768 : 1024;
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
+  const [under] = useState(state.phase === "unfolded" ? state.index : null);
   const textures = usePackTextures(
     github,
     !willArrive || (state.phase !== "loading" && state.phase !== "arriving"),
     rig.souvenir,
+    under,
     state.phase === "joined",
   );
   useLayoutEffect(() => {

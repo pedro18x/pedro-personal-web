@@ -107,6 +107,10 @@
     -webkit-tap-highlight-color: transparent;
     @apply font-sans;
   }
+  /* The bar's own links are inside that space already: focused, they leave the page where it is. */
+  .page-bar :is(a, button) {
+    scroll-margin-top: -8rem;
+  }
 
   @media (prefers-reduced-motion: no-preference) {
     html {
@@ -713,6 +717,11 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     transform: rotate(calc(var(--turn) * 0.84)) translateY(calc(var(--lift) * 1.36));
   }
 }
+/* Cards set out behind a page: on screen once, too faint to see. */
+[data-phase="unfolded"] .pack-canvas[data-unseen] {
+  opacity: 0.001 !important;
+  transition: none;
+}
 /* The cards are drawn whole under it. */
 body:has(.page-carry) .pack-canvas {
   transition: none;
@@ -1191,6 +1200,12 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 .pack-page[data-presence="leaving"] .page-paper {
   opacity: 0;
   transition-duration: 110ms;
+}
+/* Back was pressed before the cards behind it were drawn: the page lets go of
+   its words from that frame on, and holds its picture for the card to take. */
+.pack-stage[data-going] :is(.paper-title, .paper-lede, .paper-intro ~ *) {
+  opacity: 0.4;
+  transition: opacity 900ms var(--ease-strong);
 }
 /* The scene has its own palm in the same place, there at once. */
 .pack-canvas[data-over] ~ .pack-page .palm {

@@ -279,6 +279,8 @@ const PICTURE_PLAYS_MS = 1100;
 
 const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are the cards as text.";
 
+/** How long a page opened directly waits for the cards behind it once Back is pressed. */
+const DRAWN_BY_MS = 6000;
 /** How long a pack pressed before it was there waits for the opening's picture, once it has landed. */
 const EAGER_WAIT_MS = 1600;
 
@@ -390,13 +392,23 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** Once every card texture is drawn: written to the DOM, where probes and tests wait on it. */
   const cardsDrawn = useRef(false);
   const enterAfterPrint = useRef<(() => void) | null>(null);
+  /** Back was pressed on a page opened directly before the cards behind it were drawn: it goes then. */
+  const backWhenDrawn = useRef<(() => void) | null>(null);
   const onTexturesReady = useCallback(() => {
     cardsDrawn.current = true;
     const el = stage.current;
     if (el) el.dataset.textures = "ready";
     enterAfterPrint.current?.();
     enterAfterPrint.current = null;
-  }, []);
+    if (backWhenDrawn.current) return backWhenDrawn.current();
+    // Set out behind a page: the canvas is put on screen once, unseen, while
+    // the page rests. The first time costs a laptop up to 0.2 s, which would
+    // hold the first frames of the way back.
+    const canvas = initialRoute ? el?.querySelector<HTMLElement>(".pack-canvas") : null;
+    if (!canvas) return;
+    canvas.dataset.unseen = "";
+    window.setTimeout(() => delete canvas.dataset.unseen, 500);
+  }, [initialRoute]);
   const calendarGrid = useRef<HTMLDivElement>(null);
   /** The calendar day shown on the On GitHub card: hovered, tapped or focused. */
   const [calendar, setCalendar] = useState<CalendarCell | null>(null);
@@ -460,13 +472,31 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const [arrivePlan, setArrivePlan] = useState(false);
   const arrivePlanRef = useRef(false);
   const entryParams = useRef<URLSearchParams | null>(null);
-  useEffect(() => {
-    const mq = matchMedia("(prefers-reduced-motion: reduce)");
-    const nq = matchMedia(ONE_CARD_QUERY);
-    const landscapeQuery = matchMedia(
-      `(min-width:548px) and (max-height:${SHORT_SCREEN_MAX_HEIGHT}px)`,
+  const standing = useRef(false);
+  /** The scene, with the prints it shows first. */
+  const mountStage = useCallback(() => {
+    if (standing.current) return;
+    standing.current = true;
+    setWebgl("yes");
+    requestFirstImages();
+    loadScene().then(
+      (scene) => setSceneView(() => scene),
+      () => dispatch({ type: "SCENE_FAILED" }),
     );
-    const pq = matchMedia("(pointer: coarse)");
+  }, []);
+  useEffect(() => {
+    const asks: [MediaQueryList, (matches: boolean) => void][] = [
+      [matchMedia("(prefers-reduced-motion: reduce)"), setReducedMotion],
+      [matchMedia(ONE_CARD_QUERY), setNarrow],
+      [matchMedia("(pointer: coarse)"), setCoarse],
+      [matchMedia(`(min-width:548px) and (max-height:${SHORT_SCREEN_MAX_HEIGHT}px)`), setLandscape],
+    ];
+    const sync = () => asks.forEach(([query, set]) => set(query.matches));
+    sync();
+    asks.forEach(([query]) => query.addEventListener("change", sync));
+    return () => asks.forEach(([query]) => query.removeEventListener("change", sync));
+  }, []);
+  useEffect(() => {
     // Next commits a client navigation's address after render, before effects.
     const params = new URLSearchParams(window.location.search);
     entryParams.current = params;
@@ -476,12 +506,29 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const devScene = devState === "hold" || devState?.startsWith("beat:") === true;
     rig.souvenir = params.get("return") === "kite";
     const returning = rig.souvenir || wantedIndex >= 0 || readSessionOpened();
-    const plan = !initialRoute && (!devState || devScene) && !returning && !mq.matches;
+    const plan =
+      !initialRoute &&
+      (!devState || devScene) &&
+      !returning &&
+      !matchMedia("(prefers-reduced-motion: reduce)").matches;
     arrivePlanRef.current = plan;
     setArrivePlan(plan);
     if (initialRoute) {
       takeUnder();
-      return fetchCardsAhead();
+      // Opened from the list, it goes back to that by a page load of its own.
+      if (window.history.state?.packUnder) return;
+      const stopFetching = fetchCardsAhead(mountStage);
+      // A hand on its way to Back wants them now.
+      const page = stage.current;
+      const reach = (e: Event) => {
+        if ((e.target as Element).closest?.(".pack-back") && hasWebGL()) mountStage();
+      };
+      const ways = ["pointerover", "pointerdown", "focusin"];
+      ways.forEach((type) => page?.addEventListener(type, reach));
+      return () => {
+        stopFetching();
+        ways.forEach((type) => page?.removeEventListener(type, reach));
+      };
     }
     const root = document.documentElement;
     root.toggleAttribute("data-pack-skip", returning);
@@ -493,21 +540,14 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     let frame = 0;
     if (webgl2) {
       setWebgl("yes");
-      const prepare = () => {
-        requestFirstImages();
-        loadScene().then(
-          (scene) => setSceneView(() => scene),
-          () => dispatch({ type: "SCENE_FAILED" }),
-        );
-      };
       // Let the browser present the first still before the renderer and
       // full-size prints compete for bandwidth. The focus pull covers
       // this frame. A card link has no still and starts immediately.
       if (plan) {
         frame = requestAnimationFrame(() => {
-          frame = requestAnimationFrame(prepare);
+          frame = requestAnimationFrame(mountStage);
         });
-      } else prepare();
+      } else mountStage();
     } else {
       setWebgl("no");
       dispatch({ type: "SCENE_FAILED" });
@@ -525,24 +565,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       listTracking.current = true;
       setListOpen(true);
     }
-    const sync = () => {
-      setReducedMotion(mq.matches);
-      setNarrow(nq.matches);
-      setCoarse(pq.matches);
-      setLandscape(landscapeQuery.matches);
-    };
-    sync();
-    mq.addEventListener("change", sync);
-    nq.addEventListener("change", sync);
-    pq.addEventListener("change", sync);
-    landscapeQuery.addEventListener("change", sync);
-    return () => {
-      cancelAnimationFrame(frame);
-      mq.removeEventListener("change", sync);
-      nq.removeEventListener("change", sync);
-      pq.removeEventListener("change", sync);
-      landscapeQuery.removeEventListener("change", sync);
-    };
+    return () => cancelAnimationFrame(frame);
     // Once, at mount: the route the page started on never changes underneath it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -1433,16 +1456,31 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       window.history.go(-pagesDeep());
       return;
     }
-    // Returning from a direct page starts the scene at its own card,
-    // just as refolding a page reached through the pack would.
-    if (initialRoute) {
-      const route = shownRoute.current;
-      router.replace(`${HOME_ROUTE}?card=${cards[indexForRoute(route)].id}`);
-      return;
-    }
-    if (cardsDrawn.current || sheetUp.current) dispatch({ type: "REFOLD", via: keyed() });
-    else router.push(HOME_ROUTE);
-  }, [initialRoute, keyed, restMouse, router]);
+    const via = keyed();
+    if (cardsDrawn.current || sheetUp.current) return dispatch({ type: "REFOLD", via });
+    if (!initialRoute) return router.push(HOME_ROUTE);
+    // Pressed before the cards were set out behind a page opened directly: it
+    // begins to give way (data-going) and folds back into its card as soon as
+    // that is drawn. Where it never is, the card's own address has the answer.
+    const el = stage.current;
+    if (backWhenDrawn.current || !el) return;
+    const elsewhere = () => {
+      backWhenDrawn.current = null;
+      const card = cards[indexForRoute(shownRoute.current)];
+      router.replace(`${HOME_ROUTE}?card=${card.id}`);
+    };
+    if (!hasWebGL()) return elsewhere();
+    el.dataset.going = "";
+    const timer = setTimeout(elsewhere, DRAWN_BY_MS);
+    backWhenDrawn.current = () => {
+      backWhenDrawn.current = null;
+      clearTimeout(timer);
+      dispatch({ type: "REFOLD", via });
+      // The words go on from there as the page leaves.
+      setTimeout(() => delete el.dataset.going, 300);
+    };
+    mountStage();
+  }, [initialRoute, keyed, mountStage, restMouse, router]);
   const onPageSwap = useCallback((route: DetailRoute, leftAt: number) => {
     pageLeftAt.current = leftAt;
     dispatch({ type: "UNFOLD", route });
@@ -1769,7 +1807,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
    * takes its place at once, and only what differs between them fades
    * (.pack-status in globals.css).
    */
-  const underPage = !initialRoute && (screen.phase === "unfolded" || presence === "leaving");
+  const underPage =
+    (!initialRoute || showScene) && (screen.phase === "unfolded" || presence === "leaving");
   // On a phone the arrow pills stand in the same place in the hand and on an
   // open card, so between those two they carry over; anywhere else they fade
   // in with their row, also when a finger pulled the card down over them.
