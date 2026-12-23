@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { CheckDraw } from "./check-draw";
 import { useMorphedValue, useMorphingText } from "./use-morphing-text";
 import type { MessagePlane } from "@/lib/pack/message-plane";
 import { playHit } from "@/lib/pack/sound";
@@ -107,24 +108,6 @@ const loadPlane = () =>
     (m) => (planeModule = m),
     () => {},
   );
-
-/** A check drawn stroke by stroke (stroke-dashoffset); see .check-draw in globals.css. */
-function CheckDraw() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="check-draw size-4"
-      aria-hidden="true"
-    >
-      <path d="M4.5 12.5l5 5 10.5-11.5" pathLength={1} />
-    </svg>
-  );
-}
 
 const inputClasses = "field-input text-base focus-visible:ring-0 aria-invalid:ring-0";
 

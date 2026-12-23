@@ -1534,22 +1534,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   width: 44px;
   padding: 0;
 }
-.pack-copy [role="status"] {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  z-index: 2;
-  pointer-events: none;
-  white-space: nowrap;
-}
-.pack-copy [role="status"] span {
-  display: block;
-  border-radius: 6px;
-  padding: 6px 10px;
-  color: white;
-  background: #232923;
-  font: 13px/1.35 var(--font-sans);
-  letter-spacing: 0;
+.pack-copy .check-draw {
+  color: #272a29;
 }
 .pack-hint {
   display: grid;
@@ -1606,12 +1592,11 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 @media (hover: hover) and (pointer: fine) {
   .pack-tool:hover,
   .pack-copy:hover {
-    color: #1c4677;
+    color: #272a29;
   }
   .pack-tool:hover {
     text-decoration: underline;
     text-underline-offset: 5px;
-    text-decoration-color: #91a1b2;
   }
   .pack-invitation:hover .pack-text-action {
     text-decoration-color: currentColor;
@@ -2992,8 +2977,31 @@ html[data-arriving] .project-figure img {
   font-weight: 500;
   font-size: 14px;
 }
+/* Its words are underlined as every link's are; the kite stands clear of the line. */
+.postcard-link > span {
+  background-image:
+    linear-gradient(currentColor, currentColor), linear-gradient(var(--line), var(--line));
+  background-size:
+    0% 1px,
+    100% 1px;
+  background-position: 0 100%;
+  background-repeat: no-repeat;
+  padding-block: 2px;
+  --line: var(--color-softline);
+}
+@media (hover: hover) and (pointer: fine) {
+  .postcard-link > span {
+    transition: background-size 220ms var(--ease-strong);
+  }
+  .postcard-link:hover > span {
+    background-size: 100% 1px;
+  }
+}
 .pack-hud .postcard-link {
   margin-block: -11px;
+}
+.pack-hud .postcard-link > span {
+  --line: color-mix(in srgb, currentColor 30%, transparent);
 }
 /* A finger is pulling the open card down over these words and controls. Let go
    early, they come back once the card is up off them again. */

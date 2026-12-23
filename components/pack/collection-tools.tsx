@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Check, Copy } from "lucide-react";
+import { Copy } from "lucide-react";
+import { CheckDraw } from "@/components/check-draw";
 import { site } from "@/lib/content";
 import { artSrc, collectorString, type Card } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
@@ -41,7 +42,6 @@ export function CopyButton() {
     clearTimeout(timer.current);
     timer.current = setTimeout(() => setResult(""), 1800);
   };
-  const Icon = result ? Check : Copy;
   return (
     <button
       type="button"
@@ -50,8 +50,10 @@ export function CopyButton() {
       title={label}
       onClick={copy}
     >
-      <Icon size={16} strokeWidth={1.7} aria-hidden="true" />
-      <span role="status">{result && <span className="pack-fade-in-place">{result}</span>}</span>
+      {result ? <CheckDraw /> : <Copy size={16} strokeWidth={1.7} aria-hidden="true" />}
+      <span role="status" className="sr-only">
+        {result}
+      </span>
     </button>
   );
 }

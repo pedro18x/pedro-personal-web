@@ -1594,7 +1594,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       onClick={startDrawing}
       aria-busy={drawing && !Postcard}
     >
-      <KiteMark /> Draw with the kite
+      <KiteMark /> <span>Draw with the kite</span>
     </button>
   );
 
@@ -2981,7 +2981,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                       <Postcard inline={{ draft, row: kiteRow.current, onClose: closeDrawing }} />
                     ) : webgl === "unknown" ? (
                       <a className="plain postcard-link" href="/postcard">
-                        <KiteMark /> Draw with the kite
+                        <KiteMark /> <span>Draw with the kite</span>
                       </a>
                     ) : (
                       invitation
