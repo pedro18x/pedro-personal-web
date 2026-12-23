@@ -208,49 +208,6 @@
   }
 }
 
-/*
- * Form fields: a quiet iOS-style fill; on focus the surface lightens and the
- * edge turns ink (one ring, the same weight as the site's focus outline).
- * OUTSIDE @layer on purpose: inside "components" these rules lost to the
- * shadcn Input utilities (theme, base, components, utilities: utilities have
- * the last word); unlayered CSS beats them all.
- */
-.field-input {
-  width: 100%;
-  height: auto;
-  border-radius: 0.5rem;
-  border: 1px solid transparent;
-  background: color-mix(in srgb, var(--muted) 72%, transparent);
-  padding: 0.625rem 0.875rem;
-  box-shadow: none;
-  outline: none;
-  transition:
-    background-color 150ms ease,
-    border-color 150ms ease,
-    box-shadow 150ms ease;
-}
-.field-input:focus,
-.field-input:focus-visible {
-  outline: none;
-  background: var(--background);
-  border-color: #272a29;
-  box-shadow: inset 0 0 0 1px #272a29;
-}
-/* Forced colours drop box-shadows: the focused field gets a real outline. */
-@media (forced-colors: active) {
-  .field-input:focus-visible {
-    outline: 2px solid CanvasText;
-    outline-offset: 2px;
-  }
-}
-.field-input[aria-invalid="true"] {
-  border-color: color-mix(in srgb, var(--destructive) 55%, transparent);
-}
-.field-input[aria-invalid="true"]:focus {
-  border-color: var(--destructive);
-  box-shadow: inset 0 0 0 1px var(--destructive);
-}
-
 /* The form's success check: a stroke that draws itself (once, on the spring). */
 .check-draw path {
   stroke-dasharray: 1;
@@ -1719,29 +1676,168 @@ html[data-pack-skip] .pack-dealing {
   }
 }
 
-/* The contact form on the paper page: fields need an edge on paper. */
-.pack-page .field-input {
-  background: #ffffff;
-  border-color: #dfe3dd;
+/* The contact form is one sheet of paper, written straight on, with another
+   under it: the top one is what folds into the plane (lib/pack/message-plane.ts). */
+.letter-pad {
+  position: relative;
+  isolation: isolate;
+  --sheet-lift: 0 0 0 1px #18212112, 0 1px 2px #1821170f, 0 14px 28px -14px #1821172e;
 }
-.pack-page .field-input:focus,
-.pack-page .field-input:focus-visible {
-  border-color: #272a29;
-  box-shadow: inset 0 0 0 1px #272a29;
+.letter-pad::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 3px;
+  background: #fbfbf6;
+  box-shadow: var(--sheet-lift);
+  transform: rotate(1deg);
 }
-/* Its words are on the paper plane (lib/pack/message-plane.ts). */
-.pack-page .field-input[data-lifted] {
+.letter {
+  position: relative;
+  padding: 10px 32px 26px;
+  border-radius: 3px;
+  background: #fff;
+  box-shadow: var(--sheet-lift);
+}
+.letter-row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 7.5rem minmax(0, 1fr);
+  gap: 0;
+  border-bottom: 1px solid #dfe3dd;
+}
+.letter-row:last-child {
+  border-color: transparent;
+}
+/* The rule being written on is drawn over in ink; a wrong one in red. */
+.letter-row::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 -1px;
+  height: 1px;
+  background: #272a29;
+  transform: scaleX(0);
+  transform-origin: 0 50%;
+  opacity: 0;
+  transition:
+    transform 0s 200ms,
+    opacity 200ms ease,
+    background-color 150ms ease;
+}
+.letter-row:focus-within::after,
+.letter-row[data-invalid]::after {
+  transform: none;
+  opacity: 1;
+  transition:
+    transform 360ms var(--ease-strong),
+    opacity 60ms ease,
+    background-color 150ms ease;
+}
+.letter-row[data-invalid]::after {
+  background: var(--destructive);
+}
+.letter-label {
+  align-self: start;
+  line-height: 64px;
+  color: #5f635e;
+  transition: color 150ms ease;
+}
+.letter-row:focus-within .letter-label {
+  color: #272a29;
+}
+/* Outside @layer on purpose: these have the last word over the Input's utilities. */
+.letter .field-input {
+  grid-column: 2;
+  grid-row: 1;
+  width: 100%;
+  height: auto;
+  min-height: 64px;
+  outline: none;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  font-size: 17px;
+  line-height: 1.55;
+  letter-spacing: -0.012em;
+  color: #272a29;
+}
+/* Forced colours drop the ink rule: the focused field gets a real outline. */
+@media (forced-colors: active) {
+  .letter .field-input:focus-visible {
+    outline: 2px solid CanvasText;
+  }
+}
+.letter textarea.field-input {
+  min-height: 232px;
+  padding: 19px 0 34px;
+  resize: none;
+}
+/* Without it the field cannot grow with its text, so it can be dragged. */
+@supports not (field-sizing: content) {
+  .letter textarea.field-input {
+    resize: vertical;
+  }
+}
+.letter-error {
+  position: absolute;
+  left: 7.5rem;
+  right: 0;
+  bottom: 4px;
+  width: auto;
+  pointer-events: none;
+}
+.letter-row:has(textarea) .letter-error {
+  bottom: 10px;
+}
+@media (max-width: 599px) {
+  .letter {
+    padding: 4px 18px 18px;
+  }
+  .letter-row {
+    grid-template-columns: 4.75rem minmax(0, 1fr);
+  }
+  .letter-label {
+    line-height: 58px;
+  }
+  .letter .field-input {
+    min-height: 58px;
+  }
+  .letter-error {
+    left: 4.75rem;
+    bottom: 2px;
+  }
+  /* The message takes the whole width, under its label. */
+  .letter-row:has(textarea) .letter-label {
+    grid-column: 1 / -1;
+    line-height: 1.5;
+    padding-top: 18px;
+  }
+  .letter textarea.field-input {
+    grid-area: 2 / 1 / auto / -1;
+    min-height: 188px;
+    padding: 8px 0 34px;
+  }
+  .letter-row:has(textarea) .letter-error {
+    left: 0;
+  }
+}
+/* The browser's own tint would lie on the paper as a block. */
+.letter .field-input:-webkit-autofill {
+  -webkit-text-fill-color: #272a29;
+  box-shadow: inset 0 0 0 1000px #fff;
+}
+/* A page on its way out is moved as a whole: the plane does not go with it. */
+.pack-page[data-presence="leaving"] > canvas {
+  visibility: hidden;
+}
+/* Its words are on the paper plane. */
+.letter[data-lifted] .field-input {
   color: transparent;
   -webkit-text-fill-color: transparent;
   caret-color: transparent;
-}
-/* An invalid field keeps its red edge on paper: these outrank the rules above. */
-.pack-page .field-input[aria-invalid="true"] {
-  border-color: color-mix(in srgb, var(--destructive) 55%, transparent);
-}
-.pack-page .field-input[aria-invalid="true"]:focus {
-  border-color: var(--destructive);
-  box-shadow: inset 0 0 0 1px var(--destructive);
 }
 
 /* Page not found: the pack at the foot of the window, its five cards out of it. */

@@ -2,7 +2,7 @@
 
 import { FormEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
@@ -126,8 +126,7 @@ function CheckDraw() {
   );
 }
 
-const inputClasses =
-  "field-input text-base focus-visible:ring-0 aria-invalid:ring-0 md:text-[0.9375rem]";
+const inputClasses = "field-input text-base focus-visible:ring-0 aria-invalid:ring-0";
 
 interface ContactFieldProps {
   id: string;
@@ -138,9 +137,10 @@ interface ContactFieldProps {
 }
 
 /**
- * A shadcn-style field (Field + data-invalid/aria-invalid) in the site's
- * language: an uppercase mono label, a bottom hairline and the focus
- * underline that grows from the left (.focus-line).
+ * A shadcn-style field (Field + data-invalid/aria-invalid) as a row of the
+ * letter: an uppercase mono label, the words beside it and the row's own
+ * rule, which draws in ink from the left while the row is written on. The
+ * error has its place inside the row, so nothing moves when it shows.
  */
 function ContactField({ id, label, error, children }: ContactFieldProps) {
   // The line blurs across a change of message and fades out when it clears.
@@ -150,20 +150,18 @@ function ContactField({ id, label, error, children }: ContactFieldProps) {
   const line = shown.text || error;
   return (
     <Field
-      className="field gap-1.5 data-[invalid=true]:text-foreground"
+      className="letter-row data-[invalid=true]:text-foreground"
       data-invalid={error ? true : undefined}
     >
       {/* Red only on the field's rule and its help text; the label stays ink. */}
       <FieldLabel
         htmlFor={id}
-        className="font-mono text-[0.75rem] font-normal uppercase tracking-[0.08em] text-faint transition-colors duration-150 [.field:focus-within_&]:text-foreground"
+        className="letter-label font-mono text-[0.75rem] font-normal uppercase tracking-[0.08em]"
       >
         {label}
       </FieldLabel>
       {children}
-      {/* `block` over .morphable's inline-block, which would set the line in
-          the page's taller line box and grow this row as it appears. */}
-      <div className="min-h-[1.1rem]">
+      <div className="letter-error">
         {line && (
           <FieldError
             id={`${id}-error`}
@@ -196,6 +194,7 @@ export function ContactForm() {
   // Any field holds text (the draft is kept; see DRAFT_KEY).
   const [dirty, setDirty] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
+  const sheetRef = useRef<HTMLDivElement>(null);
   const { text: buttonText, morphing, morph } = useMorphingText("Send message");
   const statusM = useMorphedValue(status.text);
   // A press clears the last line, and the next one goes up only once the
@@ -301,16 +300,13 @@ export function ContactForm() {
     setPhase("sending");
     morph("Sending…");
     playHit(MIX.send);
-    // The sheet with the words lifts out of its field and folds while the
+    // The sheet with the words lifts off the one under it and folds while the
     // message is on its way. Without the module (or motion) the button says it all.
-    const field = form.elements.namedItem("message");
     plane.current?.destroy();
     plane.current =
-      planeModule &&
-      field instanceof HTMLTextAreaElement &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches
+      planeModule && sheetRef.current && !matchMedia("(prefers-reduced-motion: reduce)").matches
         ? planeModule.foldMessage(
-            field,
+            sheetRef.current,
             form.closest(".pack-page")?.querySelector(".paper-view img") ?? null,
           )
         : null;
@@ -374,7 +370,7 @@ export function ContactForm() {
       }, 2600);
     } catch (err) {
       if (controller.signal.aborted && !timedOut) return;
-      // The sheet unfolds back into the field, words and all.
+      // The sheet unfolds back onto the page, words and all.
       plane.current?.unfold();
       morph("Send message");
       // The route's own wording when it has one (not configured, rate limited);
@@ -402,12 +398,11 @@ export function ContactForm() {
       noValidate
       data-dirty={dirty ? "" : undefined}
       data-busy={phase === "sending" ? "" : undefined}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-7"
     >
-      <FieldGroup className="gap-3">
-        {/* Name and email side by side when the COLUMN has room (a container
-            variant): beside a side rail, a wide viewport is not a wide column. */}
-        <div className="grid gap-3 @lg:grid-cols-2 @lg:gap-4">
+      {/* One sheet of paper, and it is what folds: another lies under it. */}
+      <div className="letter-pad">
+        <div ref={sheetRef} className="letter">
           <ContactField
             id="contact-name"
             name="name"
@@ -455,30 +450,30 @@ export function ContactForm() {
               onKeyDown={focusNextOnEnter("message")}
             />
           </ContactField>
-        </div>
-        <ContactField
-          id="contact-message"
-          name="message"
-          label="Message"
-          error={touched.message ? errors.message : undefined}
-        >
-          <Textarea
+          <ContactField
             id="contact-message"
             name="message"
-            required
-            aria-invalid={touched.message && errors.message ? true : undefined}
-            aria-describedby={
-              touched.message && errors.message ? "contact-message-error" : undefined
-            }
-            className={cn(inputClasses, "min-h-[10rem] resize-y")}
-            onBlur={(e) => handleBlur("message", e.currentTarget.value)}
-            onChange={(e) => {
-              releaseHeight(e.currentTarget);
-              handleChange("message", e.currentTarget.value);
-            }}
-          />
-        </ContactField>
-      </FieldGroup>
+            label="Message"
+            error={touched.message ? errors.message : undefined}
+          >
+            <Textarea
+              id="contact-message"
+              name="message"
+              required
+              aria-invalid={touched.message && errors.message ? true : undefined}
+              aria-describedby={
+                touched.message && errors.message ? "contact-message-error" : undefined
+              }
+              className={inputClasses}
+              onBlur={(e) => handleBlur("message", e.currentTarget.value)}
+              onChange={(e) => {
+                releaseHeight(e.currentTarget);
+                handleChange("message", e.currentTarget.value);
+              }}
+            />
+          </ContactField>
+        </div>
+      </div>
       {/* Off screen, out of the tab order and hidden from assistive tech:
           only a bot that fills every input fills this (HONEYPOT_FIELD). The
           data attributes tell password managers to leave it alone. */}

@@ -1,11 +1,10 @@
 import gsap from "gsap";
 
 /**
- * A sent message leaves as a paper plane. The words lift out of their field on
- * a sheet of paper, the sheet folds along a dart's real creases, waits in the
- * air for the answer and flies into the sky of the page's picture. If the
- * message was not sent, the same folds run backwards and the words are in
- * their field again.
+ * A sent message leaves as a paper plane. The sheet it was written on lifts off
+ * the one under it, folds along a dart's real creases, waits in the air for
+ * the answer and flies into the sky of the page's picture. If the message was
+ * not sent, the same folds run backwards and the sheet lies on the page again.
  *
  * The plane is drawn on a 2D canvas over the page. Every face is flat, so the
  * paper is a handful of polygons, each turned about its crease in space and
@@ -219,11 +218,73 @@ const canvasOf = (w: number, h: number, scale: number) => {
   return { canvas, g };
 };
 
-/** The sheet's front: the field's words, each where the field shows it. */
-function printWords(field: HTMLTextAreaElement, w: number, h: number, scale: number) {
+/** The sheet's front as it lies on the page: its labels, its rules and what was written. */
+function printSheet(sheet: HTMLElement, w: number, h: number, scale: number) {
   const { canvas, g } = canvasOf(w, h, scale);
   if (!g) return canvas;
-  const style = getComputedStyle(field);
+  const page = sheet.getBoundingClientRect();
+  g.textBaseline = "alphabetic";
+  /** Takes an element's type, and gives where its text stands in a line from `top`, `tall` high. */
+  const type = (style: CSSStyleDeclaration) => {
+    g.font = style.font;
+    g.fillStyle = style.color;
+    if ("letterSpacing" in g) g.letterSpacing = style.letterSpacing;
+    const box = g.measureText("x");
+    const up = box.fontBoundingBoxAscent;
+    const down = box.fontBoundingBoxDescent;
+    return (top: number, tall: number) =>
+      top + (Math.min(tall, up + down + 8) - up - down) / 2 + up;
+  };
+  for (const row of sheet.children) {
+    const box = row.getBoundingClientRect();
+    g.fillStyle = getComputedStyle(row).borderBottomColor;
+    g.fillRect(box.left - page.left, box.bottom - page.top - 1, box.width, 1);
+    const label = row.querySelector("label");
+    const text = label?.firstChild;
+    if (label && text) {
+      const style = getComputedStyle(label);
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const r = range.getBoundingClientRect();
+      const written = label.textContent ?? "";
+      const line = type(style)(r.top - page.top, r.height);
+      g.fillText(
+        style.textTransform === "uppercase" ? written.toUpperCase() : written,
+        r.left - page.left,
+        line,
+      );
+    }
+    const field = row.querySelector<HTMLInputElement | HTMLTextAreaElement>("input, textarea");
+    if (!field) continue;
+    const at = field.getBoundingClientRect();
+    const style = getComputedStyle(field);
+    g.save();
+    g.beginPath();
+    g.rect(at.left - page.left - 1, at.top - page.top, at.width + 2, at.height);
+    g.clip();
+    g.translate(at.left - page.left, at.top - page.top);
+    const stand = type(style);
+    if (field instanceof HTMLTextAreaElement) writeLines(g, field, style, stand);
+    else {
+      // One line, in the middle of its field: `stand` counts from a line's middle when it is 0 high.
+      g.fillText(
+        field.value,
+        parseFloat(style.paddingLeft) - field.scrollLeft,
+        at.height / 2 + stand(0, 0),
+      );
+    }
+    g.restore();
+  }
+  return canvas;
+}
+
+/** The message's words, each where the field shows it. */
+function writeLines(
+  g: CanvasRenderingContext2D,
+  field: HTMLTextAreaElement,
+  style: CSSStyleDeclaration,
+  stand: (top: number, tall: number) => number,
+) {
   const copy = document.createElement("div");
   for (const key of [
     "font",
@@ -248,18 +309,11 @@ function printWords(field: HTMLTextAreaElement, w: number, h: number, scale: num
   });
   copy.textContent = field.value;
   document.body.append(copy);
-  g.font = style.font;
-  g.fillStyle = style.color;
-  g.textBaseline = "alphabetic";
-  if ("letterSpacing" in g) g.letterSpacing = style.letterSpacing;
   const node = copy.firstChild;
   if (node) {
     const range = document.createRange();
     // An open keyboard moves even a fixed copy: its words are read from its own corner.
     const corner = copy.getBoundingClientRect();
-    const box = g.measureText("x");
-    const up = box.fontBoundingBoxAscent;
-    const down = box.fontBoundingBoxDescent;
     /** Writes a piece of the message where it stands; false when it is broken over lines. */
     const write = (at: number, text: string): boolean => {
       range.setStart(node, at);
@@ -269,9 +323,8 @@ function printWords(field: HTMLTextAreaElement, w: number, h: number, scale: num
       if (boxes.length > 1) return false;
       const [r] = boxes;
       if (!r) return true;
-      const line = (Math.min(r.height, up + down + 8) - up - down) / 2 + up;
-      const y = r.top - corner.top + line - field.scrollTop;
-      if (y > -20 && y < h + 20) g.fillText(text, r.left - corner.left, y);
+      const y = stand(r.top - corner.top, r.height) - field.scrollTop;
+      if (y > -20 && y < field.offsetHeight + 20) g.fillText(text, r.left - corner.left, y);
       return true;
     };
     for (const word of field.value.matchAll(/\S+/g)) {
@@ -284,7 +337,6 @@ function printWords(field: HTMLTextAreaElement, w: number, h: number, scale: num
     }
   }
   copy.remove();
-  return canvas;
 }
 
 /** The sheet's back: the kite's yellow, with the print's grain. */
@@ -303,12 +355,12 @@ function printBack(w: number, h: number) {
 
 /* ---------- The plane ---------- */
 
-export function foldMessage(field: HTMLTextAreaElement, picture: Element | null): MessagePlane {
+export function foldMessage(sheet: HTMLElement, picture: Element | null): MessagePlane {
   const root = document.createElement("canvas");
   const ctx = root.getContext("2d");
   let finish = () => {};
   const folded = new Promise<void>((done) => (finish = done));
-  const start = field.getBoundingClientRect();
+  const start = sheet.getBoundingClientRect();
   if (!ctx || !start.width) {
     finish();
     return { folded, fly() {}, unfold() {}, destroy() {} };
@@ -327,10 +379,11 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     width: `${vw}px`,
     height: `${vh}px`,
     pointerEvents: "none",
-    zIndex: "60",
+    // Over the page and its bar, under the palm's shade.
+    zIndex: "10",
   });
 
-  // The field shows the top of a page: at least as tall as the page's shape asks.
+  // As it lies, or longer where a dart needs a longer sheet.
   const W = start.width;
   const H = start.height;
   const pageH = Math.max(H, W / PLANE.page);
@@ -345,13 +398,13 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
   const toPage = ([x, y]: V2): V2 =>
     upright ? [y + pageW / 2, pageH / 2 - x] : [x + pageW / 2, y + pageH / 2];
 
-  const words = printWords(field, pageW, pageH, dpr);
+  const words = printSheet(sheet, pageW, pageH, dpr);
   const back = printBack(pageW, pageH);
 
   const wide = vw >= 600;
   const scale = (wide ? PLANE.length.wide : PLANE.length.narrow) / L;
   /** How far the page has moved since: scrolled, or let down by a closing keyboard. */
-  const moved = () => field.getBoundingClientRect().top - start.top;
+  const moved = () => sheet.getBoundingClientRect().top - start.top;
   const heading0 = upright ? -Math.PI / 2 : 0;
   const hoverHeading = -0.42;
 
@@ -468,7 +521,6 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
       edges: [s.edge0, s.edge1],
       wings: s.wings,
     };
-    // The field's window onto the page opens as the page leaves it.
     const open = clamp01(s.lift);
     const shownW = mix(W, pageW, open);
     const shownH = mix(H, pageH, open);
@@ -480,7 +532,7 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
       Math.cos(roll),
       Math.sin(roll),
     ];
-    // The middle of what shows stays at (x, y) while the page grows out of the field.
+    // The middle of what shows stays at (x, y) while the page grows to its full length.
     const mid: V2 = upright
       ? [(pageH - shownH) / 2, -(pageW - shownW) / 2]
       : [-(pageW - shownW) / 2, -(pageH - shownH) / 2];
@@ -499,13 +551,13 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
       return [(x + p[0] * k) * dpr, (y + down + p[1] * k) * dpr];
     };
 
-    /** Still a flat page: one rounded shape, as it lay in the field. */
+    /** Still a flat page: one shape, as it lay. */
     if (s.corner0 <= 0 && s.corner1 <= 0) {
       g.setTransform(dpr * size, 0, 0, dpr * size, x * dpr, (y + down) * dpr);
       g.rotate(heading - heading0);
       g.translate(-shownW / 2, -shownH / 2);
       g.beginPath();
-      g.roundRect(0, 0, shownW, shownH, mix(8, 2, open));
+      g.roundRect(0, 0, shownW, shownH, mix(3, 2, open));
       shade(g, height, dpr);
       g.fillStyle = "#ffffff";
       g.fill();
@@ -668,6 +720,8 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     g.globalAlpha = 1;
   };
 
+  // The marks under misspelt words would stay behind on the next sheet.
+  const misspelt = [...sheet.querySelectorAll("textarea")];
   let gone = false;
   const destroy = () => {
     if (gone) return;
@@ -676,8 +730,8 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     flight?.kill();
     gsap.ticker.remove(draw);
     root.remove();
-    delete field.dataset.lifted;
-    field.spellcheck = true;
+    delete sheet.dataset.lifted;
+    for (const field of misspelt) field.spellcheck = true;
     finish();
   };
 
@@ -699,10 +753,9 @@ export function foldMessage(field: HTMLTextAreaElement, picture: Element | null)
     .to(s, { idle: 1, duration: 0.3, ease: "none" }, end - 0.3);
   let flight: gsap.core.Tween | undefined;
 
-  document.body.append(root);
-  field.dataset.lifted = "";
-  // Else the marks under misspelt words stay behind in the empty field.
-  field.spellcheck = false;
+  (sheet.closest(".pack-page") ?? document.body).append(root);
+  sheet.dataset.lifted = "";
+  for (const field of misspelt) field.spellcheck = false;
   draw();
   gsap.ticker.add(draw);
 
