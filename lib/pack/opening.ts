@@ -1,8 +1,19 @@
 import { PACK, TEAR, TIMING } from "./tunables";
 
-// The automatic pull takes up tension before the strip lets go. A tear
-// already moving under a finger keeps its own speed.
-export const pullSeal = (t: number) => t * (0.5 + 0.5 * t);
+const { bite, biteBy, creep, rip, gather } = TEAR.pull;
+
+/**
+ * The automatic pull: the corner parts at once, the seal holds against the
+ * hand for a beat, then gives and rips across, faster the further it goes. A
+ * tear already moving under a finger keeps its own speed.
+ */
+export const pullSeal = (t: number) =>
+  bite * (1 - (1 - Math.min(1, t / biteBy)) ** 3) +
+  creep * t +
+  (1 - bite - creep) * Math.max(0, (t - rip) / (1 - rip)) ** gather;
+
+/** The pull's pace as it starts, in its own length per its own time. */
+const setOff = (3 * bite) / biteBy + creep;
 
 /**
  * Where a tap's pull starts: the corner already in the hand and moving at the
@@ -12,12 +23,21 @@ export const pullSeal = (t: number) => t * (0.5 + 0.5 * t);
  */
 export function sealGrip(run: number, end: number) {
   const x = -PACK.width / 2 + TEAR.bite;
-  const speed = (0.5 * (end - x)) / (run + 1 / TEAR.handFollow);
+  const speed = (setOff * (end - x)) / (run + (2 * setOff) / TEAR.handFollow);
   return { x, speed, target: x + (2 * speed) / TEAR.handFollow };
 }
 
 export function sealRelease(run: number, edge: number, auto: boolean): number {
-  const crossing = auto ? (Math.sqrt(1 + 8 * edge) - 1) / 2 : edge;
+  let crossing = edge;
+  if (auto) {
+    let from = 0;
+    let to = 1;
+    for (let i = 0; i < 40; i++) {
+      crossing = (from + to) / 2;
+      if (pullSeal(crossing) < edge) from = crossing;
+      else to = crossing;
+    }
+  }
   return Math.min(run, run * crossing + 2 / TEAR.handFollow);
 }
 

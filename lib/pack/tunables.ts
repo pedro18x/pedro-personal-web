@@ -46,6 +46,18 @@ export const TEAR = {
   handFollow: 90,
   /** Where along the strip, cm from its left edge, the pinched corner starts to part. */
   bite: 0.15,
+  /**
+   * The automatic pull, in shares of its way and of its time: the corner parts
+   * (`bite`, over by `biteBy`), the seal holds with only a `creep`, and from
+   * `rip` it gives, gathering speed by this power.
+   */
+  pull: { bite: 0.11, biteBy: 0.28, creep: 0.08, rip: 0.27, gather: 2.3 },
+  /**
+   * How the pack answers it: degrees it leans after the hand and turns, and
+   * pack heights it is drawn up; what is left of that (`give`) once the seal
+   * rips, and how far back it kicks as the strip lets go.
+   */
+  lean: { roll: 2.4, turn: 4, up: 0.012, give: 0.6, kick: 0.45 },
   /** Tear progress that commits the opening on release. */
   commit: 0.58,
   /** Hand speed along the seam (cm/s) that commits regardless of progress. */
@@ -477,7 +489,7 @@ export const DEPTH = {
 /** Choreography timings in seconds (GSAP). */
 export const TIMING = {
   /** Automatic tear (tap, button, keyboard): the hand crosses the seam. */
-  autoTear: 0.31,
+  autoTear: 0.52,
   /** Playback rate of the compact deal when the panorama is unavailable. */
   openingRate: 1.45,
   /** After a drag commits: the rest of the seam rips. */
@@ -497,7 +509,7 @@ export const TIMING = {
   /** Seconds the empty wrapper keeps falling after the stack breaks free. */
   dropTail: { wide: 0.2, phone: 0.14 },
   /** Wall-clock seconds for the printed opening, measured from stack lift. */
-  coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.8, deal: 0.8 },
+  coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.64, deal: 0.8 },
   /** The hand joined into the picture again: the opening's last turn, run back. */
   join: 1.7,
   wideDeal: 0.94,

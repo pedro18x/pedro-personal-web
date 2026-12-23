@@ -55,6 +55,8 @@ export interface TearRig {
   flight: number;
   /** 0..1 recoil of the pouch as the strip lets go. */
   recoil: number;
+  /** -1..1 the pack leaning after a hand that pulls the strip by itself (`TEAR.lean`). */
+  lean: number;
   /** 0..1 brightness of the torn film edge. */
   edge: number;
   /** 0..1 how far the mouth gapes once the lid is gone. */
@@ -230,6 +232,7 @@ export const createTear = (): TearRig => ({
   autoRun: false,
   flight: 0,
   recoil: 0,
+  lean: 0,
   edge: 0,
   mouth: 0,
   relid: false,

@@ -418,6 +418,7 @@ export function Choreographer({
       t.handVelocity = { x: 0, y: 0, z: 0 };
       t.flight = 1;
       t.recoil = 0;
+      t.lean = 0;
       t.edge = 0;
       t.mouth = 1;
     };
@@ -435,6 +436,7 @@ export function Choreographer({
       t.progress = 0;
       t.flight = 0;
       t.recoil = 0;
+      t.lean = 0;
       t.edge = 0;
       t.mouth = 0;
     };
@@ -738,7 +740,7 @@ export function Choreographer({
           timeline.to(rig.tear.handTarget, { ...handRest(), duration: d(0.4), ease: EASE.out }, 0);
           timeline.to(
             rig.tear,
-            { mouth: 0, recoil: 0, edge: 0, flight: 0, duration: d(0.4), ease: EASE.out },
+            { mouth: 0, recoil: 0, lean: 0, edge: 0, flight: 0, duration: d(0.4), ease: EASE.out },
             0,
           );
         }
@@ -977,6 +979,10 @@ export function Choreographer({
           { ...handEnd, duration: run, ease: auto ? pullSeal : "none" },
           "run",
         );
+        if (auto) {
+          const holds = run * TEAR.pull.rip;
+          timeline.to(t, { lean: 1, duration: holds * 1.2, ease: "sine.out" }, "run");
+        }
         // Release at the edge, while the hand is still travelling past it.
         const k = Math.min(1, Math.max(0, (PACK.width / 2 - handFrom) / Math.max(1e-3, remaining)));
         timeline.addLabel("free", runAt + sealRelease(run, k, auto));
@@ -996,6 +1002,17 @@ export function Choreographer({
           { recoil: 0, duration: TIMING.recoil - 0.1, ease: "sine.inOut" },
           "free+=0.1",
         );
+        if (auto) {
+          const { give, kick } = TEAR.lean;
+          const gives = runAt + run * TEAR.pull.rip * 1.2;
+          timeline.to(
+            t,
+            { lean: give, duration: timeline.labels.free - gives, ease: "sine.inOut" },
+            gives,
+          );
+          timeline.to(t, { lean: -kick, duration: 0.12, ease: "sine.out" }, "free");
+          timeline.to(t, { lean: 0, duration: 0.3, ease: "sine.inOut" }, "free+=0.12");
+        }
         timeline.to(t, { edge: 1, duration: 0.06 }, "free");
         timeline.to(t, { edge: 0.3, duration: 0.5, ease: "power2.out" }, "free+=0.1");
         timeline.to(t, { flight: 1, duration: TIMING.flight, ease: "none" }, "free");

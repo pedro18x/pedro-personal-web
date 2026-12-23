@@ -645,6 +645,13 @@ function FrameDriver({
       swayY -= give * PUT_AWAY.give.sink * PACK.height * rig.pack.s;
       swayX -= give * deg(PUT_AWAY.give.nod);
     }
+    // A pull that comes from a tap has no hand to show its weight: the pack
+    // leans after it while the seal holds, and kicks back as it lets go.
+    if (t.lean !== 0) {
+      swayY += t.lean * TEAR.lean.up * PACK.height * rig.pack.s;
+      swayYaw += t.lean * deg(TEAR.lean.turn);
+      swayZ -= t.lean * deg(TEAR.lean.roll);
+    }
     baseEuler.set(rig.pack.rx, rig.pack.ry, rig.pack.rz);
     plainQuat.setFromEuler(baseEuler);
     baseEuler.set(
