@@ -1012,14 +1012,18 @@ function Leaves({
   }, [s, size]);
   useEffect(() => {
     if (!on) return;
-    const texture = frondTexture();
-    leafUniforms.uFrond.value = texture;
-    invalidate();
+    let gone = false;
+    void frondTexture().then((texture) => {
+      if (gone) return texture.dispose();
+      leafUniforms.uFrond.value = texture;
+      invalidate();
+    });
     return () => {
+      gone = true;
+      leafUniforms.uFrond.value?.dispose();
       leafUniforms.uFrond.value = null;
       leafUniforms.uLeaves.value = shown.current = 0;
       printUniforms.uPrintWind.value = wind.current = 0;
-      texture.dispose();
     };
   }, [on, invalidate]);
   useFrame((_, delta) => {

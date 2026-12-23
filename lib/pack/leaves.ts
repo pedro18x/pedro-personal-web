@@ -10,10 +10,11 @@
  * own stem: the tip the most, since that is the part the wind has hold of.
  */
 import * as THREE from "three";
+import { idle } from "./idle";
 import { LIGHT } from "./key-light";
 import { LEAVES } from "./tunables";
 
-const SIZE = 512;
+const SIZE = 256;
 
 /** Repeatable, so every visit draws the same frond. */
 const random = (seed: number) => () => {
@@ -89,8 +90,13 @@ function soften(from: Float32Array, radius: number): Float32Array {
   return a;
 }
 
-/** The frond's texture: near the stage, further off, and furthest, in R, G and B. */
-export function frondTexture(): THREE.DataTexture {
+/**
+ * The frond's texture: near the stage, further off, and furthest, in R, G and
+ * B. It is drawn as the pack arrives, when the page is busiest, so each
+ * softness waits for a moment of its own.
+ */
+export async function frondTexture(): Promise<THREE.DataTexture> {
+  await idle();
   const canvas = document.createElement("canvas");
   canvas.width = canvas.height = SIZE;
   const c = canvas.getContext("2d", { willReadFrequently: true })!;
@@ -99,16 +105,17 @@ export function frondTexture(): THREE.DataTexture {
   const sharp = new Float32Array(SIZE * SIZE);
   for (let i = 0; i < sharp.length; i++) sharp[i] = data[4 * i];
   const out = new Uint8Array(4 * SIZE * SIZE);
-  LEAVES.soft.forEach((radius, channel) => {
+  for (const [channel, radius] of LEAVES.soft.entries()) {
+    await idle();
     const layer = soften(sharp, radius);
     // Nothing at the texture's edge, or the shader would draw it out past the leaf.
     for (let i = 0; i < layer.length; i++) {
       const x = i % SIZE;
       const y = (i / SIZE) | 0;
-      const rim = Math.min(x, y, SIZE - 1 - x, SIZE - 1 - y) / 24;
+      const rim = Math.min(x, y, SIZE - 1 - x, SIZE - 1 - y) / (SIZE / 21);
       out[4 * i + channel] = layer[i] * Math.min(1, rim);
     }
-  });
+  }
   const t = new THREE.DataTexture(out, SIZE, SIZE, THREE.RGBAFormat);
   t.minFilter = t.magFilter = THREE.LinearFilter;
   t.needsUpdate = true;

@@ -3,6 +3,7 @@
 import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
+import { idle } from "@/lib/pack/idle";
 import { artSrc, cards, reverseScene } from "@/lib/cards";
 import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
 import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
@@ -75,29 +76,6 @@ export interface PackTextures {
   pouch: PouchTextures | null;
   cards: CardTextures | null;
 }
-
-/**
- * Yield to the browser between heavy canvas draws: at most one a frame, and
- * only once that frame is on screen. Where there is no requestIdleCallback
- * (Safari, so every iPhone) the draws used to run back to back on a zero
- * timeout, the whole stage in one burst as the pack landed. The timeout
- * keeps a tab that stopped drawing frames from waiting for ever.
- */
-const idle = () =>
-  new Promise<void>((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve();
-    };
-    requestAnimationFrame(() => {
-      if ("requestIdleCallback" in window)
-        (window as Window).requestIdleCallback(finish, { timeout: 120 });
-      else setTimeout(finish, 0);
-    });
-    setTimeout(finish, 400);
-  });
 
 /**
  * The screen's refresh period in ms, from the gaps in a short run of frames.

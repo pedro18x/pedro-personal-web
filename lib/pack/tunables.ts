@@ -200,7 +200,7 @@ export const MOBILE_MAX_WIDTH = 600;
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
-  "function print(f){var p=new Image();p.fetchPriority='high';p.src='/pack-print-'+f}" +
+  "function print(f){var p=new Image();p.fetchPriority='low';p.src='/pack-print-'+f}" +
   `function prints(){var phone=Math.min(screen.width,screen.height)<${MOBILE_MAX_WIDTH},` +
   "m=Math.min(phone?1.5:2,devicePixelRatio||1)<=1.5?'-m':'';" +
   "print('front'+m+'.webp');print('back'+m+'.avif')}" +
@@ -382,8 +382,8 @@ export const LEAVES = {
   onCards: 0.06,
   /** A card nearer the camera than this (cm off the stage's front) starts to leave the shade, and is out of it. */
   clear: { from: 0.7, to: 2.2 },
-  /** The three softnesses of a frond, in texels of 512. */
-  soft: [2, 6, 15],
+  /** The three softnesses of a frond, in texels of 256. */
+  soft: [1, 3, 7],
   /** How far the wind swings a tip, radians. */
   swing: 0.055,
   /** Seconds: how the wind itself comes and goes, the slow swing, the gust over it, and the leaflets' own shiver. */
