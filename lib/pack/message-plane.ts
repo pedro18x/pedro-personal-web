@@ -36,7 +36,7 @@ const PLANE = {
   /** The plane's length in the air, nose to tail. */
   length: { wide: 172, narrow: 128 },
   /** Width over height of the page the words are on, at least. */
-  page: 1.55,
+  page: 1.8,
   /** Half the body between the wings, as a part of the page's width. */
   keel: 0.085,
   /** Eye to paper: how strongly near parts grow. */

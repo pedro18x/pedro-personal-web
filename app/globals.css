@@ -1970,8 +1970,11 @@ html[data-arriving] .project-figure img {
     outline: 2px solid CanvasText;
   }
 }
+/* The message takes the height the window has left (672px is the rest of the
+   page), so Send and the last line stand in sight without a scroll. It grows
+   with its text. */
 .letter textarea.field-input {
-  min-height: 232px;
+  min-height: clamp(120px, 100svh - 672px, 232px);
   padding: 19px 0 34px;
   resize: none;
 }

@@ -259,7 +259,9 @@ export function UnfoldedPage({
           {soundToggle}
         </span>
       </div>
-      <div className="mx-auto max-w-[48rem] px-5 pb-16 sm:px-6">
+      <div
+        className={`mx-auto max-w-[48rem] px-5 sm:px-6 ${route === "/contact" ? "pb-8" : "pb-16"}`}
+      >
         <div className="pack-page-words">
           <div ref={words}>
             <header className="paper-intro">
