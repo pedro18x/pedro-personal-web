@@ -1332,8 +1332,9 @@ export function drawIridescenceThickness(card: Card): HTMLCanvasElement | null {
       if (layout === "rare") {
         t = 0.5 + 0.5 * Math.sin(dg * Math.PI * 7);
       } else if (layout === "extended") {
-        const fine = 0.5 + 0.5 * Math.sin((y / 11) * Math.PI * 2);
-        t = 0.65 * dg + 0.35 * fine;
+        // One wide sweep, down the other diagonal, with a slow swell in it.
+        const across = (DW - x + y) / (DW + DH);
+        t = 0.2 + 0.56 * across + 0.06 * Math.sin((x / DW) * Math.PI * 2);
       } else {
         // Special: one smooth sweep, so the film's colour turns in broad,
         // quiet bands rather than ripples.

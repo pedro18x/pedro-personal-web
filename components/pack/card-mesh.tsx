@@ -200,7 +200,7 @@ function foilMaterial(card: Card): THREE.MeshPhysicalMaterial | null {
   if (layout === "common" || layout === "uncommon") return null;
   const full = layout === "full";
   const m = new THREE.MeshPhysicalMaterial({
-    color: full ? "#6e6e6e" : "#686868",
+    color: full ? "#6e6e6e" : layout === "extended" ? "#4a4a4a" : "#686868",
     metalness: 1,
     roughness: full ? 0.1 : 0.16,
     // Reaches only the Special Rare, which has a studio of its own. The others
@@ -212,7 +212,10 @@ function foilMaterial(card: Card): THREE.MeshPhysicalMaterial | null {
     iridescenceThicknessRange: full ? [250, 750] : [120, 1000],
     transparent: true,
     opacity: 1,
-    blending: THREE.AdditiveBlending,
+    // Light added on top, less what the film keeps from the print under it.
+    blending: THREE.CustomBlending,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
     depthWrite: false,
     toneMapped: false,
     alphaMap: standIn().mask,
@@ -221,6 +224,22 @@ function foilMaterial(card: Card): THREE.MeshPhysicalMaterial | null {
     // so the three films are one program.
     bumpMap: standIn().mask,
   });
+  // The Ultra Rare's picture is mostly bare paper: light only added there
+  // clipped to white and the foil could not be seen. Its film holds back
+  // from the paper what it reflects itself, so the paper takes the colour.
+  const keeps = { value: layout === "extended" ? 0.9 : 0 };
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uKeeps = keeps;
+    shader.fragmentShader = shader.fragmentShader
+      .replace("#include <common>", "#include <common>\nuniform float uKeeps;")
+      .replace(
+        "#include <dithering_fragment>",
+        `#include <dithering_fragment>
+        gl_FragColor.rgb *= gl_FragColor.a;
+        gl_FragColor.a = uKeeps * max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));`,
+      );
+  };
+  m.customProgramCacheKey = () => "card-foil";
   return m;
 }
 
