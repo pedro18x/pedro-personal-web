@@ -343,7 +343,7 @@ export function UnfoldedPage({
             {route === "/work" && (
               <nav
                 aria-label="Work sections"
-                className="mb-5 mt-4 flex flex-wrap gap-x-5 sm:mb-7 sm:mt-6 sm:gap-x-7"
+                className="mb-5 mt-4 flex flex-wrap gap-x-3.5 min-[360px]:gap-x-5 sm:mb-7 sm:mt-6 sm:gap-x-7"
               >
                 {["Experience", "Projects", "Education"].map((label) => (
                   <a

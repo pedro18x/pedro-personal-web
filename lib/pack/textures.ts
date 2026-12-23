@@ -487,21 +487,22 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
       ctx.stroke();
     }
     const tx = pad + 20;
-    text(ctx, card.subject, tx, py + 14, {
+    // As much paper over the first line as under the last.
+    text(ctx, card.subject, tx, py + 19, {
       font: mono(fonts, 19, 500),
       color: LABEL,
       baseline: "top",
       spacing: 0.7,
       upper: true,
     });
-    frontLines(ctx, fonts, card, tx, py + 44, FRONT_SIZE);
+    frontLines(ctx, fonts, card, tx, py + 49, FRONT_SIZE);
     footRow(
       ctx,
       fonts,
       card,
       tx,
       DW - pad - 20,
-      py + 123,
+      py + 128,
       full ? CHAMP : HAIR,
       full ? CHAMP_INK : INK,
     );
