@@ -17,15 +17,15 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main className="lost">
+      <div className="page-bar">
+        <Identity />
+        <Link href="/" className="plain press pack-tool text-[#272a29]">
+          <ArrowLeft size={15} aria-hidden="true" />
+          <span className="hidden sm:inline">Back to the cards</span>
+          <span className="sm:hidden">Back</span>
+        </Link>
+      </div>
       <div className="mx-auto w-full max-w-[48rem] px-5 sm:px-6">
-        <div className="flex items-center justify-between gap-4 pb-2 pt-[max(0.75rem,env(safe-area-inset-top))]">
-          <Identity />
-          <Link href="/" className="plain press pack-tool text-[#272a29]">
-            <ArrowLeft size={15} aria-hidden="true" />
-            <span className="hidden sm:inline">Back to the cards</span>
-            <span className="sm:hidden">Back</span>
-          </Link>
-        </div>
         <header>
           <h1 className="paper-title">Page not found.</h1>
           <p className="lost-links">

@@ -248,24 +248,21 @@ export function UnfoldedPage({
     >
       <span className="pack-page-lip" aria-hidden="true" />
       <PalmShade />
+      <div className="page-bar pack-page-bar">
+        <Identity />
+        <span className="pack-tools">
+          <button type="button" onClick={onReturn} className="press pack-tool text-[#272a29]">
+            <ArrowLeft size={15} aria-hidden="true" />
+            <span className="hidden sm:inline">Back to the {backTo}</span>
+            <span className="sm:hidden">Back</span>
+          </button>
+          <noscript>
+            <a href="/">Back to the cards</a>
+          </noscript>
+          {soundToggle}
+        </span>
+      </div>
       <div className="mx-auto max-w-[48rem] px-5 pb-16 sm:px-6">
-        <div
-          className={`pack-page-bar sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#f7f8f3] pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] ${MONO_LABEL}`}
-        >
-          <Identity />
-          <span className="flex items-center gap-1">
-            <button type="button" onClick={onReturn} className="press pack-tool text-[#272a29]">
-              <ArrowLeft size={15} aria-hidden="true" />
-              <span className="hidden sm:inline">Back to the {backTo}</span>
-              <span className="sm:hidden">Back</span>
-            </button>
-            <noscript>
-              <a href="/">Back to the cards</a>
-            </noscript>
-            {soundToggle}
-          </span>
-        </div>
-
         <div className="pack-page-words">
           <div
             data-swap={swap.out ? "out" : undefined}

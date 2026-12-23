@@ -735,7 +735,11 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       // Hold the leaving page where the visitor left it while it fades. At
       // scroll 0 its sticky bar sits at the page's top, so it shifts back down.
       if (page) page.style.transform = y ? `translateY(${-y}px)` : "";
-      if (bar) bar.style.transform = y ? `translateY(${y}px)` : "";
+      if (bar) {
+        const down = Math.max(0, y + (parseFloat(getComputedStyle(bar).top) || 0));
+        bar.style.transform = down ? `translateY(${down}px)` : "";
+        bar.style.setProperty("--cut", `${y - down}px`);
+      }
       // Sliding away, only what was in the window is the sheet: its bar is the edge.
       if (page) page.style.clipPath = y && lastSheet.current ? `inset(${y}px 0 0)` : "";
     } else if (screen.phase === "unfolded") {
@@ -2563,7 +2567,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
               (state.phase === "hand" || state.phase === "inspecting") && (
                 <button
                   type="button"
-                  className="press pack-fade-in-place flex min-h-11 min-w-11 items-center justify-center text-[#6a6e69]"
+                  className="press pack-pause pack-fade-in-place"
                   aria-label={artPaused ? "Resume artwork" : "Pause artwork"}
                   title={artPaused ? "Resume artwork" : "Pause artwork"}
                   onClick={() => setArtPaused((paused) => !paused)}
@@ -2575,28 +2579,26 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                   )}
                 </button>
               )}
-            {!listShown &&
-              !inCard &&
-              !(narrow && (state.phase === "hand" || state.phase === "inspecting")) && (
-                <nav aria-label="Pages" className="pack-links">
-                  {(
-                    [
-                      ["/work", "Work"],
-                      ["/contact", "Write to me"],
-                    ] as const
-                  ).map(([route, label]) => (
-                    <a
-                      key={route}
-                      href={route}
-                      data-visit={route}
-                      className="plain press pack-tool"
-                      onClick={(e) => visit(e, route)}
-                    >
-                      {label}
-                    </a>
-                  ))}
-                </nav>
-              )}
+            {!listShown && !inCard && (
+              <nav aria-label="Pages" className="pack-links">
+                {(
+                  [
+                    ["/work", "Work"],
+                    ["/contact", "Write to me"],
+                  ] as const
+                ).map(([route, label]) => (
+                  <a
+                    key={route}
+                    href={route}
+                    data-visit={route}
+                    className="plain press pack-tool"
+                    onClick={(e) => visit(e, route)}
+                  >
+                    {label}
+                  </a>
+                ))}
+              </nav>
+            )}
             {soundToggle}
           </div>
         </div>

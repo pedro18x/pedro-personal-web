@@ -3,25 +3,14 @@
   min-height: 100dvh;
   background: #f7f8f3;
   color: #272a29;
-  padding: max(env(safe-area-inset-top), 12px) clamp(16px, 3vw, 44px)
-    max(env(safe-area-inset-bottom), 20px);
+  --side: clamp(16px, 3vw, 44px);
+  padding: 0 var(--side) max(env(safe-area-inset-bottom), 20px);
   display: flex;
   flex-direction: column;
 }
 
-.postcard header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.postcard header a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 500;
+.postcard .page-bar {
+  margin-inline: calc(-1 * var(--side));
 }
 
 .flight-table {

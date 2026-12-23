@@ -49,7 +49,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   }
   return (
     <main className="sunset">
-      <header>
+      <header className="page-bar">
         <Identity />
         <SoundToggle
           on={sound}

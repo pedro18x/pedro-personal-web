@@ -6,12 +6,9 @@
   background: #f7f8f3;
   color: #272a29;
 }
-.sunset header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.sunset .page-bar {
   position: absolute;
-  inset: max(12px, env(safe-area-inset-top)) clamp(20px, 3vw, 44px) auto;
+  inset: 0 0 auto;
   z-index: 2;
 }
 .bay {

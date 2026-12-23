@@ -234,10 +234,10 @@ export function Postcard({ inline }: { inline?: Inline }) {
 
   return (
     <main className="postcard">
-      <header>
+      <header className="page-bar">
         <Identity />
         <Link
-          className="plain press"
+          className="plain press pack-tool"
           prefetch={false}
           href="/?card=interests"
           aria-label={received ? "See the cards" : "Back to card"}
