@@ -38,6 +38,8 @@ interface UnfoldedPageProps {
   onReturn: () => void;
   /** Opens another page in this one's place (Write to me, from /work). */
   onSwap: (route: DetailRoute, leftAt: number) => void;
+  /** Moves the focus; its ring shows for a keyboard only. */
+  giveFocus: (el: HTMLElement | null | undefined) => void;
   /** The stage's sound switch, beside Back (sounds play on the pages too). */
   soundToggle?: ReactNode;
 }
@@ -154,6 +156,7 @@ export function UnfoldedPage({
   backTo,
   onReturn,
   onSwap,
+  giveFocus,
   soundToggle,
 }: UnfoldedPageProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -239,10 +242,10 @@ export function UnfoldedPage({
       const { top, bottom, width } = el.getBoundingClientRect();
       return width > 0 && top >= 0 && bottom <= window.innerHeight;
     });
-    ((y > 0 && link) || heading.current)?.focus({ preventScroll: true });
+    giveFocus((y > 0 && link) || heading.current);
     if (leaving.current && words.current) enterPage(words.current, leaving.current);
     leaving.current = null;
-  }, [route]);
+  }, [route, giveFocus]);
 
   return (
     <div

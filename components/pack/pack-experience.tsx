@@ -2172,6 +2172,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           }
           onReturn={onPageReturn}
           onSwap={onPageSwap}
+          giveFocus={giveFocus}
           soundToggle={soundToggle}
         />
       )}
