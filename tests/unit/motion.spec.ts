@@ -14,6 +14,7 @@ import {
   gatherPose,
   handPose,
   isMobile,
+  oneCardHand,
   openingFanPose,
   packPose,
   packUp,
@@ -183,7 +184,7 @@ test.describe("motion continuity", () => {
         for (const axis of ["x", "y", "z"] as const) p[axis] += up[axis] * TIMING.liftOut * pack.s;
         return p;
       });
-      const mobile = isMobile(vp);
+      const mobile = oneCardHand(vp);
       const fan = mobile ? slots.map((slot, i) => openingFanPose(vp, i, slot)) : hand;
       let lastSpan = 0;
       const camera = new THREE.PerspectiveCamera(CAMERA.fov, vp.width / vp.height, 1, 120);

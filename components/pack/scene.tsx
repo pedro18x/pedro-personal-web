@@ -65,7 +65,7 @@ import {
   handParting,
   handPose,
   handStepPx,
-  isMobile,
+  oneCardHand,
   liftAlong,
   lowPowerDevice,
   packPose,
@@ -1977,7 +1977,7 @@ function SceneContent({
   // On a desktop the fan never moves with focus, so keys show it the way a
   // pointer does: the focused card takes the hover, at the keys' pace.
   useEffect(() => {
-    if (state.phase !== "hand" || state.via !== "keyboard" || isMobile(vp.current)) return;
+    if (state.phase !== "hand" || state.via !== "keyboard" || oneCardHand(vp.current)) return;
     // The hand's timeline has just reset every lift, the hovered card's too.
     hovered.current = null;
     hoverOwner(state.focus, reducedMotion ? TIMING.reducedMotion : TIMING.keyboard);
@@ -1986,7 +1986,7 @@ function SceneContent({
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand") return;
       if (e.pointerType !== "touch") setCursor("pointer");
-      if (e.pointerType === "touch" || reducedMotion || isMobile(vp.current)) return;
+      if (e.pointerType === "touch" || reducedMotion || oneCardHand(vp.current)) return;
       hoverOwner(i);
     },
     [hoverOwner, reducedMotion, setCursor],
@@ -2000,7 +2000,7 @@ function SceneContent({
         // leaving dropped on the entrance timing.
         const next = handOwner(e, i);
         const takes =
-          next !== null && e.pointerType !== "touch" && !reducedMotion && !isMobile(vp.current);
+          next !== null && e.pointerType !== "touch" && !reducedMotion && !oneCardHand(vp.current);
         hoverOwner(takes ? next : null);
       }
       if (!cardGesture.current) setCursor("");
@@ -2023,11 +2023,11 @@ function SceneContent({
       // itself, until the finger swipes or lets go. (The wide hand's cards
       // lie almost in one plane: a lean there would cut through a neighbour.)
       if (e.pointerType === "touch") {
-        if (isMobile(vp.current)) {
+        if (oneCardHand(vp.current)) {
           setTiltFromUv(i, e, HAND.touchLean);
           invalidate();
         }
-      } else if (!reducedMotion && !isMobile(vp.current)) hoverOwner(i);
+      } else if (!reducedMotion && !oneCardHand(vp.current)) hoverOwner(i);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hoverOwner, reducedMotion, rig, invalidate],
@@ -2045,7 +2045,7 @@ function SceneContent({
           rig.cardTilt[i].ty = 0;
           invalidate();
         }
-        if (cg.g.dragging && s.phase === "hand" && isMobile(vp.current)) {
+        if (cg.g.dragging && s.phase === "hand" && oneCardHand(vp.current)) {
           // The whole fan follows the finger: the card under it stays under
           // it, and the leans, sizes and depths turn with it. Past either end
           // it still moves, but less the further it is pulled: a spring, not
@@ -2108,7 +2108,7 @@ function SceneContent({
       }
       if (stateRef.current.phase !== "hand" || cg) return;
       if (e.pointerType !== "touch") setCursor("pointer");
-      if (e.pointerType === "touch" || reducedMotion || isMobile(vp.current)) return;
+      if (e.pointerType === "touch" || reducedMotion || oneCardHand(vp.current)) return;
       // Every move re-arbitrates from the nearest proxy: crossing back over a
       // neighbour the ray never stopped hitting still hands hover to it.
       hoverOwner(i);
@@ -2133,7 +2133,7 @@ function SceneContent({
         suppressor.suppress(e.timeStamp);
         const sw = swipe.current;
         swipe.current = null;
-        if (isMobile(vp.current)) {
+        if (oneCardHand(vp.current)) {
           // A swipe commits on distance or on speed: a short flick is enough.
           // A long one lands on the card the finger brought to the middle,
           // however many it passed. Otherwise, or at either end, the fan

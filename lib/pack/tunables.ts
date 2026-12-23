@@ -186,6 +186,8 @@ export const PREROLL_CSS = (() => {
 
 /** Breakpoint below which the hand becomes a centred carousel. */
 export const MOBILE_MAX_WIDTH = 600;
+/** Where the hand holds one large card in front (layout.ts, oneCardHand). */
+export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspect-ratio: 5/6)`;
 
 /**
  * Marks <html data-pack-still> once the opening still's image has decoded, so

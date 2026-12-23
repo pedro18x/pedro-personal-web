@@ -1310,7 +1310,8 @@ html[data-pack-skip] .pack-dealing {
 .pack-hand-controls > .pack-pill-primary {
   width: min(200px, calc(100vw - 144px));
 }
-@media (max-width: 599px) {
+/* The one-card hand (ONE_CARD_QUERY in lib/pack/tunables.ts). */
+@media (max-width: 599px), (max-aspect-ratio: 5/6) {
   /* Edge to edge with the pills: 44 + 8 + 200 + 8 + 44. */
   .pack-hand-actions {
     justify-content: space-between;
@@ -1366,7 +1367,7 @@ html[data-pack-skip] .pack-dealing {
   color: #272a29;
   font-weight: 540;
 }
-@media (max-width: 599px) {
+@media (max-width: 599px), (max-aspect-ratio: 5/6) {
   .pack-hand-controls > .pack-pill-primary,
   .pack-inspect-controls .pack-pill-primary {
     background: #fff;

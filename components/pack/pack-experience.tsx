@@ -39,6 +39,7 @@ import { useMorphedValue } from "@/components/use-morphing-text";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import {
   CSS_EASE_STRONG,
+  ONE_CARD_QUERY,
   SHORT_SCREEN_MAX_HEIGHT,
   ENTRANCE,
   GESTURE,
@@ -459,7 +460,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const entryParams = useRef<URLSearchParams | null>(null);
   useEffect(() => {
     const mq = matchMedia("(prefers-reduced-motion: reduce)");
-    const nq = matchMedia("(max-width: 599px)");
+    const nq = matchMedia(ONE_CARD_QUERY);
     const landscapeQuery = matchMedia(
       `(min-width:548px) and (max-height:${SHORT_SCREEN_MAX_HEIGHT}px)`,
     );
@@ -2547,7 +2548,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
             // A second click where Back just disappeared should keep focus on the list trigger.
             if (listLeaving && event.target === event.currentTarget) event.preventDefault();
           }}
-          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between transition-[opacity,visibility] duration-150${narrow && state.phase === "opening" ? " invisible opacity-0" : ""}`}
+          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-between transition-[opacity,visibility] duration-150${state.phase === "opening" ? " max-[600px]:invisible max-[600px]:opacity-0" : ""}`}
         >
           <Identity />
           <div className="pack-tools pointer-events-auto">

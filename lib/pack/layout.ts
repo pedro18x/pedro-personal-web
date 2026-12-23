@@ -43,6 +43,15 @@ export const worldPerPx = (vp: Viewport): number => worldHeight() / vp.height;
 export const isMobile = (vp: Viewport): boolean => vp.width < MOBILE_MAX_WIDTH;
 
 /**
+ * The hand holds one large card in front with the others fanned behind it, and
+ * you go through them one at a time: on a phone, and on any stage from 6:5
+ * upright (a tablet held upright), where five cards side by side are as small
+ * as the width makes them in a tall empty screen. ONE_CARD_QUERY (tunables) is
+ * the same rule for the page's controls; globals.css repeats it.
+ */
+export const oneCardHand = (vp: Viewport): boolean => isMobile(vp) || vp.width * 6 <= vp.height * 5;
+
+/**
  * A phone's GPU and memory budget, decided by the screen's short side rather
  * than the window's current width: a phone held sideways is still a phone
  * (heat, a lost context), and a narrow desktop window is still a desktop.
@@ -71,13 +80,15 @@ const deg = (d: number): number => (d * Math.PI) / 180;
  */
 const PHONE = { top: 70, handHud: 120, inspectHud: 116, gap: 14, handGap: 22 };
 // On a short narrow screen both rows of controls stand nearer the edge.
-const handSpace = (vp: Viewport) =>
-  vp.height <= SHORT_SCREEN_MAX_HEIGHT
+const handSpace = (vp: Viewport) => {
+  if (!isMobile(vp)) return { top: 92, bottom: 176 };
+  return vp.height <= SHORT_SCREEN_MAX_HEIGHT
     ? { top: 54, bottom: 130 }
     : { top: PHONE.top, bottom: PHONE.handHud + PHONE.handGap };
+};
 
 /**
- * The phone's hand is a fan held from below: every card turns about one
+ * The one-card hand is a fan held from below: every card turns about one
  * point under the hand, so the tops spread and the feet stay together, and
  * a neighbour shows as a wedge of its top corner, not a strip of cut words.
  */
@@ -98,6 +109,7 @@ const FAN = {
  */
 function metrics(vp: Viewport) {
   const mobile = isMobile(vp);
+  const oneCard = oneCardHand(vp);
   const wpp = worldPerPx(vp);
   const ratio = CARD.height / CARD.width;
   // Everything scales with the viewport height so a large screen gets a large
@@ -113,8 +125,8 @@ function metrics(vp: Viewport) {
   // landscape rule, untouched; the lines meet it at 6:5. globals.css repeats
   // the pack's (--pack-px) for the still.
   const { width: w, height: h } = vp;
-  const handCardPx = mobile
-    ? Math.max(96, Math.min(w * 0.82 * ratio, h - top - bottom))
+  const handCardPx = oneCard
+    ? Math.max(96, Math.min(w * (mobile ? 0.82 : 0.58) * ratio, h - top - bottom))
     : Math.min(
         h * 0.45,
         Math.max((w / 5.2) * ratio, Math.min(w * 0.1747 + h * 0.1127, (w / 4.5) * ratio)),
@@ -127,7 +139,7 @@ function metrics(vp: Viewport) {
     h * 0.62,
     mobile ? w * 1.05 : Math.max(w * 0.5, Math.min(w * 0.1333 + h * 0.44, w * 0.8)),
   );
-  return { mobile, wpp, handCardPx, inspectCardPx, packPx };
+  return { mobile, oneCard, wpp, handCardPx, inspectCardPx, packPx };
 }
 
 /** Sealed pack: slightly above centre, turned a little like a product shot. */
@@ -240,7 +252,7 @@ export function coastPose(vp: Viewport, pack: Pose, i: number, u: number, to: Po
     s: mix(inside.s, scale, free),
   });
   if (u <= 0.58) return print;
-  return dealCoast(print, to, i, u, portrait, isMobile(vp));
+  return dealCoast(print, to, i, u, portrait, oneCardHand(vp));
 }
 
 /**
@@ -253,7 +265,7 @@ function dealCoast(
   i: number,
   u: number,
   portrait: boolean,
-  phone: boolean,
+  oneCard: boolean,
 ): Pose {
   const d = i - 2;
   const w = print.s * CARD.width;
@@ -264,13 +276,13 @@ function dealCoast(
   if (d === 0) {
     // Keep the figure and kite readable through the first two turns. Lift
     // the trailing edge clear, then slip the card into its slot edge-on.
-    // On the phone 03 stays on top, so it can float down with the face.
+    // In a one-card hand 03 stays on top, so it can float down with the face.
     const roll = easeSpan(u, 0.7, 0.965);
     const arc = Math.sin(Math.PI * roll);
     const bank = Math.sin(Math.PI * easeSpan(u, 0.58, 0.8));
-    const s = mix(print.s, to.s, phone ? easeSpan(u, 0.62, 0.97) : easeSpan(u, 0.7, 0.95));
+    const s = mix(print.s, to.s, oneCard ? easeSpan(u, 0.62, 0.97) : easeSpan(u, 0.7, 0.95));
     const lift = 0.15 * w * easeSpan(u, 0.58, 0.635) + 0.55 * s * CARD.width * arc;
-    const lower = phone ? easeSpan(u, 0.85, 0.97) : easeSpan(u, 0.81, 0.86);
+    const lower = oneCard ? easeSpan(u, 0.85, 0.97) : easeSpan(u, 0.81, 0.86);
     return pose({
       x: -w * 0.04 * arc,
       y: mix(print.y, to.y, easeSpan(u, 0.63, 0.94)) + w * 0.066 * arc,
@@ -282,29 +294,29 @@ function dealCoast(
     });
   }
 
-  if (!phone && !portrait) return turnRibbon(print, to, d, u);
+  if (!oneCard && !portrait) return turnRibbon(print, to, d, u);
   const side = Math.sign(d);
   const start = d < 0 ? 0.605 : 0.645;
   const roll = easeSpan(u, start, start + 0.17);
-  // At rest +pi and -pi show the same print. Mirror the right turn on a
-  // phone so both outside cards finish behind their immediate neighbours.
-  const ry = (phone && d > 0 ? -Math.PI : Math.PI) * (1 - roll);
+  // At rest +pi and -pi show the same print. Mirror the right turn for a
+  // one-card hand so both outside cards finish behind their immediate neighbours.
+  const ry = (oneCard && d > 0 ? -Math.PI : Math.PI) * (1 - roll);
   const sin = Math.sin(ry);
   // Separate the two sheets along their rotating normal. A fixed z offset
   // would put them through one another halfway through the turn.
-  const layer = phone ? (Math.abs(d) === 1 ? 0.1 : -0.1) - side * 0.05 : (d - side * 0.5) * 0.12;
+  const layer = oneCard ? (Math.abs(d) === 1 ? 0.1 : -0.1) - side * 0.05 : (d - side * 0.5) * 0.12;
   const gap = layer * easeSpan(u, 0.58, 0.6);
   const gather = easeSpan(u, start - 0.015, start + (portrait ? 0.135 : 0.11));
   const close = easeSpan(u, 0.59, 0.775);
-  const slot = phone ? side * 0.51 * w : (side * 0.42 + d * 0.12) * to.s * CARD.width;
-  const spread = easeSpan(u, phone ? 0.82 : 0.735, 0.99);
+  const slot = oneCard ? side * 0.51 * w : (side * 0.42 + d * 0.12) * to.s * CARD.width;
+  const spread = easeSpan(u, oneCard ? 0.82 : 0.735, 0.99);
   return pose({
     x: mix(mix(print.x, slot, gather), to.x, spread) + gap * sin,
     y: mix(mix(print.y, 0.48 - Math.abs(d) * 0.18, close), to.y, land),
-    z: mix(gap * Math.cos(ry) - 0.56 * w * Math.abs(sin), to.z, phone ? land : settle),
+    z: mix(gap * Math.cos(ry) - 0.56 * w * Math.abs(sin), to.z, oneCard ? land : settle),
     ry,
     rz: to.rz * land,
-    s: mix(print.s, to.s, phone ? land : close),
+    s: mix(print.s, to.s, oneCard ? land : close),
   });
 }
 
@@ -400,7 +412,7 @@ export function gatherPose(
   });
 }
 
-/** Degrees a phone's card leans `a` places from the focus (a fraction while a finger drags). */
+/** Degrees a card in that hand leans `a` places from the focus (a fraction while a finger drags). */
 const fanLean = (a: number): number => {
   const last = FAN.lean.length - 1;
   const k = Math.min(Math.floor(a), last - 1);
@@ -408,8 +420,8 @@ const fanLean = (a: number): number => {
 };
 
 /**
- * CSS px a finger travels to bring the next card to the middle of a phone's
- * hand: what the focused card's top edge travels over that step. The fan
+ * CSS px a finger travels to bring the next card to the middle of a
+ * one-card hand: what the focused card's top edge travels over that step. The fan
  * turns about its feet, so the top is the part that moves with the finger;
  * measured at the middle, an ordinary swipe would run through three cards.
  */
@@ -432,8 +444,8 @@ const outerCardPx = (cardPx: number): number =>
 export function handPose(vp: Viewport, i: number, focus: number): Pose {
   const m = metrics(vp);
   const s = (m.handCardPx * m.wpp) / CARD.height;
-  const d = i - (m.mobile ? focus : 2);
-  if (m.mobile) {
+  const d = i - (m.oneCard ? focus : 2);
+  if (m.oneCard) {
     const a = Math.abs(d);
     const lean = deg(fanLean(a)) * Math.sign(d);
     const r = FAN.pivot * m.handCardPx * m.wpp;
@@ -483,7 +495,7 @@ export function handParting(vp: Viewport, h: number | null, focus: number): numb
     const part = i > h ? HAND.hoverPartRight : -HAND.hoverPartLeft;
     return (part * CARD.width * handPose(vp, i, focus).s) / Math.abs(i - h);
   });
-  if (h === null || isMobile(vp)) return parting;
+  if (h === null || oneCardHand(vp)) return parting;
   const { wpp, handCardPx } = metrics(vp);
   const last = SET_SIZE - 1;
   const edge = (vp.width / 2 - HAND_EDGE_PX - outerCardPx(handCardPx) / 2) * wpp;
@@ -577,7 +589,7 @@ const CONTROLS_HALF_PX = 180;
  * Where the non-selected cards rest while one is inspected: small (.28 of
  * print scale against .9 for the lifted card), two either side of the
  * controls along the bottom edge with their top quarter peeking in.
- * Phone neighbours travel out to either side of the selected card.
+ * In a one-card hand they travel out to either side of the selected card.
  */
 export function recededPose(vp: Viewport, i: number, selected: number): Pose {
   const m = metrics(vp);
@@ -586,7 +598,7 @@ export function recededPose(vp: Viewport, i: number, selected: number): Pose {
   const depth = (CAMERA.distance - z) / CAMERA.distance;
   const inspect = inspectPose(vp);
   const inspectDepth = (CAMERA.distance - inspect.z) / CAMERA.distance;
-  if (m.mobile) {
+  if (m.oneCard) {
     // Keep the cards in reading order and on the same horizontal rail.
     // A later pick can then enter from the thumb's direction without
     // crossing the controls, even when a flip interrupts a step.

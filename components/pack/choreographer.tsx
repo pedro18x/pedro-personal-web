@@ -10,6 +10,7 @@ import {
   handPose,
   inspectPose,
   isMobile,
+  oneCardHand,
   liftAlong,
   openingFanPose,
   packPose,
@@ -902,7 +903,7 @@ export function Choreographer({
 
         // The coast goes straight to the final hand. Only the quick deal
         // without a print needs the phone's intermediate fan.
-        const mobile = isMobile(vp);
+        const mobile = oneCardHand(vp);
         const spread = { u: 0 };
         const fan = rig.cards.map((_, i) =>
           mobile && !coast ? openingFanPose(vp, i, slot[i]) : handPose(vp, i, 2),
@@ -1007,7 +1008,7 @@ export function Choreographer({
         foldTurns(() => 0);
         const fromInspect = from?.phase === "inspecting" ? from.index : null;
         rig.cards.forEach((_, i) => {
-          const tucked = isMobile(vp) && fromInspect !== null && fromInspect !== i;
+          const tucked = oneCardHand(vp) && fromInspect !== null && fromInspect !== i;
           timeline.to(
             rig.opacity[i],
             { v: 1, duration: d(tucked ? 0.2 : 0.3) },
@@ -1026,7 +1027,7 @@ export function Choreographer({
                 ? d(0.5)
                 : 0;
         const landing = dur * TIMING.putBackContact;
-        const rejoin = isMobile(vp) ? "sine.inOut" : EASE.rejoin;
+        const rejoin = oneCardHand(vp) ? "sine.inOut" : EASE.rejoin;
         // A swipe already has momentum. Let a button step build speed.
         const browse = state.via === "gesture" ? EASE.out : EASE.travel;
         if (fromInspect !== null) scorePutBack(timeline, landing);
@@ -1077,7 +1078,7 @@ export function Choreographer({
           const steppingIn = i === state.index && from?.phase === "inspecting" && !sameCard;
           // The desktop tray keeps its shortcuts. On a phone, let the
           // neighbours recede before they sweep through the controls.
-          const tuck = isMobile(vp) && i !== state.index;
+          const tuck = oneCardHand(vp) && i !== state.index;
           timeline.to(
             rig.opacity[i],
             {
@@ -1266,7 +1267,7 @@ export function Choreographer({
         break;
       case "inspecting":
         rig.cards.forEach((c, i) => {
-          if (i !== state.index) rig.opacity[i].v = isMobile(vp) ? 0 : HAND.aside;
+          if (i !== state.index) rig.opacity[i].v = oneCardHand(vp) ? 0 : HAND.aside;
           set(c, i === state.index ? heldCard(vp, state) : recededPose(vp, i, state.index));
         });
         break;
