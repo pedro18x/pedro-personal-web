@@ -1273,8 +1273,14 @@ export function Choreographer({
               { ...recededPose(vp, i, state.index), duration: settle, ease: EASE.travel },
               0,
             );
-            // Out of a one-card hand it slides as it is, and turns back once unseen.
-            const [turn, at] = oneCard && step ? [0, settle] : [settle, 0];
+            // Out of a one-card hand it slides as it is, and turns back once
+            // unseen. Elsewhere it turns after the one replacing it has, so one
+            // of the two always shows a face.
+            const [turn, at] = !step
+              ? [settle, 0]
+              : oneCard
+                ? [0, settle]
+                : [settle * 0.62, settle * 0.38];
             timeline.to(rig.flip[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
             timeline.to(rig.grab[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
           }
