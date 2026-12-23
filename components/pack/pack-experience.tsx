@@ -2672,9 +2672,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   onClick={() => setArtPaused((paused) => !paused)}
                 >
                   {artPaused ? (
-                    <Play size={16} strokeWidth={1.7} aria-hidden="true" />
+                    <Play size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />
                   ) : (
-                    <Pause size={16} strokeWidth={1.7} aria-hidden="true" />
+                    <Pause size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />
                   )}
                 </button>
               )}
