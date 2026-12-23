@@ -735,6 +735,7 @@ function FrameDriver({
           const tuck = slide + arc * 0.19;
           g.scale.setScalar(p.s * ratio * (1 - tuck) + print.s * depth * tuck * (1 + lift * 0.045));
         }
+        flight?.follow(i, g.position, g.scale.x, g.rotation.z);
         if (rig.cardsInPack) {
           // The stack rides inside the pouch: rotate about the pack's centre.
           offset

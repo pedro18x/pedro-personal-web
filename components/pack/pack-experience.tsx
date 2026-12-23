@@ -75,7 +75,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
 import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
-import { dealList, COPY_START, RETURN_MS } from "./list-transition";
+import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { SceneBoundary } from "./scene-boundary";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
 
@@ -1938,7 +1938,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // Wait only for the part of their exit that is still ahead of us.
     const listWait =
       dealing && listLeaving
-        ? Math.max(0, (listProgress.current ?? 1) - COPY_START) * Math.min(RETURN_MS, rowsBy)
+        ? Math.max(0, Math.min(listProgress.current ?? 1, AWAY) - COPY_START) *
+          Math.min(RETURN_MS, rowsBy)
         : 0;
     // Above a phone's width the other cards rise from the tray, over the place
     // these rows take: the rows (and the hint, a commit later) come up behind

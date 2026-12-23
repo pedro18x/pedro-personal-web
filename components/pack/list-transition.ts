@@ -1,19 +1,25 @@
 import { inspectPose, isMobile, packPose, worldPerPx } from "@/lib/pack/layout";
 import type { Rig } from "@/lib/pack/rig";
-import { CARD, TIMING } from "@/lib/pack/tunables";
+import { CAMERA, CARD, TIMING } from "@/lib/pack/tunables";
 
 /** The first links start appearing here. Ignore taps through the moving hand. */
 export const COPY_START = 0.5;
 export const RETURN_MS = 550;
 const STAGGER = 0.044;
 const LAND = 0.75;
-/** The cards have settled that far into their rows by here, all five together (scene.tsx). */
-const SETTLED = 0.91;
+/**
+ * Each print rides under its own card for the last of the way, whole from
+ * UNDER, and the cards fade off them between there and OFF. The change of
+ * print is spent on the move: nothing changes once they lie still.
+ */
+const UNDER = 0.72;
+const OFF = 0.92;
+/** The way back sets off from here: played backwards, the end is only stillness. */
+export const AWAY = 0.86;
 
 /**
  * One reversible timeline. The cards lead the heading and each row of
- * type by a few frames. Each print is revealed under its
- * own card as they line up. The transparent list leaves the studio untouched.
+ * type by a few frames. The transparent list leaves the studio untouched.
  */
 export function dealList(
   rig: Rig,
@@ -52,7 +58,7 @@ export function dealList(
 
   const edge = (height / 2 + prints[0].offsetHeight * 0.6) * unit;
   const duration = keyboard ? TIMING.keyboard * 1000 : single ? 500 : leaving ? RETURN_MS : 620;
-  const start = (resume ?? (leaving ? 1 : 0)) * duration;
+  const start = (leaving ? Math.min(resume ?? 1, AWAY) : (resume ?? 0)) * duration;
   const animations: Animation[] = [];
   const run = (el: Element, frames: Keyframe[], id = "") => {
     // Only the return holds its final frame (until React drops the list).
@@ -79,7 +85,7 @@ export function dealList(
     [
       { opacity: 0 },
       { opacity: 0, offset: 0.28, easing: "ease-out" },
-      { opacity: 1, offset: 0.84 },
+      { opacity: 1, offset: UNDER },
       { opacity: 1 },
     ],
     "pack-list-deal",
@@ -88,25 +94,32 @@ export function dealList(
   entries.forEach((entry, i) => {
     if (single && single.index !== i) return;
     const delay = targets[i].delay;
-    if (!single) run(entry, reveal(COPY_START + delay, 0.82 + delay));
+    if (!single)
+      for (const words of entry.children)
+        if (!words.contains(prints[i])) run(words, reveal(COPY_START + delay, 0.82 + delay));
     run(prints[i], [
       { opacity: 0 },
-      { opacity: 0, offset: SETTLED },
-      { opacity: 1, offset: SETTLED + 0.04 },
+      { opacity: 0, offset: UNDER - 0.1 },
+      { opacity: 1, offset: UNDER },
       { opacity: 1 },
     ]);
   });
-  // Each print comes in under its own card, that lies still by then, and the
-  // cards go once it is whole, their contact shadows with them. On return the
-  // renderer gets a frame to place the meshes before they show.
+  // The cards' own shadows go with them. On return the renderer gets a frame
+  // to place the meshes before they show.
   run(canvas, [
     { opacity: 1 },
-    { opacity: 1, offset: SETTLED + 0.03 },
-    { opacity: 0, offset: 0.985 },
+    { opacity: 1, offset: UNDER },
+    { opacity: 0, offset: OFF },
     { opacity: 0 },
   ]);
 
   const progress = () => Number(clock.currentTime) / duration;
+  // A visitor can start scrolling before the last print has settled.
+  const scrollY = () => (window.scrollY - scroll) * unit;
+  const down = () => {
+    rig.listFlight = null;
+    for (const print of prints) print.style.transform = "";
+  };
   rig.listFlight = {
     targets,
     single,
@@ -115,18 +128,26 @@ export function dealList(
     narrow,
     edge,
     restZ: -0.78 * packPose(viewport).s,
-    // A visitor can start scrolling before the last print has settled.
-    scrollY: () => (window.scrollY - scroll) * unit,
+    scrollY,
+    follow(i, at, scale, turn) {
+      if ((single && single.index !== i) || progress() < UNDER - 0.12) return;
+      const near = 1 / (1 - at.z / CAMERA.distance);
+      const to = targets[i];
+      const x = (at.x * near - to.x) / unit;
+      const y = (to.y + scrollY() - at.y * near) / unit;
+      prints[i].style.transform =
+        `translate(${x}px, ${y}px) rotate(${-turn}rad) scale(${(scale * near) / to.s})`;
+    },
   };
   clock.onfinish = () => {
-    rig.listFlight = null;
+    down();
     if (leaving) onLeft();
   };
   return () => {
     const at = progress();
     clock.onfinish = null;
     for (const animation of animations) animation.cancel();
-    rig.listFlight = null;
+    down();
     return at;
   };
 }

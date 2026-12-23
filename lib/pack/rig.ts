@@ -165,6 +165,13 @@ export interface Rig {
     edge: number;
     restZ: number;
     narrow: boolean;
+    /** Lay a card's HTML print under the card as it is drawn this frame. */
+    follow: (
+      index: number,
+      at: { x: number; y: number; z: number },
+      scale: number,
+      turn: number,
+    ) => void;
   } | null;
   /** Position of the one-off foil sweep across a completed hand (clip space). */
   shine: { value: number };
