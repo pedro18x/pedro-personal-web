@@ -1316,8 +1316,8 @@ export interface FinishMasks {
  * How the holographic film varies across the card, as a thickness map: the
  * colour of a thin-film reflection depends on its thickness, so a pattern
  * here becomes a pattern of hues that shifts as the card tilts.
- * Rare: broad diagonal bands. Ultra: fine horizontal etch over a diagonal
- * ramp. Special: a large diagonal sweep with soft ripples.
+ * Rare: broad diagonal bands. Ultra: one wide sweep down the other diagonal.
+ * Special: a large diagonal sweep with soft ripples.
  */
 export function drawIridescenceThickness(card: Card): HTMLCanvasElement | null {
   const layout = layoutOf(card);

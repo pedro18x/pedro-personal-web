@@ -93,6 +93,9 @@ function CityDive() {
                 layers.current[k] = el;
               }}
               src={`/projects/city-wide-${k}.avif`}
+              // The last one is the map at its own full size, and no larger.
+              srcSet={`/projects/city-wide-${k}.avif 1600w, /projects/city-wide-${k}@2x.avif ${k === DIVE_LEGS ? 1700 : 2560}w`}
+              sizes="min(100vw - 48px, 64rem)"
               alt=""
               width={1600}
               height={900}
@@ -241,6 +244,8 @@ function OwnPack() {
           className="figure-card"
           style={{ "--n": n - 3, "--late": Math.abs(n - 3) } as CSSProperties}
           src={`/projects/card-${n}.webp`}
+          srcSet={`/projects/card-${n}.webp 400w, /projects/card-${n}@2x.webp 504w`}
+          sizes="(max-width: 639px) 33vw, min(19vw, 195px)"
           alt=""
           width={400}
           height={559}
