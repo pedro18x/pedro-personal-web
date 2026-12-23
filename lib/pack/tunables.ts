@@ -47,6 +47,12 @@ export const TEAR = {
   /** Where along the strip, cm from its left edge, the pinched corner starts to part. */
   bite: 0.15,
   /**
+   * A drag starts with the seam at the corner and the finger further in. The
+   * seam makes that up over at least this much of the way (cm), and then runs
+   * this far ahead of the finger: the torn film rises right under it.
+   */
+  reach: { over: 1.4, ahead: 0.35 },
+  /**
    * The automatic pull, in shares of its way and of its time: the corner parts
    * (`bite`, over by `biteBy`), the seal holds with only a `creep`, and from
    * `rip` it gives, gathering speed by this power.

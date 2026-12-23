@@ -77,6 +77,7 @@ import { fanFrom, fanSpeed, placeFan, takeFan, turnFan } from "@/lib/pack/fan-tu
 import { releaseEase } from "@/lib/pack/release";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
 import { ensureSpin, packFacing, spinBy, stepSpin, stillSpin } from "@/lib/pack/spin";
+import { tearReach } from "@/lib/pack/tear-motion";
 import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
 import { loopKite, onSail, skyAt } from "@/lib/pack/kite";
@@ -1650,7 +1651,7 @@ function SceneContent({
       if (!g || !handPoint(e, hit)) return rig.tear.progress;
       const rest = g.origin;
       const target = rig.tear.handTarget;
-      target.x = rest.x + (hit.x - g.start.x);
+      target.x = tearReach(g.start.x, hit.x, rest.x);
       target.y = clampN(rest.y + (hit.y - g.start.y), tearY - 0.8, tearY + 3);
       target.z = TEAR.handZ;
       if (measure) {
