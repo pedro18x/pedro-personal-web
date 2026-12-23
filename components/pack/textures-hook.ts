@@ -101,6 +101,9 @@ const refreshPeriod = () =>
     setTimeout(done, 500);
   });
 
+/** What the kite's page waits at most for the picture on the card it goes back to. */
+const SOUVENIR_WAIT_MS = 300;
+
 /**
  * Draws the canvas textures in two stages. The pouch print comes first and
  * is uploaded to the GPU straight away, so the pack can be revealed as soon
@@ -271,7 +274,7 @@ export function usePackTextures(
         const card = cards[index];
         // The page's header picture with it: the print turns into it (page-picture).
         if (card.detailRoute) void image(PAGE_PICTURE[card.detailRoute].src);
-        image(`${reverseScene(card)}${small}.webp`).then((img) => {
+        return image(`${reverseScene(card)}${small}.webp`).then((img) => {
           if (!alive || !img) return;
           for (const t of [backs[index], backsEarlier[index]]) {
             if (!t) continue;
@@ -309,6 +312,13 @@ export function usePackTextures(
           clearcoat: m.clearcoat ? wrap(m.clearcoat, false) : null,
         });
         await idle();
+        if (!alive) return bail();
+      }
+      // From the kite's page a card shows its reverse from the first frame: it
+      // comes with its picture, unless that keeps the page waiting.
+      if (souvenir) {
+        const held = illustrate(cards.findIndex((c) => c.id === "interests"));
+        await Promise.race([held, new Promise((resolve) => setTimeout(resolve, SOUVENIR_WAIT_MS))]);
         if (!alive) return bail();
       }
       // The scene samples each video once per screen refresh. A loop plays

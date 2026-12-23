@@ -406,6 +406,10 @@ html[data-pack-skip] .pack-dealing {
     translate: 0 10px;
   }
 }
+/* The cards are drawn whole under it. */
+body:has(.page-carry) .pack-canvas {
+  transition: none;
+}
 /* It stands in for the loader too, unless the cards take longer. */
 body:has(.page-carry:not([data-over])) .pack-dealing {
   display: none !important;

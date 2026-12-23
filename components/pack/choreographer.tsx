@@ -130,6 +130,23 @@ export function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspe
   return target;
 }
 
+/** The card the kite's page left with, where its copy still stands (towardCards). */
+function carriedPose(vp: Viewport): Pose | null {
+  const page = document.querySelector(".page-carry");
+  const side = page?.querySelector<HTMLElement>(".bay")?.dataset.side;
+  const print = page?.querySelector(side === "left" ? ".coast" : ".beacon");
+  const seen = print?.getBoundingClientRect();
+  if (!seen?.height) return null;
+  const wpp = worldPerPx(vp);
+  return {
+    ...inspectPose(vp),
+    x: (seen.left + seen.width / 2 - vp.width / 2) * wpp,
+    y: (vp.height / 2 - seen.top - seen.height / 2) * wpp,
+    z: 0,
+    s: (seen.height * wpp) / CARD.height,
+  };
+}
+
 /**
  * A put-away in flight (lib/pack/put-away.ts): its plan, how far through it
  * is in seconds, and what it says along the way (its score, and the word to
@@ -248,11 +265,6 @@ export function Choreographer({
     if (state.phase === "inspecting" && cards[state.index].id !== "work")
       rig.lastPick = state.index;
     rig.reach.v = 0;
-    if (rig.souvenir && from?.phase === "sealed" && rig.transfer > 0) {
-      rig.transfer = 0;
-      rig.cards.forEach((c, i) => set(c, stackPose(i, packPose(vp))));
-      resealed.current?.();
-    }
     // Every move that turns a card starts from the nearest equivalent turn,
     // and any landing still running is stopped first (it would write its old
     // value back for a frame): see nearestTurn.
@@ -506,37 +518,39 @@ export function Choreographer({
       }
 
       case "sealed": {
-        if (rig.souvenir && rig.coastReady && from?.phase === "loading" && !reducedMotion) {
-          // Only 03 was taken out. The other prints stay registered while
-          // the sunset slips back in at a slight angle, corner first.
+        /** The put-away of the cards as `shown`, `wait` seconds from now. */
+        const putAwayFrom = (shown: Pose[], wait = 0) => {
+          const plan = planPutAway(rig, vp, shown);
+          const run: PutAwayRun = { plan, clock: { t: -wait }, cues: [], next: 0 };
+          // Its score, then the word to the page once the seam is whole. Ended
+          // early (a resize, an opening that hurries it), it is silent from there.
+          scorePutAway(
+            { call: (fn, _params, at) => run.cues.push({ at: Number(at) || 0, play: fn }) },
+            plan.marks,
+            rig.cards.length,
+          );
+          run.cues.push({ at: plan.marks.whole, play: () => resealed.current?.() });
+          run.cues.sort((a, b) => a.at - b.at);
+          plan.begin();
+          carry(run, plan.duration, plan.duration + wait);
+        };
+        if (rig.souvenir && from?.phase === "loading" && !reducedMotion) {
+          // From the kite's page: the Interests card is held up there, on the
+          // side printed with the kite. The others come in from where they
+          // wait beside an open card, and all five go home as ever.
           restRig();
+          resetSeam();
           set(rig.pack, pack);
-          rig.cardsInPack = true;
-          rig.pouchOpacity = 1;
-          rig.withdraw = 0;
-          const slip = { u: 1 };
-          const place = () => {
-            rig.transfer = slip.u;
-            rig.cards.forEach((c, i) => {
-              if (!slip.u) {
-                set(c, stackPose(i, pack));
-                return;
-              }
-              if (i !== 2) {
-                set(c, stackPose(i, pack));
-                return;
-              }
-              const target = coastPose(vp, pack, i, slip.u * 0.29, c);
-              target.rz -= slip.u * 0.15;
-              target.y += slip.u * 1.3 * pack.s;
-              target.x -= slip.u * 0.52 * pack.s;
-              set(c, target);
-            });
-            invalidate();
-          };
-          place();
-          timeline.to(slip, { u: 0, duration: 0.84, ease: "power2.inOut", onUpdate: place }, 0.1);
-          timeline.call(() => resealed.current?.());
+          const held = cards.findIndex((card) => card.id === "interests");
+          rig.flip[held].v = 1;
+          putAwayFrom(
+            rig.cards.map((_, i) => {
+              if (i === held) return carriedPose(vp) ?? inspectPose(vp);
+              rig.opacity[i].v = 0;
+              return recededPose(vp, i, held);
+            }),
+            PUT_AWAY.handOver,
+          );
           break;
         }
         if (flying && from?.phase === "sealed") {
@@ -602,19 +616,7 @@ export function Choreographer({
             tilt.tx = 0;
             tilt.ty = 0;
           });
-          const plan = planPutAway(rig, vp, shown);
-          const run: PutAwayRun = { plan, clock: { t: 0 }, cues: [], next: 0 };
-          // Its score, then the word to the page once the seam is whole. Ended
-          // early (a resize, an opening that hurries it), it is silent from there.
-          scorePutAway(
-            { call: (fn, _params, at) => run.cues.push({ at: Number(at) || 0, play: fn }) },
-            plan.marks,
-            rig.cards.length,
-          );
-          run.cues.push({ at: plan.marks.whole, play: () => resealed.current?.() });
-          run.cues.sort((a, b) => a.at - b.at);
-          plan.begin();
-          carry(run, plan.duration, plan.duration);
+          putAwayFrom(shown);
           break;
         }
         // No put-away to wait for: the pack is whole as it stands.
