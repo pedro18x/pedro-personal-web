@@ -425,6 +425,7 @@ export const LEAVES = {
     tearing: 1,
     opening: 0.7,
     hand: 0.7,
+    joined: 0.7,
     inspecting: 0.7,
     unfolded: 0.7,
     fallback: 0,
@@ -496,6 +497,8 @@ export const TIMING = {
   dropTail: { wide: 0.2, phone: 0.14 },
   /** Wall-clock seconds for the printed opening, measured from stack lift. */
   coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.8, deal: 0.8 },
+  /** The hand joined into the picture again: the opening's last turn, run back. */
+  join: 1.7,
   wideDeal: 0.94,
   /** The riffle starts mid-deal on desktop and at the end of the phone's small fan. */
   riffleAt: 0.45,

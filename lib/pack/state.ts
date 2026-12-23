@@ -33,6 +33,8 @@ export type PackState = (
   | { phase: "tearing" }
   | { phase: "opening" }
   | { phase: "hand"; focus: number }
+  /** The five cards side by side again, in the picture they make. `parting`: on their way back to the hand. */
+  | { phase: "joined"; parting?: true }
   | { phase: "inspecting"; index: number; side: Side }
   /**
    * A page. `failed`: the scene is gone (no WebGL, its module failed, its
@@ -73,6 +75,11 @@ export type PackEvent =
   /** Previous/next while inspecting keeps the side; in the hand it moves focus. */
   | { type: "STEP"; delta: 1 | -1; via?: EventVia }
   | { type: "PUT_BACK"; via?: EventVia }
+  /** From the hand into the picture the five cards make, and out of it. */
+  | { type: "JOIN" }
+  | { type: "PART" }
+  /** The cards are back in the hand. */
+  | { type: "PARTED" }
   /** `over`: laid over the stage, not unfolded from the open card. */
   | { type: "UNFOLD"; route: DetailRoute; via?: EventVia; over?: true }
   /** Page folds back into the card, landing on its reverse, or uncovers the stage it lies over. */
@@ -194,6 +201,17 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
       return state.phase === "inspecting"
         ? { phase: "hand", focus: state.index, via: event.via }
         : state;
+
+    case "JOIN":
+      return state.phase === "hand" ? { phase: "joined" } : state;
+
+    case "PART":
+      return state.phase === "joined" && !state.parting
+        ? { phase: "joined", parting: true }
+        : state;
+
+    case "PARTED":
+      return state.phase === "joined" && state.parting ? { phase: "hand", focus: 2 } : state;
 
     case "UNFOLD": {
       if (state.phase === "fallback") return state;

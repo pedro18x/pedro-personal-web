@@ -547,6 +547,18 @@ export function scorePutAway(
   tl.call(() => playHit(MIX.wholeAgain), undefined, marks.whole);
 }
 
+/** The hand joined into its picture: it gathers in a falling riffle and lies down edge to edge. */
+export function scoreJoin(tl: Scorable, at: number, laid: number, count: number): void {
+  riffle(tl, at, 0.05, count, false);
+  tl.call(landing(MIX.settle, MIX.settleClick), undefined, laid);
+}
+
+/** And dealt from it again, as at the end of the opening. */
+export function scorePart(tl: Scorable, at: number, stagger: number, count: number): void {
+  tl.call(landing(MIX.settle, MIX.settleClick), undefined, Math.max(0, at - 0.05));
+  riffle(tl, at, stagger, count, true);
+}
+
 /** A card put back sounds as it leaves and as it comes flat in the hand. */
 export function scorePutBack(tl: Scorable, landAt: number): void {
   tl.call(() => playHit(MIX.leave), undefined, 0);

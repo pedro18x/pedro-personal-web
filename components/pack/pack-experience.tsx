@@ -331,6 +331,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const flipButton = useRef<HTMLButtonElement>(null);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
+  /** Into the picture the five cards make, and back out of it. */
+  const joinButton = useRef<HTMLButtonElement>(null);
+  const partButton = useRef<HTMLButtonElement>(null);
   const openButton = useRef<HTMLButtonElement>(null);
   const tooltip = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLElement>(null);
@@ -1196,6 +1199,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       giveFocus(openButton.current);
     if (state.phase === "fallback" && from === "unfolded")
       listHeading.current?.focus({ preventScroll: true });
+    // Into the joined picture and out of it, from the one control to the other.
+    if (state.phase === "joined") giveFocus(partButton.current);
+    if (state.phase === "hand" && from === "joined") giveFocus(joinButton.current);
     setResealed(state.phase === "sealed" && (from === "hand" || from === "inspecting"));
     // Only a change of phase moves focus; the rest of the state is read as it is then.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1510,6 +1516,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         } else if (state.phase === "inspecting") {
           e.preventDefault();
           putBack();
+        } else if (state.phase === "joined") {
+          e.preventDefault();
+          dispatch({ type: "PART" });
         }
       } else if (
         (e.key === "ArrowRight" || e.key === "ArrowLeft") &&
@@ -1532,6 +1541,25 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     return () => window.removeEventListener("keydown", onKeyDown);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [screen, state, listOpen, listPick, calendar, onPageReturn, drawing, closeDrawing]);
+
+  /* ---------- A click on the joined picture deals the cards again ---------- */
+  const joined = state.phase === "joined" && !state.parting && screen.phase !== "unfolded";
+  useEffect(() => {
+    const canvas = stage.current?.querySelector<HTMLElement>(".pack-canvas");
+    if (!joined || !canvas) return;
+    // A press that travelled was steering the kite.
+    let from = { x: 0, y: 0 };
+    const down = (e: PointerEvent) => (from = { x: e.clientX, y: e.clientY });
+    const click = (e: MouseEvent) => {
+      if (Math.hypot(e.clientX - from.x, e.clientY - from.y) < 8) dispatch({ type: "PART" });
+    };
+    canvas.addEventListener("pointerdown", down);
+    canvas.addEventListener("click", click);
+    return () => {
+      canvas.removeEventListener("pointerdown", down);
+      canvas.removeEventListener("click", click);
+    };
+  }, [joined]);
 
   /* ---------- The calendar grid for the keyboard: one tab stop, arrows move ---------- */
   const calendarShown =
@@ -2168,7 +2196,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           openingPress={screen.via === "keyboard" ? null : cardPress.current}
           sheet={sheet ? sheetMs(screen.phase === "unfolded" ? "up" : "down") : null}
           backTo={
-            !sheet || state.phase === "hand" || state.phase === "inspecting" ? "cards" : "pack"
+            !sheet || ["hand", "joined", "inspecting"].includes(state.phase) ? "cards" : "pack"
           }
           onReturn={onPageReturn}
           onSwap={onPageSwap}
@@ -2306,8 +2334,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             ))}
           </ul>
         )}
-        {/* On a phone the row is as wide as the pills under it, with the
-            card's place in the hand between the two. */}
+        {/* On a phone the row is as wide as the pills under it. */}
         {state.phase === "hand" && (
           <div
             data-row="hand"
@@ -2321,13 +2348,18 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             >
               View as a list
             </button>
-            {narrow && (
-              <span className="pack-position pack-fade-in" aria-hidden="true">
-                {cards.map((c, i) => (
-                  <i key={c.id} data-active={i === state.focus || undefined} />
-                ))}
-              </span>
-            )}
+            <button
+              type="button"
+              ref={joinButton}
+              className="press pack-text-action pack-text-action-quiet pack-fade-in"
+              onClick={(e) => {
+                if (onSwapSpot(e)) return;
+                stampSwap(e);
+                dispatch({ type: "JOIN" });
+              }}
+            >
+              Join the cards
+            </button>
             <button
               type="button"
               className="press pack-text-action pack-text-action-quiet pack-fade-in"
@@ -2340,6 +2372,25 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
               }}
             >
               Put the pack away
+            </button>
+          </div>
+        )}
+        {state.phase === "joined" && !state.parting && (
+          <div
+            data-row="joined"
+            className="pack-hand-actions pack-hand-joined pointer-events-auto flex items-center"
+          >
+            <button
+              type="button"
+              ref={partButton}
+              className="press pack-text-action pack-text-action-quiet pack-fade-in"
+              onClick={(e) => {
+                if (onSwapSpot(e)) return;
+                stampSwap(e);
+                dispatch({ type: "PART" });
+              }}
+            >
+              Back to the cards
             </button>
           </div>
         )}
@@ -2610,7 +2661,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             {!listShown &&
               !inCard &&
               !reducedMotion &&
-              (state.phase === "hand" || state.phase === "inspecting") && (
+              (state.phase === "hand" ||
+                state.phase === "joined" ||
+                state.phase === "inspecting") && (
                 <button
                   type="button"
                   className="press pack-pause pack-fade-in-place"
@@ -2651,6 +2704,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
 
       <p className="sr-only" role="status" aria-live="polite">
         {state.phase === "hand" && "Five cards ready. Pick a card up, turn it over, read it."}
+        {state.phase === "joined" &&
+          !state.parting &&
+          "The five cards side by side make one picture: a sunset over the sea, with a kite."}
         {state.phase === "inspecting" &&
           current &&
           `${current.title}, ${rarityLabel[current.rarity]}. ${state.side === "front" ? `${current.frontSummary.replace(/\n/g, " ")} Turn it over to read the rest.` : `${current.reverseHeading} ${reverseText(current).join(" ")}`}`}

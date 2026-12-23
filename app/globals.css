@@ -1133,25 +1133,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 .pack-hint > * {
   grid-area: 1 / 1;
 }
-.pack-position {
-  display: flex;
-  justify-content: center;
-  gap: 5px;
-}
-.pack-position i {
-  height: 5px;
-  width: 5px;
-  border-radius: 5px;
-  background: #c4cbc6;
-  transition:
-    width 180ms var(--ease-strong),
-    background-color 160ms;
-}
-.pack-position [data-active] {
-  width: 15px;
-  background: #3c463f;
-}
-/* A single line on the sealed pack, two text actions beneath the fan.
+/* A single line on the sealed pack, text actions beneath the fan.
    Keep the full touch targets without drawing boxes around them. */
 .pack-invitation,
 .pack-hand-actions button,
@@ -1167,6 +1149,13 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 .pack-hand-actions button ~ button {
   animation-delay: 45ms;
+}
+.pack-hand-actions button ~ button ~ button {
+  animation-delay: 90ms;
+}
+/* A click on the joined picture deals the cards again. */
+[data-phase="joined"] .pack-canvas {
+  cursor: pointer;
 }
 /* What has just come under a mouse that has not moved since its click takes
    neither the light nor the next click (restMouse in pack-experience). Only
@@ -1303,9 +1292,6 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pack-position i {
-    transition: none;
-  }
   .pack-hand-actions button ~ button {
     animation-delay: 0ms;
   }
@@ -1450,11 +1436,13 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 /* The one-card hand (ONE_CARD_QUERY in lib/pack/tunables.ts). */
 @media (max-width: 599px), (max-aspect-ratio: 5/6) {
-  /* Edge to edge with the pills: 44 + 8 + 200 + 8 + 44. */
   .pack-hand-actions {
     justify-content: space-between;
     gap: 0;
-    width: min(304px, calc(100vw - 40px));
+    width: min(344px, calc(100vw - 32px));
+  }
+  .pack-hand-joined {
+    justify-content: center;
   }
   .pack-hand-actions button {
     padding-inline: 0;

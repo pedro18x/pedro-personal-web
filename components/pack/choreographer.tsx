@@ -33,9 +33,17 @@ import {
   settleEntrance,
   type EntranceBeat,
 } from "@/lib/pack/entrance";
-import { COAST, coastHoldAt, openingAt, pullSeal, sealGrip, sealRelease } from "@/lib/pack/opening";
+import {
+  COAST,
+  coastHoldAt,
+  dealtBy,
+  openingAt,
+  pullSeal,
+  sealGrip,
+  sealRelease,
+} from "@/lib/pack/opening";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
-import { restFan, turnFan } from "@/lib/pack/fan-turn";
+import { placeFan, restFan, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
@@ -55,8 +63,10 @@ import {
 } from "@/lib/pack/tunables";
 import {
   resetSeam,
+  scoreJoin,
   scoreOpening,
   scoreOpeningBrief,
+  scorePart,
   scorePutAway,
   scorePutBack,
   scoreReplay,
@@ -67,6 +77,8 @@ interface ChoreographerProps {
   dispatch: Dispatch<PackEvent>;
   rig: Rig;
   reducedMotion: boolean;
+  /** The visitor has paused the artwork: the joined picture's wind waits too. */
+  paused: boolean;
   /** Whether the opening scene plays after readiness: decides the first frame's composition. */
   willArrive: boolean;
   onBeat?: (beat: EntranceBeat) => void;
@@ -155,6 +167,7 @@ export function Choreographer({
   dispatch,
   rig,
   reducedMotion,
+  paused,
   willArrive,
   onBeat,
   onResealed,
@@ -175,7 +188,13 @@ export function Choreographer({
     // The hand's own moves (hover, a swipe's settle) run outside the timeline.
     if ([rig.fan, ...rig.cards, ...rig.lift].some((part) => gsap.isTweening(part))) invalidate();
   });
-  const grip = useCoastHold(rig, state.phase === "opening" && !reducedMotion, tl);
+  const grip = useCoastHold(
+    rig,
+    state.phase === "opening" && !reducedMotion,
+    tl,
+    state.phase === "joined" && !state.parting && !reducedMotion,
+    paused,
+  );
   /** How long the opening scene's early settle runs on `tl` (0: none). */
   const settleFor = useRef(0);
   /** The put-away still playing, if one is: a change that cuts into it decides what becomes of it. */
@@ -1008,6 +1027,85 @@ export function Choreographer({
         break;
       }
 
+      case "joined": {
+        // The opening's last turn, run back until the five cards make their
+        // picture again, and forward into the hand.
+        foldTurns(() => 0);
+        rig.cards.forEach((_, i) => {
+          rig.cardTilt[i].tx = 0;
+          rig.cardTilt[i].ty = 0;
+          timeline.to(rig.lift[i], { v: 0, duration: d(0.2) }, 0);
+        });
+        if (from?.phase !== "joined") rig.transfer = 1;
+        const u0 = rig.transfer;
+        const leaves = from?.phase === "hand";
+        let hand: Pose[] | undefined;
+        const lay = (u: number) => {
+          const frame = vpRef.current;
+          // The hand they leave is the one on screen, mid-move or not. A
+          // phone's may still be coming round.
+          if (leaves && oneCardHand(frame)) placeFan(rig, frame);
+          if (leaves && (!hand || oneCardHand(frame))) hand = rig.cards.map((c) => ({ ...c }));
+          rig.transfer = u;
+          rig.cards.forEach((c, i) => {
+            const home = frame === vp ? hand?.[i] : undefined;
+            set(c, coastPose(frame, pack, i, u, home ?? handPose(frame, i, 2)));
+          });
+          invalidate();
+        };
+        const parted = () => dispatch({ type: "PARTED" });
+        if (reducedMotion) {
+          const half = TIMING.reducedMotion / 2;
+          timeline.to(rig.opacity, { v: 0, duration: half }, 0);
+          timeline.call(() => lay(state.parting ? 1 : openingAt(COAST.joined)), undefined, half);
+          timeline.to(rig.opacity, { v: 1, duration: half }, half);
+          if (state.parting) timeline.call(parted);
+          break;
+        }
+        rig.cards.forEach((_, i) => timeline.to(rig.opacity[i], { v: 1, duration: 0.2 }, 0));
+        const clock = { s: from?.phase === "joined" ? dealtBy(u0) : COAST.duration };
+        if (state.parting) {
+          const rest = COAST.duration - clock.s;
+          const reach = (1 - u0) / (1 - openingAt(clock.s));
+          timeline.to(
+            clock,
+            {
+              s: COAST.duration,
+              duration: rest,
+              ease: "none",
+              onUpdate: () => lay(1 - (1 - openingAt(clock.s)) * reach),
+            },
+            0,
+          );
+          const riffle = Math.max(0, COAST.riffle - COAST.duration + rest);
+          scorePart(timeline, riffle, TIMING.fanStagger, rig.cards.length);
+          timeline.call(parted);
+          break;
+        }
+        // A phone's hand comes round to its middle card, and the picture
+        // folds out from there before it has quite stopped.
+        let at = 0;
+        const way = oneCardHand(vp) ? Math.abs(2 - rig.fan.at) : 0;
+        if (leaves && way > 0.01) {
+          const duration = TIMING.fanLand + TIMING.fanLandPer * way;
+          const view = () => vpRef.current;
+          timeline.add(turnFan(rig, view, 2, { duration, direct: false, onUpdate: invalidate }), 0);
+          at = duration * 0.7;
+        }
+        timeline.to(
+          clock,
+          {
+            s: COAST.joined,
+            duration: TIMING.join * ((u0 - 0.54) / 0.46),
+            ease: "power1.out",
+            onUpdate: () => lay(Math.min(u0, openingAt(clock.s))),
+          },
+          at,
+        );
+        scoreJoin(timeline, at, at + TIMING.join * 0.4, rig.cards.length);
+        break;
+      }
+
       case "hand": {
         rig.transfer = 0;
         foldTurns(() => 0);
@@ -1309,6 +1407,13 @@ export function Choreographer({
         rig.cards.forEach((c, i) => set(c, stackPose(i, pack)));
         break;
       }
+      case "joined":
+        // One still moving lays the cards for the new window itself.
+        if (!moving.current?.isActive())
+          rig.cards.forEach((c, i) =>
+            set(c, coastPose(vp, pack, i, rig.transfer, handPose(vp, i, 2))),
+          );
+        break;
       case "hand":
         restFan(rig, state.focus);
         rig.cards.forEach((c, i) => set(c, handPose(vp, i, state.focus)));

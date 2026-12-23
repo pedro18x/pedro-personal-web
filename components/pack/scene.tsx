@@ -1284,7 +1284,7 @@ function SceneContent({
   // between them without a skip. Nothing plays behind the sealed pouch, while
   // reading a reverse or under the list.
   const face = state.phase === "inspecting" && state.side === "front" ? state.index : -1;
-  const showArt = face >= 0 || ["tearing", "opening", "hand"].includes(state.phase);
+  const showArt = face >= 0 || ["tearing", "opening", "hand", "joined"].includes(state.phase);
   useEffect(() => {
     const art = textures.cards;
     if (!art) return;
@@ -2785,6 +2785,7 @@ function SceneContent({
         dispatch={dispatch}
         rig={rig}
         reducedMotion={reducedMotion}
+        paused={artPaused || covered}
         willArrive={willArrive}
         onBeat={onBeat}
         onResealed={onResealed}

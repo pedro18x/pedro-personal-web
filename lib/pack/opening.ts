@@ -44,6 +44,8 @@ export const COAST = {
   clear: 0.225 / outward,
   aligned: spread,
   hold: spread + sky * 0.35,
+  /** Where the picture stays when the hand is joined again. */
+  joined: spread + sky / 2,
   gather: spread + sky,
   riffle: spread + sky + deal - (1 - 0.735) / intoHand,
   duration: spread + sky + deal,
@@ -63,3 +65,7 @@ export function openingAt(seconds: number): number {
   if (seconds < COAST.gather) return 0.5 + drift * (seconds - spread);
   return 0.58 + travel(seconds - COAST.gather, intoHand);
 }
+
+/** When the cards on their way into the hand have come as far as `u`. */
+export const dealtBy = (u: number): number =>
+  u <= 0.58 ? COAST.gather : COAST.duration - (1 - u) / intoHand;
