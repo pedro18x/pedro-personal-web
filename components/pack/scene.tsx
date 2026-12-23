@@ -494,6 +494,29 @@ function FrameDriver({
   /** The resting sway's own clock, and how free the pack is of a hand (1 = untouched). */
   const idleClock = useRef(0);
   const idleFree = useRef(1);
+  /** The resting pack's lean toward the mouse: where it is wanted, where it is, how fast it goes. */
+  const toward = useRef({ tx: 0, ty: 0, x: 0, y: 0, vx: 0, vy: 0 });
+  useEffect(() => {
+    if (reducedMotion) return;
+    const t = toward.current;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      // Quick near the pack, ever slower toward the window's edge.
+      const reach = (v: number) => Math.sin((Math.PI / 2) * clampN(v, -1, 1));
+      t.ty = deg(IDLE.toward.turn) * reach((2 * e.clientX) / window.innerWidth - 1);
+      t.tx = deg(IDLE.toward.nod) * reach((2 * e.clientY) / window.innerHeight - 1);
+    };
+    const leave = () => {
+      t.tx = 0;
+      t.ty = 0;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    document.documentElement.addEventListener("mouseleave", leave);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("mouseleave", leave);
+    };
+  }, [reducedMotion]);
   /** When the text collection began to cover the stage; null while it does not. */
   const coveredAt = useRef<number | null>(null);
   // Behind the list the sway stops drawing (below); it is moving again on the
@@ -598,8 +621,14 @@ function FrameDriver({
       idleClock.current += dt;
       const wave = (period: number) => Math.sin((2 * Math.PI * idleClock.current) / period);
       const P = IDLE.periods;
-      swayYaw = sway * (deg(IDLE.turn) * wave(P.turn) + HOLD.pack * hold.y);
-      swayX = sway * (deg(IDLE.nod) * wave(P.nod) + HOLD.pack * hold.x);
+      const near = toward.current;
+      const { spring, damping } = IDLE.toward;
+      near.vx += ((near.tx - near.x) * spring * spring - 2 * damping * spring * near.vx) * dt;
+      near.vy += ((near.ty - near.y) * spring * spring - 2 * damping * spring * near.vy) * dt;
+      near.x += near.vx * dt;
+      near.y += near.vy * dt;
+      swayYaw = sway * (deg(IDLE.turn) * wave(P.turn) + HOLD.pack * hold.y + near.y);
+      swayX = sway * (deg(IDLE.nod) * wave(P.nod) + HOLD.pack * hold.x + near.x);
       swayZ = sway * deg(IDLE.lean) * wave(P.lean);
       swayY = -sway * IDLE.float * PACK.height * rig.pack.s * wave(P.float);
       if (!hidden) moving = true;

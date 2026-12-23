@@ -229,6 +229,12 @@ export const IDLE = {
   /** Per-second rate at which the sway gives way to a hand on the pack, and comes back after. */
   yieldRate: 8,
   returnRate: 1.5,
+  /**
+   * The pack turns its face a little toward the mouse, so its light and its
+   * shadow answer before it is touched: degrees with the mouse at the edge of
+   * the window, on a spring this quick (rad/s) and this damped.
+   */
+  toward: { turn: 9, nod: 5.5, spring: 5.5, damping: 0.85 },
 };
 
 /** Gesture thresholds (CSS px unless noted). */
