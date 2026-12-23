@@ -253,6 +253,22 @@ function takeUnder() {
   } catch {}
 }
 
+/** Whether the visitor moved by keyboard, kept over a page load (Back from the list loads the stage). */
+const KEYED = "pack-keyed";
+const wasKeyed = (): boolean => {
+  try {
+    return sessionStorage.getItem(KEYED) === "1";
+  } catch {
+    return false;
+  }
+};
+const noteKeyed = (keyed: boolean) => {
+  try {
+    if (keyed) sessionStorage.setItem(KEYED, "1");
+    else sessionStorage.removeItem(KEYED);
+  } catch {}
+};
+
 /**
  * A control row's box without its own transform (the small rise of an entry
  * fade): the copy it leaves behind replays that fade, rise included.
@@ -1065,6 +1081,21 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     () => <SoundToggle on={sound} onToggle={toggleSound} />,
     [sound, toggleSound],
   );
+  // The last kind of input, so moved focus draws a ring only for keyboards.
+  const lastInput = useRef<"pointer" | "keyboard">("pointer");
+  useLayoutEffect(() => {
+    if (wasKeyed()) lastInput.current = "keyboard";
+    const leave = () => noteKeyed(lastInput.current === "keyboard");
+    window.addEventListener("pagehide", leave);
+    return () => window.removeEventListener("pagehide", leave);
+  }, []);
+  // After a press the focus still moves (screen readers follow it), but its
+  // ring waits for the first key: a click or a tap never draws one.
+  const giveFocus = useCallback((el: HTMLElement | null | undefined) => {
+    if (!el) return;
+    if (lastInput.current === "pointer") el.dataset.quietFocus = "1";
+    el.focus({ preventScroll: true });
+  }, []);
   // Browser history can restore the list over a direct card link.
   const listOrigin = inspectedIndex >= 0 ? flipButton : listButton;
   const listWasOpen = useRef(false);
@@ -1073,7 +1104,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     listWasOpen.current = listOpen;
     if (listOpen) {
       const print = listPick === null ? null : miniatures.current[listPick];
-      (print ?? listHeading.current)?.focus({ preventScroll: true });
+      giveFocus(print ?? listHeading.current);
       const y = listReturnY.current;
       listReturnY.current = null;
       if (y !== null) window.scrollTo({ top: y, behavior: "instant" });
@@ -1091,9 +1122,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     } else {
       // Its next entry fades again (dropFades).
       listSection.current?.style.removeProperty("animation");
-      listOrigin.current?.focus({ preventScroll: true });
+      giveFocus(listOrigin.current);
     }
-  }, [listOpen, listOrigin, listPick]);
+  }, [listOpen, listOrigin, listPick, giveFocus]);
   useEffect(() => {
     if (screen.phase === "unfolded") setListOpen(false);
   }, [screen.phase]);
@@ -1102,22 +1133,15 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   const lastPutBack = useRef<number | null>(null);
   useEffect(() => {
     if (state.phase === "hand" && lastPutBack.current !== null) {
-      cardButtons.current[lastPutBack.current]?.focus({ preventScroll: true });
+      giveFocus(cardButtons.current[lastPutBack.current]);
       lastPutBack.current = null;
     }
     // Refolding keeps the HUD hidden until the paper's exit completes.
     // Focusing a hidden control is ignored by the browser.
     if (state.phase === "inspecting" && presence === "gone") {
-      const button = flipButton.current;
-      // After a pointer pick the focus still moves (screen readers follow it),
-      // but its ring waits for the first key: a click never draws one.
-      if (button && lastInput.current === "pointer") button.dataset.quietFocus = "1";
-      button?.focus({ preventScroll: true });
+      giveFocus(flipButton.current);
     }
-  }, [state, presence]);
-
-  // The last kind of input, so moved focus draws a ring only for keyboards.
-  const lastInput = useRef<"pointer" | "keyboard">("pointer");
+  }, [state, presence, giveFocus]);
 
   const previousFlight = useRef<number | null>(null);
   // The hand deals into the list. Reduced motion uses the short fade.
@@ -1170,17 +1194,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     const from = phaseBefore.current;
     phaseBefore.current = state.phase;
     if (from === state.phase) return;
-    const take = (el: HTMLElement | null | undefined) => {
-      if (!el) return;
-      if (lastInput.current === "pointer") el.dataset.quietFocus = "1";
-      el.focus({ preventScroll: true });
-    };
     if (state.phase === "hand" && from === "opening") {
-      if (openedByButton.current) take(cardButtons.current[state.focus]);
+      if (openedByButton.current) giveFocus(cardButtons.current[state.focus]);
       openedByButton.current = false;
     }
     if (state.phase === "sealed" && (from === "hand" || from === "inspecting"))
-      take(openButton.current);
+      giveFocus(openButton.current);
     if (state.phase === "fallback" && from === "unfolded")
       listHeading.current?.focus({ preventScroll: true });
     setResealed(state.phase === "sealed" && (from === "hand" || from === "inspecting"));
@@ -1303,9 +1322,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     visited.current = null;
     if (!route || screen.phase === "unfolded") return;
     const link = stage.current?.querySelector<HTMLElement>(`[data-visit="${route}"]`);
-    if (link && lastInput.current === "pointer") link.dataset.quietFocus = "1";
-    link?.focus({ preventScroll: true });
-  }, [over, unfoldedRoute, screen.phase]);
+    giveFocus(link);
+  }, [over, unfoldedRoute, screen.phase, giveFocus]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const underAt = useRef(-Infinity);
   const onPageReturn = useCallback(() => {
@@ -1379,9 +1397,9 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   useLayoutEffect(() => {
     if (!editing && restoreDrawFocus.current) {
       restoreDrawFocus.current = false;
-      drawButton.current?.focus({ preventScroll: true });
+      giveFocus(drawButton.current);
     }
-  }, [editing]);
+  }, [editing, giveFocus]);
   const closeDrawing = useCallback(() => {
     const paper = rig.kite.paper;
     const done = () => {
