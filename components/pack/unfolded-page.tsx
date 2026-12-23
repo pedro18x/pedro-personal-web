@@ -21,7 +21,7 @@ import { PalmShade } from "./palm-shade";
 import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
-import type { DetailRoute } from "@/lib/pack/routes";
+import { PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
 import { GESTURE, TIMING } from "@/lib/pack/tunables";
 import { CopyButton, Identity } from "./collection-tools";
 import { ArrowLeft } from "lucide-react";
@@ -198,7 +198,7 @@ export function UnfoldedPage({
    */
   const [swap, setSwap] = useState({ out: false, outMs: 200, inMs: 240 });
   const swapTimer = useRef<ReturnType<typeof setTimeout>>();
-  const toContact = (e: React.MouseEvent<HTMLAnchorElement>) => {
+  const toPage = (e: React.MouseEvent<HTMLAnchorElement>, to: DetailRoute) => {
     // A new tab or window opens the page the browser's own way.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
@@ -214,10 +214,10 @@ export function UnfoldedPage({
     clearTimeout(swapTimer.current);
     // A browser Back inside the fade reaches this page as a refold only a
     // moment later: by then the address is no longer this page's, and the
-    // swap must not put /contact back over the visitor's Back.
+    // swap must not put the next page back over the visitor's Back.
     const from = route;
     swapTimer.current = setTimeout(() => {
-      if (window.location.pathname === from) onSwap("/contact");
+      if (window.location.pathname === from) onSwap(to);
     }, outMs);
   };
   // A refold while the body fades out cancels the swap; a page that comes
@@ -259,6 +259,24 @@ export function UnfoldedPage({
           <noscript>
             <a href="/">Back to the cards</a>
           </noscript>
+          <nav aria-label="Pages" className="pack-links">
+            {PAGE_LINKS.map(([to, label]) =>
+              to === route ? (
+                <span key={to} aria-current="page" className="pack-tool">
+                  {label}
+                </span>
+              ) : (
+                <a
+                  key={to}
+                  href={to}
+                  className="plain press pack-tool"
+                  onClick={(e) => toPage(e, to)}
+                >
+                  {label}
+                </a>
+              ),
+            )}
+          </nav>
           {soundToggle}
         </span>
       </div>
@@ -422,7 +440,7 @@ export function UnfoldedPage({
                 <span className="paper-shade" aria-hidden="true" />
                 <a
                   href="/contact"
-                  onClick={toContact}
+                  onClick={(e) => toPage(e, "/contact")}
                   className="collection-link font-medium text-[#272a29]"
                 >
                   {CONTACT_LABEL}

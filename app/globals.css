@@ -32,6 +32,10 @@
      around on the right, in the same place on the stage and on each page. */
   --bar-top: max(14px, env(safe-area-inset-top));
   --bar-side: clamp(20px, 3vw, 44px);
+  /* Where a scrolled bar rides up to. */
+  --tucked: max(8px, env(safe-area-inset-top));
+  /* From the bar to a page's heading, the list's too. */
+  --title-top: clamp(36px, 6svh, 64px);
   /* The same curve as the @theme copy above; change them together. */
   --ease-strong: cubic-bezier(0.23, 1, 0.32, 1);
   /*
@@ -69,6 +73,18 @@
 @media (max-height: 480px) {
   :root {
     --bar-top: max(4px, env(safe-area-inset-top));
+  }
+}
+@media (max-width: 599px) {
+  :root {
+    --title-top: 22px;
+  }
+}
+/* A tablet held upright is hardly wider than a page's column: the bar stands
+   on the column's edges there instead of just outside them. */
+@media (min-width: 640px) and (max-width: 900px) {
+  :root {
+    --bar-side: max(24px, (100vw - 720px) / 2);
   }
 }
 
@@ -754,6 +770,9 @@ html[data-pack-skip] .pack-dealing {
   text-decoration: inherit;
 }
 .pack-calendar-range .pack-swap > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   text-decoration: inherit;
 }
 /* Controls, never body text: no double-tap zoom on quick repeated taps, no
@@ -909,6 +928,23 @@ html[data-pack-skip] .pack-dealing {
   z-index: 30;
   pointer-events: auto;
 }
+/* It rides up with the scroll as a page's bar does (closeList brings it back). */
+@supports (animation-timeline: scroll()) {
+  .pack-stage[data-list] .pack-status {
+    animation:
+      pack-fade-in 240ms var(--ease-strong) backwards,
+      bar-tuck linear both;
+    animation-timeline: auto, scroll(root);
+    animation-range:
+      normal,
+      0px max(1px, var(--bar-top) - var(--tucked));
+  }
+}
+@keyframes bar-tuck {
+  to {
+    translate: 0 min(0px, var(--tucked) - var(--bar-top));
+  }
+}
 .pack-stage[data-list] .pack-status::before,
 .pack-stage[data-list] .pack-status::after {
   content: "";
@@ -960,6 +996,18 @@ html[data-pack-skip] .pack-dealing {
 .pack-links {
   display: flex;
   align-items: center;
+}
+/* The page on screen keeps its place among them, underlined. A phone's bar
+   has room for the other one only. */
+.pack-links [aria-current] {
+  color: #272a29;
+  text-decoration: underline #adb5ae;
+  text-underline-offset: 5px;
+}
+@media (max-width: 599px) {
+  .pack-links [aria-current] {
+    display: none;
+  }
 }
 .pack-pause {
   display: flex;
@@ -1259,7 +1307,6 @@ html[data-pack-skip] .pack-dealing {
    a page slides over it. Once the page scrolls the bar rides up and stays
    closer to the top. */
 .pack-page-bar {
-  --tucked: max(8px, env(safe-area-inset-top));
   position: sticky;
   top: min(0px, var(--tucked) - var(--bar-top));
   z-index: 10;
@@ -1273,7 +1320,7 @@ html[data-pack-skip] .pack-dealing {
   padding: var(--bar-top) var(--bar-side) 8px;
 }
 /* The last word of the bar ends on its edge, not its padding. */
-.page-bar .pack-tool:last-child {
+.page-bar > .pack-tool:last-child {
   margin-right: -12px;
 }
 /* Paper above the bar. On a phone Safari moves a sticky bar a pixel or two late
@@ -1842,6 +1889,8 @@ html[data-pack-skip] .pack-dealing {
   line-height: 1.55;
   letter-spacing: -0.012em;
   color: #272a29;
+  /* The words change places with the plane's in one frame, both ways. */
+  transition: none;
 }
 /* Forced colours drop the ink rule: the focused field gets a real outline. */
 @media (forced-colors: active) {
@@ -1945,7 +1994,7 @@ html[data-pack-skip] .pack-dealing {
   color: #272a29;
 }
 .lost .paper-title {
-  margin-top: clamp(28px, 6svh, 64px);
+  margin-top: var(--title-top);
 }
 .lost-links {
   display: flex;
@@ -2061,8 +2110,12 @@ html[data-pack-skip] .pack-dealing {
   column-gap: 14px;
   grid-template-rows: auto auto minmax(42px, 1fr);
   row-gap: 12px;
-  margin-top: clamp(36px, 6svh, 64px);
+  margin-top: var(--title-top);
   border-bottom: 1px solid #adb5ae;
+}
+/* The list's bar is 8px shorter than a page's. */
+.paper-head {
+  margin-top: calc(var(--title-top) + 8px);
 }
 .paper-intro .paper-title {
   grid-area: 1 / 1;
@@ -2281,10 +2334,8 @@ html[data-pack-skip] .pack-dealing {
 @media (max-width: 599px) {
   .paper-intro {
     display: block;
-    margin-top: 22px;
   }
-  .paper-intro .paper-title {
-    align-self: center;
+  .paper-title {
     font-size: clamp(32px, 9.5vw, 42px);
   }
   .paper-lede {

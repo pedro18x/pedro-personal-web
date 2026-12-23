@@ -27,7 +27,13 @@ import {
 import type { CalendarCell } from "./scene";
 import { details } from "@/lib/pack/illustrations";
 import { createRig } from "@/lib/pack/rig";
-import { HOME_ROUTE, isDetailRoute, pageTitle, type DetailRoute } from "@/lib/pack/routes";
+import {
+  HOME_ROUTE,
+  isDetailRoute,
+  PAGE_LINKS,
+  pageTitle,
+  type DetailRoute,
+} from "@/lib/pack/routes";
 import {
   indexForRoute,
   initialPackState,
@@ -891,6 +897,15 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       y: scrolled ?? window.scrollY,
       width: document.documentElement.clientWidth,
     };
+    // The page is short again from here on, so the bar that rode up with its
+    // scroll comes back down over the list's fade.
+    const bar = stage.current?.querySelector<HTMLElement>("[data-row='status']");
+    const rode = bar && getComputedStyle(bar).translate;
+    if (rode && rode !== "none" && !reducedMotion)
+      bar.animate(
+        { translate: [rode, "0px 0px"] },
+        { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+      );
     setListOpen(false);
     setListLeaving(true);
     playHit(MIX.close);
@@ -2502,8 +2517,14 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                     }}
                   >
                     <span className="pack-swap" aria-hidden="true">
-                      <span data-shown={calendarRange === 0 ? "1" : "0"}>‹ Earlier</span>
-                      <span data-shown={calendarRange === 1 ? "1" : "0"}>Later ›</span>
+                      <span data-shown={calendarRange === 0 ? "1" : "0"}>
+                        <ArrowLeft size={14} />
+                        Earlier
+                      </span>
+                      <span data-shown={calendarRange === 1 ? "1" : "0"}>
+                        Later
+                        <ArrowRight size={14} />
+                      </span>
                     </span>
                   </button>
                 </div>
@@ -2626,12 +2647,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
               )}
             {!listShown && !inCard && (
               <nav aria-label="Pages" className="pack-links">
-                {(
-                  [
-                    ["/work", "Work"],
-                    ["/contact", "Write to me"],
-                  ] as const
-                ).map(([route, label]) => (
+                {PAGE_LINKS.map(([route, label]) => (
                   <a
                     key={route}
                     href={route}
@@ -2693,11 +2709,11 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
         }
       >
         <div className="mx-auto max-w-[48rem] px-5 pb-20 sm:px-6">
-          <header className="mt-10">
+          <header className="paper-head">
             {/* The page's heading when the list is what is on screen (or the
                 server's page at /); a section heading under a page's own h1. */}
             <ListHeading ref={listHeading} tabIndex={-1} className="paper-title outline-none">
-              Five cards, as a list
+              Five cards, as a list.
             </ListHeading>
             {state.phase === "fallback" && (
               <p className="mt-2 text-[15px] leading-[1.6] text-[#6a6e69]">{FALLBACK_INTRO}</p>
