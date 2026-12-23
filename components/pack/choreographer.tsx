@@ -37,6 +37,7 @@ import { COAST, coastHoldAt, openingAt, pullSeal, sealGrip, sealRelease } from "
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { restFan, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
+import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
 import {
@@ -523,8 +524,7 @@ export function Choreographer({
           rig.cards.forEach((_, i) => {
             rig.opacity[i].v = 1;
           });
-        rig.packVel.x = 0;
-        rig.packVel.y = 0;
+        stillSpin(rig);
         rig.packGrabbed = false;
         // A tear starts on a pack turned up to about 41 degrees off the front
         // (SPIN.frontFacing). Cancelled, it comes back to the front on the
@@ -720,8 +720,7 @@ export function Choreographer({
         // An opening scene cut short and still settling keeps the pack where
         // the settle has it (below).
         if (!resume) set(rig.pack, pack);
-        rig.packVel.x = 0;
-        rig.packVel.y = 0;
+        stillSpin(rig);
         rig.packGrabbed = false;
         const t = rig.tear;
         t.holding = false;

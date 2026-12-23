@@ -76,7 +76,7 @@ import { pulledPoses, putsBack, pxAt, setsOffDown } from "@/lib/pack/pull-down";
 import { fanFrom, fanSpeed, placeFan, takeFan, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
-import { ensureSpin, packFacing, spinBy } from "@/lib/pack/spin";
+import { ensureSpin, packFacing, spinBy, stepSpin, stillSpin } from "@/lib/pack/spin";
 import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
 import { loopKite, onSail, skyAt } from "@/lib/pack/kite";
@@ -455,6 +455,8 @@ const SPIN_CAP = 9;
  * SPIN.decay's 2.6 lets it coast for about 2.3 s).
  */
 const REDUCED_SPIN_DECAY = Math.log(SPIN_CAP / SPIN.rest) / TIMING.reducedMotion;
+/** And its way round to a face takes about as long. */
+const REDUCED_SPIN_PACE = 5;
 /**
  * Milliseconds the text collection takes to hide the stage once it opens:
  * its 200 ms fade in, plus the 40 ms a phone's row hand-over may hold it.
@@ -541,17 +543,8 @@ function FrameDriver({
       }
       moving = true;
     } else if (!rig.packGrabbed) {
-      const speed = Math.hypot(rig.packVel.x, rig.packVel.y);
-      if (speed > SPIN.rest) {
-        spinBy(rig, rig.packVel.x * dt, rig.packVel.y * dt);
-        const decay = Math.exp(-(reducedMotion ? REDUCED_SPIN_DECAY : SPIN.decay) * dt);
-        rig.packVel.x *= decay;
-        rig.packVel.y *= decay;
-        moving = true;
-      } else if (speed > 0) {
-        rig.packVel.x = 0;
-        rig.packVel.y = 0;
-      }
+      const decay = reducedMotion ? REDUCED_SPIN_DECAY : SPIN.decay;
+      if (stepSpin(rig, dt, decay, reducedMotion ? REDUCED_SPIN_PACE : 1)) moving = true;
     }
 
     // Shadow softness follows what is lifted: tight near the wall, wide for a
@@ -574,7 +567,7 @@ function FrameDriver({
     const handled =
       rig.packGrabbed ||
       rig.packReturn !== null ||
-      Math.hypot(rig.packVel.x, rig.packVel.y) > SPIN.rest ||
+      Math.hypot(rig.packVel.x, rig.packVel.y, rig.packVel.z) > SPIN.rest ||
       t.holding ||
       t.progress > 0;
     const rate = handled ? IDLE.yieldRate : IDLE.returnRate;
@@ -1636,7 +1629,10 @@ function SceneContent({
       // tear started here would stop the put-away halfway.
       if (rig.withdraw > 0.001 || rig.resealing) return;
       // A rotated pack can't be torn; grabbing the lid area spins it instead.
-      if (packFacing(rig) < SPIN.frontFacing) {
+      // On its way round to the front it can: it comes the rest of the way in
+      // the hand that pulls the seal.
+      const near = rig.packFace === "front" ? SPIN.comingRound : SPIN.frontFacing;
+      if (packFacing(rig) < near) {
         onBodyDownRef.current?.(e);
         return;
       }
@@ -1644,8 +1640,7 @@ function SceneContent({
       if (!handPoint(e, start)) return;
       e.stopPropagation();
       capture(e);
-      rig.packVel.x = 0;
-      rig.packVel.y = 0;
+      stillSpin(rig);
       gsap.killTweensOf(rig.tear);
       gsap.killTweensOf(rig.tear.handTarget);
       const rest = { ...rig.tear.hand };
@@ -1793,8 +1788,7 @@ function SceneContent({
       rig.packGrabbed = true;
       if (e.pointerType !== "touch") setCursor("grabbing");
       invalidate();
-      rig.packVel.x = 0;
-      rig.packVel.y = 0;
+      stillSpin(rig);
       rig.packReturn = null;
       spin.current = {
         id: e.pointerId,

@@ -251,8 +251,18 @@ export const SPIN = {
   decay: 2.6,
   /** Below this angular speed (rad/s) the spin is considered settled. */
   rest: 0.02,
+  /** Let go, the pack coasts down to this speed (rad/s), then comes round to its nearest face... */
+  caught: 1.5,
+  /** ...the one it will be turned to this many seconds on, its back only past this (its facing, 1 to -1)... */
+  look: 0.35,
+  backFrom: -0.15,
+  /** ...on a spring this quick (rad/s) and this damped. */
+  spring: 4.8,
+  damping: 0.8,
   /** Dot product of the pack's +Z with the camera axis above which it counts as front-facing. */
   frontFacing: 0.75,
+  /** The same for a pack already coming round to its front. */
+  comingRound: 0.4,
   /** Seconds to ease a rotated pack back to the front before opening. */
   returnDuration: 0.3,
 };

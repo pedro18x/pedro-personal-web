@@ -105,7 +105,9 @@ export interface Rig {
   /** Free rotation applied on top of the pack pose (trackball drag). Created by the scene so three.js stays out of the first load. */
   packSpin: THREE.Quaternion;
   /** Angular velocity (rad/s) about screen X and Y, for momentum after release. */
-  packVel: { x: number; y: number };
+  packVel: { x: number; y: number; z: number };
+  /** The face the turned pack is coming to rest on, once its momentum is nearly spent (lib/pack/spin.ts). */
+  packFace: "front" | "back" | null;
   /** True while a pointer holds the pack (momentum paused). */
   packGrabbed: boolean;
   /** Easing the spin back to identity before opening; null when idle. */
@@ -242,7 +244,8 @@ export function createRig(count: number): Rig {
     graze: { x: 3.5, y: 7.5, z: 5.5, gain: 0 },
     envSpin: 0,
     packSpin: null as unknown as THREE.Quaternion,
-    packVel: { x: 0, y: 0 },
+    packVel: { x: 0, y: 0, z: 0 },
+    packFace: null,
     packGrabbed: false,
     packReturn: null,
     tear: createTear(),
