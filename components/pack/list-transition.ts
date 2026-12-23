@@ -7,6 +7,8 @@ export const COPY_START = 0.5;
 export const RETURN_MS = 550;
 const STAGGER = 0.044;
 const LAND = 0.75;
+/** The cards have settled that far into their rows by here, all five together (scene.tsx). */
+const SETTLED = 0.91;
 /** The stage's palm shade has given way to the page's by here. */
 export const SHADE_OVER = 0.88;
 
@@ -91,16 +93,18 @@ export function dealList(
     if (!single) run(entry, reveal(COPY_START + delay, 0.82 + delay));
     run(prints[i], [
       { opacity: 0 },
-      { opacity: 0, offset: LAND + delay - 0.075 },
-      { opacity: 1, offset: LAND + delay },
+      { opacity: 0, offset: SETTLED },
+      { opacity: 1, offset: SETTLED + 0.04 },
+      { opacity: 1 },
     ]);
   });
-  // Cross the last few frames only, including the contact shadows. On
-  // return the renderer gets a frame to place the meshes before they show.
+  // Each print comes in under its own card, that lies still by then, and the
+  // cards go once it is whole, their contact shadows with them. On return the
+  // renderer gets a frame to place the meshes before they show.
   run(canvas, [
     { opacity: 1 },
-    { opacity: 1, offset: 0.88 },
-    { opacity: 0, offset: 0.96 },
+    { opacity: 1, offset: SETTLED + 0.03 },
+    { opacity: 0, offset: 0.985 },
     { opacity: 0 },
   ]);
 

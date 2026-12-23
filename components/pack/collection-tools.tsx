@@ -5,6 +5,7 @@ import { Check, Copy } from "lucide-react";
 import { site } from "@/lib/content";
 import { artSrc, collectorString, type Card } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
+import { CARD } from "@/lib/pack/tunables";
 
 /**
  * Work and Write to me in the bar of a page outside the stage, where the
@@ -72,6 +73,26 @@ export function MiniPrint({ card }: { card: Card }) {
       />
       <span>{collectorString(card)}</span>
     </span>
+  );
+}
+
+/**
+ * A card's print in the list, drawn by the card itself (printCard) with two
+ * pixels for each of the screen's: it lies turned, and its small type stays
+ * whole that way. The width is --print-width's.
+ */
+export function ListPrint({ draw }: { draw: (canvas: HTMLCanvasElement | null) => void }) {
+  const [width] = useState(() =>
+    Math.round(2 * (window.innerWidth < 600 ? 84 : 126) * window.devicePixelRatio),
+  );
+  return (
+    <canvas
+      ref={draw}
+      className="mini-print mini-card"
+      width={width}
+      height={Math.round((width * CARD.height) / CARD.width)}
+      aria-hidden="true"
+    />
   );
 }
 

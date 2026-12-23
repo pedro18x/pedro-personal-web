@@ -73,7 +73,7 @@ import {
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
-import { StillPrint } from "./collection-tools";
+import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { PalmShade } from "./palm-shade";
@@ -2916,13 +2916,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                       tabIndex={listTabIndex}
                       onClick={() => pickPrint(i)}
                     >
-                      <canvas
-                        ref={rig.objects.printCard[i]}
-                        className="mini-print mini-card"
-                        width={252}
-                        height={352}
-                        aria-hidden="true"
-                      />
+                      <ListPrint draw={rig.objects.printCard[i]} />
                     </button>
                   ) : (
                     <StillPrint card={card} />
