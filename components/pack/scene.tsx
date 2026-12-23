@@ -103,6 +103,7 @@ import {
   IDLE,
   LEAVES,
   PACK,
+  PAGE_TRIP,
   PRINT_WIND,
   PUT_AWAY,
   SPIN,
@@ -685,6 +686,7 @@ function FrameDriver({
         const up = liftAlong(p.rz, rig.lift[i].v);
         g.position.x += up.x;
         g.position.y += up.y;
+        if (i === rig.picture.index) g.position.y -= rig.fallen.v;
         if (flight?.single) {
           // A single print lifts from its measured row, independent of where
           // the hidden hand is settling. On return the normal flip still
@@ -1350,10 +1352,28 @@ function SceneContent({
       });
       invalidate();
     };
-    play();
     document.addEventListener("visibilitychange", play);
-    return () => document.removeEventListener("visibilitychange", play);
-  }, [textures.cards, face, showArt, state.phase, reducedMotion, covered, artPaused, invalidate]);
+    // A picture on its way back from a page is the frame the art stopped on:
+    // the art goes on once that is its card again.
+    const { as, at } = rig.picture;
+    const { back, land } = PAGE_TRIP.front;
+    const home = as === "front" && at.v > 0 ? (back + land) * 1000 : 0;
+    const id = home ? window.setTimeout(play, home) : play();
+    return () => {
+      if (id) clearTimeout(id);
+      document.removeEventListener("visibilitychange", play);
+    };
+  }, [
+    textures.cards,
+    face,
+    showArt,
+    state.phase,
+    reducedMotion,
+    covered,
+    artPaused,
+    invalidate,
+    rig,
+  ]);
 
   // A page swapped in from another (Write to me, from /work) picks its card too.
   const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;

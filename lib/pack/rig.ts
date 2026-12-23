@@ -131,6 +131,8 @@ export interface Rig {
   souvenir: boolean;
   lastPick: number | null;
   reach: { v: number };
+  /** World units the card behind the Work page has dropped below its pose (PAGE_TRIP.held). Boxed so GSAP can tween it. */
+  fallen: { v: number };
   /** The printed picture on its way between a card and its page's header. */
   picture: PictureTrip;
   /** 0..1 the pack giving under the stack as it lands back inside (PUT_AWAY.give). Boxed so GSAP can tween it. */
@@ -265,6 +267,7 @@ export function createRig(count: number): Rig {
     souvenir: false,
     lastPick: null,
     reach: { v: 0 },
+    fallen: { v: 0 },
     picture: pictureTrip(),
     give: { v: 0 },
     resealing: false,

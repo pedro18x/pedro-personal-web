@@ -27,6 +27,7 @@ import {
 } from "@/lib/pack/github-card";
 import type { CalendarCell } from "./scene";
 import { details } from "@/lib/pack/illustrations";
+import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { createRig } from "@/lib/pack/rig";
 import {
   HOME_ROUTE,
@@ -376,7 +377,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const fadingCopies = useRef<Animation[]>([]);
   /** When the cards put back have risen past the hand's rows. */
   const risenAt = useRef(0);
-  /** One of the cards is a page (see "through" in lib/pack/state.ts), the others are out of the window. */
+  /** A page is open that its card became, so that card is out of its place. */
   const regroups = useRef(false);
   const risenIn = useRef<string | null>(null);
   /** The hand card that owns hover, written straight to the DOM (no render per pointer move). */
@@ -734,6 +735,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const wasUnfolded = useRef(!!initialRoute);
   /** The page on screen, or the last one there, is a sheet over the stage. */
   const lastSheet = useRef(false);
+  /** The page's card comes back up over it from below; the other kind is the sheet the page folds into. */
+  const comesUp = useRef(false);
   /** Still on the page the address opened, with no card unfolded yet. */
   const directPage = useRef(!!initialRoute);
   useLayoutEffect(() => {
@@ -773,6 +776,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       shownRoute.current = screen.route;
       const through = !!screen.through;
       lastSheet.current = !!screen.over && !through;
+      comesUp.current = through || !!PAGE_PICTURE[screen.route].desk;
       setPresence((p) => (p === "present" ? p : "entering"));
       if (lastSheet.current) {
         // The sheet sets off once its page is drawn below the frame, two frames on.
@@ -1918,9 +1922,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const covered = !narrow || host.hasAttribute("data-pulled");
     if (screen.phase === "unfolded" || reducedMotion || rowsBy < Infinity) {
       risenAt.current = 0;
-      regroups.current = screen.phase === "unfolded" && !!screen.through;
+      regroups.current = screen.phase === "unfolded" && (!screen.over || !!screen.through);
     } else if (regroups.current) {
-      // Back from a page: the cards come up from below, the one that was open too.
+      // Back from a page: its card is still on its way to its place, or the hand is.
       risenAt.current = now + REGROUPED_MS;
       risenIn.current = state.phase;
       regroups.current = false;
@@ -1962,6 +1966,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // then leaves the canvas hidden, including after a resize or redraw.
   const sceneHidden =
     listOpen || (sheet ? buried : presence === "present") || (state.phase === "loading" && !hold);
+  /** Solid at once, and over what is left of the page. */
+  const sceneOver = presence === "leaving" && !sheet && !reducedMotion && comesUp.current;
   const showPoster =
     !listOpen && !initialRoute && webgl !== "no" && state.phase === "loading" && !hold;
   /**
@@ -2210,18 +2216,22 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       {(showPoster || (dealt && !posterGone)) && <DealtCards shown={showPoster} />}
       {showScene && (
         <div
+          data-over={sceneOver ? "" : undefined}
           className="pack-canvas fixed inset-x-0 top-0 h-[100svh] transition-opacity duration-300 [transition-timing-function:var(--ease-strong)]"
           style={{
             opacity: sceneHidden ? 0 : 1,
-            // Moving cards pass over the emerging copy, under the status line.
-            zIndex: dealing && listDrawn ? 21 : undefined,
+            // Moving cards pass over the emerging copy or the leaving page, under the status line.
+            zIndex: (dealing && listDrawn) || sceneOver ? 21 : undefined,
             pointerEvents: sceneHidden || inCard || (listLeaving && dealing) ? "none" : "auto",
             ...(cutToCards
               ? { transitionDelay: "34ms", transitionDuration: "var(--dealt-over)" }
               : {
                   transitionDelay: presence === "present" && !sheet ? "150ms" : "0ms",
                   transitionDuration:
-                    cutToScene || (dealing && listDrawn) || (sheet && presence !== "gone")
+                    cutToScene ||
+                    (dealing && listDrawn) ||
+                    sceneOver ||
+                    (sheet && presence !== "gone")
                       ? "0ms"
                       : listDrawn
                         ? "180ms"

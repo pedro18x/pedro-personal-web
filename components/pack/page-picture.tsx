@@ -161,9 +161,12 @@ function project(
   camera: THREE.Camera,
   w: number,
   h: number,
+  up: number,
 ) {
   return corners.flatMap((corner) => {
-    point.copy(corner).applyMatrix4(mesh.matrixWorld).project(camera);
+    point.copy(corner).applyMatrix4(mesh.matrixWorld);
+    point.y += up;
+    point.project(camera);
     return [((point.x + 1) / 2) * w, ((1 - point.y) / 2) * h];
   }) as Quad;
 }
@@ -345,7 +348,9 @@ export function PagePictureFlight({
     const { unit, past, print, shade } = f;
     if (held)
       cornersInHand(f.picture, heldOnDesk(rig.reach.v, rig.lastPick === trip.index), f.corners);
-    const card = project(mesh, f.corners, camera, size.width, size.height);
+    // From where its card has it, wherever that has dropped to since.
+    const up = held ? rig.fallen.v : 0;
+    const card = project(mesh, f.corners, camera, size.width, size.height, up);
     const quad = card.map((v, i) => lerp(v, end[i], e)) as Quad;
     if (shade) {
       // Handed over to the reader: it comes close on its way, about its own middle.
@@ -444,7 +449,12 @@ export function PagePictureFlight({
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     if (shade) {
       shade.style.transform = f.root.style.transform;
-      const rise = held ? 1 : smoothstep(e, 0, 0.14);
+      // On its way home it is over the others until it is down.
+      const rise = held
+        ? 1
+        : trip.to === 0
+          ? 0.55 + 0.45 * smoothstep(e, 0, 0.3)
+          : smoothstep(e, 0, 0.14);
       shade.style.opacity = (cover.v * rise * (1 - smoothstep(e, 0.3, 0.62))).toFixed(3);
       // The shadow of what is left of it: a shadow is not drawn under its own box.
       const card = shade.firstElementChild as HTMLElement;

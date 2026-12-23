@@ -1178,6 +1178,10 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 .pack-page:is([data-presence="entering"], [data-presence="leaving"]) {
   pointer-events: none;
 }
+/* Its bar is there from the first frame, and so is the way back in it. */
+.pack-page[data-presence="entering"] .pack-page-bar {
+  pointer-events: auto;
+}
 .page-paper {
   transition: opacity 240ms var(--ease-strong);
 }
@@ -1186,7 +1190,11 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 .pack-page[data-presence="leaving"] .page-paper {
   opacity: 0;
-  transition-duration: 200ms;
+  transition-duration: 110ms;
+}
+/* The scene has its own palm in the same place, there at once. */
+.pack-canvas[data-over] ~ .pack-page .palm {
+  display: none;
 }
 .page-body {
   min-height: 100svh;

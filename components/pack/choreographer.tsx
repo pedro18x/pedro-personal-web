@@ -386,6 +386,8 @@ export function Choreographer({
     const own = from?.phase === "unfolded" && from.through ? from.index : null;
     /** A card still away as its page's picture: when that is home, and whether nobody saw its place since. */
     let away: { index: number; home: number; unseen: boolean } | null = null;
+    /** The desk is below the window, from where the page it opened left it. */
+    let below = false;
     if (state.phase === "unfolded") {
       // It sets off below.
     } else if (
@@ -400,7 +402,7 @@ export function Choreographer({
       const unseen = trip.at.v >= 1;
       const home = d(PAGE_TRIP.front.back) * (own === null ? trip.at.v : 0.5 + 0.5 * trip.at.v);
       timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
-      timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
+      timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.front.land), ease: "none" }, home);
       away = { index: trip.index, home, unseen };
       trip.to = 0;
     } else if (trip.as === "front") {
@@ -418,6 +420,7 @@ export function Choreographer({
         trip.as = state.phase === "inspecting" && PAGE_PICTURE[trip.route].desk ? "held" : "print";
       const held = trip.as === "held";
       if (held) rig.lastPick ??= trip.index;
+      below = back && whole && held;
       const home = d(held ? PAGE_TRIP.held.back : PAGE_TRIP.back);
       if (back) {
         if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
@@ -431,6 +434,11 @@ export function Choreographer({
       }
       trip.to = 0;
     }
+    // Called back while it was still dropping, it comes up from there.
+    if (state.phase !== "unfolded" && !below && rig.fallen.v > 0) {
+      const { over } = PAGE_TRIP.held.rise;
+      timeline.to(rig.fallen, { v: 0, duration: reducedMotion ? 0 : d(over), ease: EASE.out }, 0);
+    }
 
     // A reverse left blank by an unfold prints back once the page has faded
     // off it, as the card lands: over the last two thirds of 0.36 s, or of
@@ -443,6 +451,7 @@ export function Choreographer({
       const under = from?.phase === "unfolded" && !reducedMotion;
       const span = sheet ? sheet.at + sheet.duration : d(under ? PAGE_TRIP.back : 0.36);
       const at = under ? span * 0.45 : Math.min(0.12, span / 3);
+      if (below) rig.ink[trip.index].v = 1;
       rig.ink.forEach((ink) => {
         if (ink.v < 1) timeline.to(ink, { v: 1, duration: span - at, ease: "power1.out" }, at);
       });
@@ -616,7 +625,8 @@ export function Choreographer({
         const steps = i - (own ?? i);
         const part = oneCardHand(vp) ? 0 : Math.sign(steps) * rise.part * CARD.width * to.s;
         if (unseen) set(c, { ...droppedPose(to), x: to.x + part });
-        const at = away ? d(rise.at + Math.abs(steps) * rise.each) : 0;
+        // The page is gone before they are there, picture or none.
+        const at = d(rise.at + Math.abs(steps) * rise.each);
         const { x, ...rest } = to;
         timeline.to(c, { ...rest, duration: d(rise.over), ease: EASE.out }, at);
         // Those to its right lie over it, and its picture over them: they
@@ -1500,7 +1510,13 @@ export function Choreographer({
               timeline.to(c, { x, ...turn }, at);
               return;
             }
-            if (sheet) {
+            if (below) {
+              const { at, over } = PAGE_TRIP.held.rise;
+              const place = heldCard(vp, state);
+              set(c, place);
+              rig.fallen.v = place.y - droppedPose(place).y;
+              timeline.to(rig.fallen, { v: 0, duration: d(over), ease: EASE.out }, d(at));
+            } else if (sheet) {
               const { at, duration } = sheet;
               timeline.to(c, { ...heldCard(vp, state), duration, ease: PAGE_TRIP.ease }, at);
             } else if (!sameCard) {
@@ -1671,6 +1687,8 @@ export function Choreographer({
           { v: 0, duration: direct ? 0 : reach ? dur * 0.25 : d(0.15), ease: "power1.out" },
           0,
         );
+        if (rig.fallen.v > 0)
+          timeline.to(rig.fallen, { v: 0, duration: direct ? 0 : d(0.2), ease: "power2.out" }, 0);
         rig.cards.forEach((c, i) => {
           rig.cardTilt[i].tx = 0;
           rig.cardTilt[i].ty = 0;
@@ -1681,6 +1699,9 @@ export function Choreographer({
             if (reach) {
               target.y = target.s * CARD.height * 0.291;
               target.x = -target.s * CARD.width * (isMobile(vp) ? 0.204 : 0.17);
+              const { at, over } = PAGE_TRIP.held.drop;
+              const v = target.y - droppedPose(target).y;
+              timeline.to(rig.fallen, { v, duration: d(over), ease: "power1.in" }, d(at));
             }
             timeline.to(
               c,

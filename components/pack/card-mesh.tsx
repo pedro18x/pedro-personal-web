@@ -692,6 +692,9 @@ export function CardMesh({
       away * o,
       print ? (CARD.width * print.height) / print.width / CARD.height : 0,
     );
+    // What moves in the picture goes with the picture.
+    const ink = inkLayer.current?.children[0] as THREE.Mesh<never, THREE.Material> | undefined;
+    if (ink) ink.material.opacity = (1 - away) * o;
     const vm = veil.current;
     const shown = Math.max(a, away) > 0.001;
     if (vm && (vm.visible !== shown || veilMat.opacity !== a * o || veilMat.map !== map)) {
