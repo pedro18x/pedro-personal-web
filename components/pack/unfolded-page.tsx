@@ -14,7 +14,7 @@ import { PalmShade } from "./palm-shade";
 import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
-import { PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
+import { isDetailRoute, PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
 import { GESTURE } from "@/lib/pack/tunables";
 import { CopyButton, Identity } from "./collection-tools";
 import { enterPage, leavePage, type PageLeave } from "./page-swap";
@@ -37,7 +37,7 @@ interface UnfoldedPageProps {
   backTo: "pack" | "cards";
   onReturn: () => void;
   /** Opens another page in this one's place (Write to me, from /work). */
-  onSwap: (route: DetailRoute) => void;
+  onSwap: (route: DetailRoute, leftAt: number) => void;
   /** The stage's sound switch, beside Back (sounds play on the pages too). */
   soundToggle?: ReactNode;
 }
@@ -188,6 +188,15 @@ export function UnfoldedPage({
   /** Page to page in place (page-swap.ts). The paper, the bar and the stage behind stay as they are. */
   const words = useRef<HTMLDivElement>(null);
   const leaving = useRef<PageLeave | null>(null);
+  /** Where the page that comes is to be shown: null for a link's, which starts at its top. */
+  const returnY = useRef<number | null>(null);
+  const leave = (to: DetailRoute, pace: PageLeave["pace"], top: boolean) => {
+    const place = (page: DetailRoute) => PAGE_LINKS.findIndex(([at]) => at === page);
+    const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    leaving.current =
+      words.current &&
+      leavePage(words.current, place(to) > place(route) ? 1 : -1, calm ? "still" : pace, top);
+  };
   const toPage = (e: React.MouseEvent<HTMLAnchorElement>, to: DetailRoute) => {
     // A new tab or window opens the page the browser's own way.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -195,24 +204,42 @@ export function UnfoldedPage({
     if (presence === "leaving") return;
     const key = e.detail === 0;
     swapPoint.current = key ? null : { t: e.timeStamp, x: e.clientX, y: e.clientY };
-    const place = (page: DetailRoute) => PAGE_LINKS.findIndex(([at]) => at === page);
-    leaving.current =
-      words.current &&
-      leavePage(
-        words.current,
-        place(to) > place(route) ? 1 : -1,
-        matchMedia("(prefers-reduced-motion: reduce)").matches ? "still" : key ? "key" : "press",
-      );
-    onSwap(to);
+    returnY.current = null;
+    leave(to, key ? "key" : "press", true);
+    onSwap(to, window.scrollY);
   };
+  // Back and Forward between the two cross the same way. A swipe has shown the
+  // move already. First of the listeners, while the old words still stand.
+  useEffect(() => {
+    const onPop = (e: PopStateEvent) => {
+      const to = window.location.pathname;
+      if (presence === "leaving" || to === route || !isDetailRoute(to)) return;
+      const y: number = window.history.state?.packY ?? 0;
+      returnY.current = y;
+      if (e.hasUAVisualTransition) leaving.current = null;
+      else leave(to, "press", y < 80);
+    };
+    window.addEventListener("popstate", onPop, true);
+    return () => window.removeEventListener("popstate", onPop, true);
+  });
   // The next page is in: it starts at the top and its heading takes focus, as
-  // after an unfold.
+  // after an unfold. One come back to stands where it was left, on the link
+  // that was pressed there.
   const shownRoute = useRef(route);
   useLayoutEffect(() => {
     if (shownRoute.current === route) return;
+    const pressed = shownRoute.current;
     shownRoute.current = route;
-    window.scrollTo({ top: 0, behavior: "instant" });
-    heading.current?.focus({ preventScroll: true });
+    const y = returnY.current ?? 0;
+    returnY.current = null;
+    window.scrollTo({ top: y, behavior: "instant" });
+    // The link in the text if that is where the window stands, else the bar's.
+    const links = [...document.querySelectorAll<HTMLElement>(`.pack-page a[href="${pressed}"]`)];
+    const link = links.reverse().find((el) => {
+      const { top, bottom, width } = el.getBoundingClientRect();
+      return width > 0 && top >= 0 && bottom <= window.innerHeight;
+    });
+    ((y > 0 && link) || heading.current)?.focus({ preventScroll: true });
     if (leaving.current && words.current) enterPage(words.current, leaving.current);
     leaving.current = null;
   }, [route]);

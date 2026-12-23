@@ -206,6 +206,9 @@ function takeUnder() {
   } catch {}
 }
 
+/** How many pages lie on the stage's own entry: Write to me, opened from Work, is the second. */
+const pagesDeep = (): number => window.history.state?.packDepth ?? 1;
+
 /** Whether the visitor moved by keyboard, kept over a page load (Back from the list loads the stage). */
 const KEYED = "pack-keyed";
 const wasKeyed = (): boolean => {
@@ -273,7 +276,10 @@ interface PackExperienceProps {
   github?: GithubSnapshot | null;
 }
 
-export function PackExperience({ initialRoute, github = null }: PackExperienceProps) {
+export function PackExperience({ initialRoute: servedRoute, github = null }: PackExperienceProps) {
+  const pathname = usePathname();
+  // Back can lead to a page that was opened from the one the server sent.
+  const [initialRoute] = useState(servedRoute && isDetailRoute(pathname) ? pathname : servedRoute);
   /**
    * `screen` is what the visitor looks at. A page opened from the top bar lies
    * over the stage, and `state` is then the stage's own, going on under it.
@@ -589,7 +595,6 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     if (state.phase === "hand" || state.phase === "inspecting") writeSessionOpened();
   }, [state.phase]);
 
-  const pathname = usePathname();
   const router = useRouter();
   // Keep ?card=<id> in the URL while a card is open, so the link is shareable.
   // A page's URL is the State → URL effect's below; this one catches up once
@@ -621,6 +626,8 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
   }, [inspectedIndex]);
 
   /* ---------- URL ↔ state: pushState keeps Next's usePathname in sync ---------- */
+  /** How far down a page was read when its link to the other one was pressed. */
+  const pageLeftAt = useRef<number | null>(null);
   const unfoldedRoute = screen.phase === "unfolded" ? screen.route : null;
 
   // State → URL.
@@ -630,14 +637,17 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     if (unfoldedRoute) {
       if (window.location.pathname === unfoldedRoute) return;
       if (isDetailRoute(window.location.pathname)) {
-        // A page swapped in from another page takes its place in history, so
-        // Back and a refold both land on the card under it.
+        // A page swapped in from another goes on top of it: the browser's Back
+        // leads to that page, where it was left (packY; the page scrolls there
+        // itself). The page's own Back goes past both (pagesDeep).
+        if (pageLeftAt.current === null) return;
         const { packPage, packUnder } = window.history.state ?? {};
-        window.history.replaceState(
-          packPage || packUnder ? { packPage, packUnder } : null,
-          "",
-          unfoldedRoute,
-        );
+        const packDepth = pagesDeep() + 1;
+        window.history.scrollRestoration = "manual";
+        window.history.replaceState({ ...window.history.state, packY: pageLeftAt.current }, "");
+        window.history.pushState({ packPage, packUnder, packDepth }, "", unfoldedRoute);
+        pageLeftAt.current = null;
+        window.history.scrollRestoration = "auto";
       } else {
         window.history.pushState({ packPage: true }, "", unfoldedRoute);
       }
@@ -645,7 +655,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       // Forward restores this marker too, so refolding always reveals the
       // original card entry, including its return position in the list.
       if (window.history.state?.packPage) {
-        window.history.back();
+        window.history.go(-pagesDeep());
       } else {
         window.history.replaceState(null, "", HOME_ROUTE);
       }
@@ -1329,7 +1339,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       underAt.current = performance.now();
       // Asked for on the page, so it slides away in Safari too (PAGE_TURN).
       document.documentElement.dataset.leaving = "1";
-      window.history.back();
+      window.history.go(-pagesDeep());
       return;
     }
     // Returning from a direct page starts the scene at its own card,
@@ -1342,7 +1352,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     if (cardsDrawn.current || sheetUp.current) dispatch({ type: "REFOLD", via: keyed() });
     else router.push(HOME_ROUTE);
   }, [initialRoute, keyed, restMouse, router]);
-  const onPageSwap = useCallback((route: DetailRoute) => dispatch({ type: "UNFOLD", route }), []);
+  const onPageSwap = useCallback((route: DetailRoute, leftAt: number) => {
+    pageLeftAt.current = leftAt;
+    dispatch({ type: "UNFOLD", route });
+  }, []);
 
   // The hand's and the open card's hints would otherwise
   // repeat a control on every visit: Pick a card up gives way after the

@@ -39,8 +39,33 @@ const parts = (words: HTMLElement) => {
   return { header, view, text };
 };
 
-/** Lays a copy of the page's words over the page, just before the next page's are drawn. */
-export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace"]) {
+/** The window is about to jump away from the palm's shade: a copy that sways on fades where it stood. */
+function leavePalm(page: HTMLElement, duration: number) {
+  const palm = page.querySelector<HTMLElement>(":scope > .palm");
+  const at = palm?.getBoundingClientRect();
+  if (!palm || !at || at.bottom <= 0) return;
+  const copy = palm.cloneNode(true) as HTMLElement;
+  Object.assign(copy.style, { position: "fixed", top: `${at.top}px` });
+  page.append(copy);
+  const sway = palm.getAnimations({ subtree: true });
+  copy.getAnimations({ subtree: true }).forEach((a, i) => {
+    if (sway[i]) a.currentTime = sway[i].currentTime;
+  });
+  const { opacity } = getComputedStyle(palm);
+  const fade = copy.animate([{ opacity }, { opacity: 0 }], {
+    duration,
+    easing: "ease-out",
+    fill: "forwards",
+  });
+  fade.onfinish = fade.oncancel = () => copy.remove();
+}
+
+/**
+ * Lays a copy of the page's words over the page, just before the next page's
+ * are drawn. `top`: the next page is shown from its start, so its header
+ * takes the old one's place.
+ */
+export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace"], top: boolean) {
   const page = words.closest<HTMLElement>(".pack-page");
   if (!page) return null;
   page.querySelector(".page-ghost")?.remove();
@@ -97,7 +122,7 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     copy.style.top = `${box.top - base.top + off}px`;
   }
   if (ghost.header) ghost.header.style.borderColor = "transparent";
-  const seen = line && view && line.bottom > 80;
+  const seen = top && line && view && line.bottom > 80;
   const bar = page.querySelector<HTMLElement>(".page-bar");
   if (!seen && bar) {
     // The window is about to jump to the top. Safari has the bar and a long
@@ -113,7 +138,8 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     });
     frame.append(spare);
   }
-  const { out, shift } = PACE[pace];
+  const { out, shift, picture } = PACE[pace];
+  if (!seen) leavePalm(page, picture);
   for (const el of seen ? ghost.text : [sheet])
     el.animate([{}, { opacity: 0, transform: `translateX(${-dir * shift}px)` }], {
       duration: out,
