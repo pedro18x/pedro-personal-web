@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { site } from "@/lib/content";
+import { DEALT_JS } from "@/lib/pack/dealt";
 import { shareMetadata } from "@/lib/share";
 import { cn } from "@/lib/utils";
 
@@ -156,12 +157,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: ARRIVING }} />
         {/* Before the first paint: a direct card link or an already opened
             session must not show the sealed pack's poster at all. */}
-        <script
-          dangerouslySetInnerHTML={{
-            __html:
-              "try{if(/[?&](card=|return=kite)/.test(location.search)||sessionStorage.getItem('pack-opened')==='1')document.documentElement.dataset.packSkip='1'}catch(e){}",
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: DEALT_JS }} />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }}

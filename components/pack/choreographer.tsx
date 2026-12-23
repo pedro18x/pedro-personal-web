@@ -28,6 +28,7 @@ import { handRest, nearestTurn, tearY, type Rig } from "@/lib/pack/rig";
 import {
   applyEntrance,
   buildEntrance,
+  cubicBezier,
   finishEntrance,
   primeEntrance,
   restCamera,
@@ -44,6 +45,7 @@ import {
   sealGrip,
   sealRelease,
 } from "@/lib/pack/opening";
+import { DEALT_EASE } from "@/lib/pack/dealt";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { placeFan, restFan, turnFan } from "@/lib/pack/fan-turn";
@@ -53,7 +55,9 @@ import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
 import { dissolveStage } from "./dissolve";
 import {
+  CAMERA,
   CARD,
+  DEALT,
   EASE,
   ENTRANCE,
   HAND,
@@ -154,6 +158,41 @@ function carriedFan(vp: Viewport): Pose[] | null {
       rz: -Math.atan2(b, a),
       s: (img.offsetHeight * wpp) / CARD.height,
     });
+  });
+}
+
+/**
+ * The first cards where their pictures are (DealtCards), on their way up:
+ * each one's pose, and how it goes on from there. Null where none show.
+ */
+function dealtCards(vp: Viewport, to: (i: number) => Pose) {
+  const wpp = worldPerPx(vp);
+  const dealt = [...document.querySelectorAll<HTMLElement>(".dealt")].filter(
+    (el) => el.offsetHeight,
+  );
+  if (!dealt.length) return null;
+  return cards.map(({ id }, i) => {
+    const el = dealt.length === 1 ? dealt.find((one) => one.dataset.card === id) : dealt[i];
+    if (!el) return null;
+    const box = el.getBoundingClientRect();
+    const { z } = to(i);
+    const scale = (wpp * (CAMERA.distance - z)) / CAMERA.distance;
+    const run = el.getAnimations()[0];
+    const { duration, progress } = run?.effect?.getComputedTiming() ?? {};
+    const done = progress ?? 1;
+    const ease = cubicBezier(...DEALT_EASE);
+    const [at, left] = [ease(done), 1 - done];
+    return {
+      from: pose({
+        x: (box.left + box.width / 2 - vp.width / 2) * scale,
+        y: (vp.height / 2 - box.top - box.height / 2) * scale,
+        z,
+        rz: (-parseFloat(getComputedStyle(el).rotate) * Math.PI) / 180 || 0,
+        s: (el.offsetHeight * scale) / CARD.height,
+      }),
+      duration: (Number(duration ?? 0) * left) / 1000,
+      ease: (t: number) => (at < 1 ? (ease(done + left * t) - at) / (1 - at) : t),
+    };
   });
 }
 
@@ -1173,6 +1212,11 @@ export function Choreographer({
         const skipped =
           !from || from.phase === "loading" || from.phase === "sealed" || from.phase === "tearing";
         if (skipped) hidePouch();
+        // On a visit that starts here their pictures are on the stage already.
+        const dealt =
+          from?.phase === "loading" && !reducedMotion
+            ? dealtCards(vp, (i) => handPose(vp, i, state.focus))
+            : null;
         const dur =
           fromInspect !== null
             ? d(TIMING.putBack)
@@ -1209,8 +1253,13 @@ export function Choreographer({
           // the returning one. They slide up around it as it turns face-up.
           const travel = fromInspect === null ? browse : returning ? EASE.travel : rejoin;
           const depth = fromInspect !== null ? landing : dur;
+          const up = dealt?.[i];
           if (turning) {
             // The hand has it.
+          } else if (up) {
+            set(c, up.from);
+            rig.opacity[i].v = 1;
+            timeline.to(c, { ...target, z, duration: up.duration, ease: up.ease }, 0);
           } else if (returning && pulled) {
             // Let go by a finger that pulled it down: it carries on the way it
             // was going for a moment, then comes up into the hand.
@@ -1221,7 +1270,7 @@ export function Choreographer({
             timeline.to(c, { y, duration: dur, ease }, 0);
           } else timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
           const depthEase = fromInspect === null ? browse : returning ? "sine.inOut" : EASE.out;
-          if (!turning) timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
+          if (!turning && !up) timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
           const turn = returning ? landing : dur;
           const ease = returning ? EASE.flip : EASE.inOut;
           timeline.to(rig.flip[i], { v: 0, duration: turn, ease }, 0);
@@ -1244,6 +1293,12 @@ export function Choreographer({
           rig.flip[i].v = 0;
           rig.opacity[i].v = 1;
         });
+        // A linked card's picture is on the stage already: the card goes on from
+        // it, turns over once it is nearly up, and the others come up behind it.
+        const up =
+          from?.phase === "loading" && !reducedMotion && !fan
+            ? dealtCards(vp, () => heldCard(vp, state))?.[state.index]
+            : null;
         const direct = alone && !fan;
         const sameCard = from?.phase === "inspecting" && from.index === state.index;
         const flipOnly = sameCard && from?.phase === "inspecting" && from.side !== state.side;
@@ -1288,6 +1343,19 @@ export function Choreographer({
             gone ? (sameCard ? d(TIMING.flip) : dur) : 0,
           );
           if (i === state.index) {
+            if (up) {
+              set(c, up.from);
+              const { duration, ease } = up;
+              const { x, ...place } = heldCard(vp, state);
+              timeline.to(c, { ...place, duration, ease }, 0);
+              rig.flip[i].v = 0;
+              const at = duration ? Math.max(DEALT.turn.up, duration * 0.4) : DEALT.turn.still;
+              const turn = { duration: TIMING.flip, ease: EASE.flip };
+              timeline.to(rig.flip[i], { v: target, ...turn }, at);
+              // The reverse may stand a hair aside of the front (heldCard).
+              timeline.to(c, { x, ...turn }, at);
+              return;
+            }
             if (sheet) {
               const { at, duration } = sheet;
               timeline.to(c, { ...heldCard(vp, state), duration, ease: PAGE_TRIP.ease }, at);
@@ -1334,11 +1402,14 @@ export function Choreographer({
           } else {
             // A turn mid-move lets the others finish their way too, not jump there.
             const settle = sameCard ? d(TIMING.flip) : dur;
-            timeline.to(
-              c,
-              { ...recededPose(vp, i, state.index), duration: settle, ease: EASE.travel },
-              0,
-            );
+            const aside = recededPose(vp, i, state.index);
+            if (up && !oneCard) {
+              set(c, { ...aside, y: aside.y - DEALT.below });
+              const at = DEALT.others + i * DEALT.each;
+              timeline.to(c, { ...aside, duration: DEALT.rise, ease: EASE.out }, at);
+              return;
+            }
+            timeline.to(c, { ...aside, duration: settle, ease: EASE.travel }, 0);
             // Out of a one-card hand it slides as it is, and turns back once
             // unseen. Elsewhere it turns after the one replacing it has, so one
             // of the two always shows a face.

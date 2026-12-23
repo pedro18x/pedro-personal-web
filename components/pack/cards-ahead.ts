@@ -74,7 +74,11 @@ const CROSS_MS = 6000;
  */
 export function towardCards(e: MouseEvent<HTMLElement>) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  document.documentElement.dataset.packSkip = "1";
+  const root = document.documentElement.dataset;
+  root.packSkip = "1";
+  const card = /[?&]card=(\w+)/.exec(e.currentTarget.getAttribute("href") ?? "");
+  if (card) root.packDeal = card[1];
+  else delete root.packDeal;
   const page = e.currentTarget.closest("main");
   if (!page) return;
   const copy = page.cloneNode(true) as HTMLElement;

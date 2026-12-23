@@ -91,6 +91,7 @@ import {
   CAMERA,
   CARD,
   CAST,
+  DEALT,
   ENTRANCE,
   FLEX,
   FORM,
@@ -1065,7 +1066,9 @@ function Leaves({
     const to = LEAVES.shows[phase];
     const d = to - shown.current;
     if (d !== 0) {
-      const step = still ? 1 : dt / LEAVES.appear;
+      // Over a card or a hand the visit starts on, the page's own shade is there already.
+      const dealt = d > 0 && (phase === "hand" || phase === "inspecting");
+      const step = still ? 1 : dt / (dealt ? DEALT.palm : LEAVES.appear);
       shown.current = Math.abs(d) <= step ? to : shown.current + Math.sign(d) * step;
       invalidate();
     }

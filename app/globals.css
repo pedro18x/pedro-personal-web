@@ -342,40 +342,192 @@
 html[data-pack-skip] .pack-poster {
   opacity: 0;
 }
-/* A trio of prints while the full-size cards are being drawn, only on
-   visits that skip the pack. A fast load never has to flash a spinner. */
+/*
+ * A visit that skips the pack (lib/pack/dealt.ts): the cards it starts on, as
+ * pictures, where the scene will have them. The places are handPose's and
+ * inspectPose's (lib/pack/layout.ts), at the camera's distance. The scene
+ * takes them over in one frame, wherever they are on their way up.
+ */
 .pack-dealing {
   display: none;
 }
-html[data-pack-skip] .pack-dealing {
+html[data-pack-deal] .pack-dealing {
   display: block;
   position: absolute;
-  inset: 0;
+  inset: 0 0 auto;
+  height: 100svh;
+  overflow: clip;
+  isolation: isolate;
   pointer-events: none;
-  /* Out over the cards as they fade in (the canvas's own time). */
-  transition: opacity 240ms var(--ease-strong);
 }
-.pack-dealing[data-shown="0"] {
-  opacity: 0;
+.pack-dealing .palm {
+  z-index: 0;
 }
-.pack-dealing > div {
+.dealt {
+  --ratio: 1.39683;
+  display: none;
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  height: var(--tall);
+  width: calc(var(--tall) / var(--ratio));
+  margin: calc(var(--tall) / -2) 0 0 calc(var(--tall) / var(--ratio) / -2);
+  border-radius: 4.76% / 3.41%;
+  box-shadow: 0 0.6svh 2.4svh rgb(44 54 46 / 0.2);
+  /* Paused under the window's edge until every picture is there. */
+  animation: dealt-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both paused;
+}
+.dealt img {
+  display: block;
+  width: 100%;
   height: 100%;
-  display: grid;
-  place-content: center;
-  animation: pack-deal 280ms 180ms var(--ease-strong) both;
+  border-radius: inherit;
 }
-.pack-dealing .mini-print {
-  grid-area: 1 / 1;
-  width: 68px;
-  padding: 4px;
-  transform: translateX(-62%) rotate(-14deg);
+html[data-pack-dealt] .dealt {
+  animation-play-state: running;
 }
-.pack-dealing .mini-print:nth-child(2) {
-  transform: translateY(-9%);
+html {
+  --dealt-over: 0ms;
+}
+html[data-pack-dealt="still"] {
+  --dealt-over: 200ms;
+}
+@keyframes dealt-in {
+  from {
+    translate: var(--from-x, 0px) calc(100svh - var(--y) + var(--tall) * 0.62);
+    rotate: var(--from-turn, 0deg);
+  }
+}
+.dealt-one {
+  --want: calc(
+    min(70svh, max(42vw * var(--ratio), min(15.8vw + 51.15svh, 64vw * var(--ratio)))) / 0.92647
+  );
+  --room: calc(100svh - 236px);
+  --tall: min(var(--want), max(80px, var(--room)));
+  --x: 50%;
+  --y: calc(45.893svh + clamp(0px, (var(--want) - var(--room)) * 1000, 4.107svh - 26px));
   z-index: 1;
 }
-.pack-dealing .mini-print:last-child {
-  transform: translateX(62%) rotate(14deg);
+html[data-pack-deal="hand"] .dealt-hand {
+  display: block;
+}
+.dealt-hand {
+  --hand: min(
+    45svh,
+    max(100vw / 5.2 * var(--ratio), min(17.47vw + 11.27svh, 100vw / 4.5 * var(--ratio)))
+  );
+  --wide: calc(var(--hand) / var(--ratio));
+  --gap: min(
+    var(--wide) * 0.776,
+    (100vw - 20px - var(--hand) * 0.93656 - var(--wide) * 0.33333) / 4
+  );
+  --tall: var(--hand);
+  --x: calc(50% + var(--n) * var(--gap));
+  --y: calc(43.0814svh + var(--away) * var(--wide) * 0.058);
+  --turn: calc(var(--n) * 7deg);
+  /* They come up as a closed hand and open on the way. */
+  --from-x: calc(var(--n) * var(--gap) * -0.72);
+  --from-turn: calc(var(--n) * 2deg);
+  z-index: calc(var(--i) + 1);
+  rotate: var(--turn);
+}
+@media (max-width: 599px), (max-aspect-ratio: 5/6) {
+  .dealt-hand {
+    --top: 92px;
+    --foot: 176px;
+    --share: 58vw;
+    --room: calc(100svh - var(--top) - var(--foot));
+    --hand: max(96px, min(var(--share) * var(--ratio), var(--room)));
+    --spare: max(0px, var(--room) - var(--hand));
+    --lean: calc(var(--side) * (13deg * min(var(--away), 1) + 10deg * max(var(--away) - 1, 0)));
+    /* Each place is 0.9 further from a camera at 34, and looks that much smaller. */
+    --near: calc(34 / (34 + 0.9 * var(--away)));
+    --reach: calc(var(--hand) * 0.5);
+    --tall: calc(var(--hand) * (1 - 0.07 * min(var(--away), 1)) * var(--near));
+    --x: calc(50% + var(--reach) * sin(var(--lean)) * var(--near));
+    --y: calc(
+      50svh +
+        (
+          (var(--top) - var(--foot)) / 2 + min(24px, var(--spare) * 0.14) + var(--reach) *
+            (1 - cos(var(--lean)))
+        ) *
+        var(--near)
+    );
+    --turn: var(--lean);
+    --from-x: calc(var(--reach) * sin(var(--lean)) * var(--near) * -0.72);
+    --from-turn: calc(var(--lean) * 0.3);
+    z-index: calc(40 - var(--away) * 10 - var(--i));
+  }
+}
+@media (max-width: 599px) {
+  .dealt-hand {
+    --top: 70px;
+    --foot: 142px;
+    --share: 82vw;
+  }
+  .dealt-one {
+    --want: calc(86vw * var(--ratio));
+    --head: 70px;
+    --foot: 130px;
+    --room: calc(100svh - var(--head) - var(--foot));
+    --y: calc(50svh + (var(--head) - var(--foot)) / 2);
+  }
+}
+@media (max-width: 599px) and (max-height: 600px) {
+  .dealt-hand {
+    --top: 62px;
+    --foot: 126px;
+  }
+  .dealt-one {
+    --head: 62px;
+    --foot: 102px;
+  }
+}
+@media (max-width: 599px) and (max-height: 480px) {
+  .dealt-hand {
+    --top: 54px;
+  }
+}
+@media (min-width: 548px) and (max-height: 480px) {
+  .dealt-one {
+    --head: 58px;
+    --foot: 68px;
+    --room: calc(100svh - var(--head) - var(--foot));
+    --x: 25%;
+    --y: calc(50svh + (var(--head) - var(--foot)) / 2);
+  }
+}
+/* The canvas has them now. The palm's shade gives way to the scene's own. */
+.pack-dealing[data-shown="0"] .dealt {
+  visibility: hidden;
+  transition: visibility 0s calc(var(--dealt-over) + 40ms);
+}
+.pack-dealing[data-shown="0"] .palm {
+  opacity: 0;
+  transition: opacity 500ms linear;
+}
+/* A linked card is held from the first moment: so is the stage. */
+html[data-pack-deal]:not([data-pack-deal="hand"]) .pack-stage[data-phase="loading"] > .pack-dim {
+  opacity: 1;
+  transition: none;
+}
+html[data-pack-deal]:not([data-pack-deal="hand"])
+  .pack-stage[data-phase="loading"]
+  > .pack-backdrop {
+  opacity: 0 !important;
+  transition: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .dealt {
+    animation: pack-fade-in-still 200ms var(--ease-strong) both paused;
+  }
+  .pack-dealing[data-shown="0"] {
+    opacity: 0;
+    transition: opacity 240ms var(--ease-strong);
+  }
+  .pack-dealing[data-shown="0"] .dealt {
+    visibility: visible;
+  }
 }
 /* A kite page on its way to the cards, held over the stage until they are
    drawn (towardCards in components/pack/cards-ahead.ts). */
@@ -448,14 +600,6 @@ body:has(.page-carry) .pack-canvas {
 /* It stands in for the loader too, unless the cards take longer. */
 body:has(.page-carry:not([data-over])) .pack-dealing {
   display: none !important;
-}
-@keyframes pack-deal {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 /* Into the opening shot: a cut, not a fade (see cutToScene). */
 .pack-poster[data-cut="1"] {

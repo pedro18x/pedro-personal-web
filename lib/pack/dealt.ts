@@ -1,0 +1,46 @@
+import { cards } from "../cards";
+
+/**
+ * A visit that skips the pack starts on a card (a shared link) or on the hand
+ * (a session that has opened it). The scene takes half a second to draw them.
+ * Until then their pictures stand in for them, in the very places the scene
+ * will have them: DealtCards has the markup, globals.css the places.
+ *
+ * `data-pack-skip` keeps the sealed pack's still away. `data-pack-deal` says
+ * what comes instead: a card's id, or "hand". Not over the list, which comes
+ * back by itself. Before the first paint, in the layout.
+ */
+export const DEALT_JS =
+  `try{(function(){var d=document.documentElement.dataset,q=location.search,` +
+  `c=/[?&]card=(${cards.map((card) => card.id).join("|")})(&|$)/.exec(q),k=/[?&]return=kite/.test(q);` +
+  `if(!c&&!k&&sessionStorage.getItem("pack-opened")!=="1")return;` +
+  `d.packSkip="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand"})()}catch(e){}`;
+
+/**
+ * They come up whole: once every one that shows is decoded, or 1.5 s after at
+ * most (`data-pack-dealt`: "up", then "still"). In the page right after them,
+ * so it may use nothing from outside.
+ */
+export function showDealt() {
+  const root = document.documentElement.dataset;
+  if (!root.packDeal) return;
+  const go = () => {
+    if (root.packDealt) return;
+    root.packDealt = "up";
+    setTimeout(() => {
+      root.packDealt = "still";
+    }, 640);
+  };
+  const prints = Array.from(document.querySelectorAll<HTMLImageElement>(".dealt img")).filter(
+    (img) => img.offsetParent,
+  );
+  prints.forEach((img) => {
+    img.loading = "eager";
+  });
+  Promise.all(prints.map((img) => img.decode().catch(() => {}))).then(go);
+  setTimeout(go, 1500);
+}
+export const DEALT_READY_JS = `(${showDealt.toString()})()`;
+
+/** How they come up (`dealt-in` in globals.css), and the scene goes on with it. */
+export const DEALT_EASE = [0.16, 1, 0.3, 1] as const;

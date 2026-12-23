@@ -532,6 +532,25 @@ export const TIMING = {
 };
 
 /**
+ * A visit that starts on a card or on the hand (lib/pack/dealt.ts), from the
+ * moment the scene takes the cards over. Seconds, world units.
+ */
+export const DEALT = {
+  /**
+   * The linked card starts to turn over this soon at the earliest, taken over
+   * on its way up or at rest: its picture is still under it before.
+   */
+  turn: { up: 0.09, still: 0.27 },
+  /** The others start up from this far below their places, one after the other. */
+  others: 0.3,
+  each: 0.045,
+  rise: 0.62,
+  below: 4,
+  /** The palm's shade changes from the page's to the scene's. */
+  palm: 0.5,
+};
+
+/**
  * The picture a card shares with its page's header, on its way between them
  * (lib/pack/page-picture.ts). Seconds; a key's move is capped as ever.
  */

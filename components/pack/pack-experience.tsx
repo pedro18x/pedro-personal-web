@@ -1,6 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
+import { showDealt } from "@/lib/pack/dealt";
 import type { Flight } from "@/lib/pack/flight";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -71,7 +72,8 @@ import {
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
-import { Identity, MiniPrint, StillPrint } from "./collection-tools";
+import { Identity, StillPrint } from "./collection-tools";
+import { DealtCards } from "./dealt-cards";
 import { dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { PalmShade } from "./palm-shade";
 import { SceneBoundary } from "./scene-boundary";
@@ -467,7 +469,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       takeUnder();
       return fetchCardsAhead();
     }
-    document.documentElement.toggleAttribute("data-pack-skip", returning);
+    const root = document.documentElement;
+    root.toggleAttribute("data-pack-skip", returning);
+    // As the layout's script had it, or for a link that did not load the page again.
+    if (!returning || rig.souvenir || listEntry().packList) delete root.dataset.packDeal;
+    else root.dataset.packDeal = wantedIndex >= 0 ? cards[wantedIndex].id : "hand";
+    showDealt();
     const webgl2 = hasWebGL();
     let frame = 0;
     if (webgl2) {
@@ -1996,17 +2003,27 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const [posterGone, setPosterGone] = useState(false);
   useEffect(() => {
     if (showPoster || posterGone) return;
+    // The palm over the first cards takes longer to give way to the scene's.
+    const every = "packDeal" in document.documentElement.dataset ? 700 : 300;
     const id = setInterval(() => {
       if (!rig.preroll) setPosterGone(true);
-    }, 300);
+    }, every);
     return () => clearInterval(id);
   }, [showPoster, posterGone, rig]);
-  // The loader's prints leave over the cards that come, not before them.
+  // The pictures of the first cards leave under the ones that take them over.
   const dealt = !listOpen && !initialRoute && webgl === "yes";
   // Into the opening shot the still and the live frame are the same pixels,
   // so the hand-over is a cut: a cross-fade would show the still frozen over
   // a pack that has already started to turn.
   const cutToScene = state.phase === "arriving";
+  // So is it from the first cards' pictures to the cards, two frames late: the
+  // scene has them in the pictures' places by then. At rest there the light
+  // comes onto them over a moment (--dealt-over).
+  const cutToCards =
+    dealt &&
+    !posterGone &&
+    !reducedMotion &&
+    (state.phase === "hand" || state.phase === "inspecting");
   // The canvas is a React root of its own: it renders what this commit gave
   // it in a task of its own, and Chrome holds such tasks back after a tap
   // until a frame has been drawn, so every tap lost a frame before anything
@@ -2130,20 +2147,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           )}
         </div>
       )}
-      {(showPoster || (dealt && !posterGone)) && (
-        <div
-          className="pack-dealing"
-          data-shown={showPoster ? "1" : "0"}
-          role="status"
-          aria-label="Preparing cards"
-        >
-          <div>
-            {cards.slice(1, 4).map((card) => (
-              <MiniPrint key={card.id} card={card} />
-            ))}
-          </div>
-        </div>
-      )}
+      {(showPoster || (dealt && !posterGone)) && <DealtCards shown={showPoster} />}
       {showScene && (
         <div
           className="pack-canvas fixed inset-x-0 top-0 h-[100svh] transition-opacity duration-300 [transition-timing-function:var(--ease-strong)]"
@@ -2152,13 +2156,17 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             // Moving cards pass over the emerging copy, under the status line.
             zIndex: dealing && listDrawn ? 21 : undefined,
             pointerEvents: sceneHidden || inCard || (listLeaving && dealing) ? "none" : "auto",
-            transitionDelay: presence === "present" && !sheet ? "150ms" : "0ms",
-            transitionDuration:
-              cutToScene || (dealing && listDrawn) || (sheet && presence !== "gone")
-                ? "0ms"
-                : listDrawn
-                  ? "180ms"
-                  : undefined,
+            ...(cutToCards
+              ? { transitionDelay: "34ms", transitionDuration: "var(--dealt-over)" }
+              : {
+                  transitionDelay: presence === "present" && !sheet ? "150ms" : "0ms",
+                  transitionDuration:
+                    cutToScene || (dealing && listDrawn) || (sheet && presence !== "gone")
+                      ? "0ms"
+                      : listDrawn
+                        ? "180ms"
+                        : undefined,
+                }),
           }}
           aria-hidden="true"
           onPointerDown={settleEarly}
