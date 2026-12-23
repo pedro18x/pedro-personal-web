@@ -33,6 +33,7 @@ import {
   type CardBody,
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
+import { frondTexture, leafUniforms } from "@/lib/pack/leaves";
 import { castOnStage, castUniforms } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
 import { createDensity, type Density } from "@/lib/pack/density";
@@ -67,6 +68,7 @@ import {
   lowPowerDevice,
   packPose,
   pose,
+  worldHeight,
   worldPerPx,
   type Pose,
 } from "@/lib/pack/layout";
@@ -94,6 +96,7 @@ import {
   HAND,
   HOLD,
   IDLE,
+  LEAVES,
   PACK,
   PUT_AWAY,
   SPIN,
@@ -969,6 +972,48 @@ function Wall({ rig }: { rig: Rig }) {
       <planeGeometry args={[120, 90]} />
     </mesh>
   );
+}
+
+/**
+ * The sun through the palm (lib/pack/leaves.ts): draws the frond once the
+ * scene is showing, lets the sun out over the first moments, and moves the
+ * wind on. It wakes nothing by itself: the resting pack's sway and the cards'
+ * art are what draw the frames it rides on.
+ */
+function Leaves({ on, phase, still }: { on: boolean; phase: PackState["phase"]; still: boolean }) {
+  const size = useThree((s) => s.size);
+  const invalidate = useThree((s) => s.invalidate);
+  const s = packPose({ width: size.width, height: size.height }).s;
+  useEffect(() => {
+    // The stage as the resting camera sees it, a little further back than the pack.
+    const back = 1.05 * s;
+    const half = (worldHeight() / 2) * (1 + back / CAMERA.distance);
+    leafUniforms.uLeafStage.value.set((half * size.width) / size.height, half, -back);
+  }, [s, size]);
+  useEffect(() => {
+    if (!on) return;
+    const texture = frondTexture();
+    leafUniforms.uFrond.value = texture;
+    invalidate();
+    return () => {
+      leafUniforms.uFrond.value = null;
+      leafUniforms.uLeaves.value = 0;
+      texture.dispose();
+    };
+  }, [on, invalidate]);
+  useFrame((_, delta) => {
+    if (!leafUniforms.uFrond.value) return;
+    const dt = Math.min(delta, 0.05);
+    if (!still) leafUniforms.uLeafTime.value += dt;
+    const { uLeaves } = leafUniforms;
+    const to = LEAVES.shows[phase];
+    const d = to - uLeaves.value;
+    if (d === 0) return;
+    const step = still ? 1 : dt / LEAVES.appear;
+    uLeaves.value = Math.abs(d) <= step ? to : uLeaves.value + Math.sign(d) * step;
+    invalidate();
+  });
+  return null;
 }
 
 function SceneContent({
@@ -2552,6 +2597,7 @@ function SceneContent({
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
       <Wall rig={rig} />
+      <Leaves on={afterReady} phase={state.phase} still={reducedMotion} />
       <Choreographer
         state={state}
         dispatch={dispatch}

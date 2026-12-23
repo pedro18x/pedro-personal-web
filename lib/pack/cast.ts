@@ -16,7 +16,8 @@
  * The pack is not a rectangle and changes shape as it tears: while any of it
  * shows, the stage keeps the shadow map (`uCastMix`).
  */
-import { LIGHT } from "./card-light";
+import { LIGHT } from "./key-light";
+import { leafShader, leafSpot, leafUniforms } from "./leaves";
 import { CARD, CAST } from "./tunables";
 
 const f = (n: number): string => n.toFixed(6);
@@ -47,7 +48,7 @@ interface Shader {
 
 /** Adds the cards' own shadows to three's ShadowMaterial. */
 export function castOnStage(shader: Shader, uniforms: CastUniforms, count: number): void {
-  Object.assign(shader.uniforms, uniforms);
+  Object.assign(shader.uniforms, uniforms, leafUniforms);
   shader.vertexShader = shader.vertexShader
     .replace("void main() {", "varying vec3 vStage;\nvoid main() {")
     .replace(
@@ -58,6 +59,7 @@ export function castOnStage(shader: Shader, uniforms: CastUniforms, count: numbe
     .replace(
       "void main() {",
       `varying vec3 vStage;
+      ${leafShader()}
       uniform mat4 uCast[ ${count} ];
       uniform float uCastSolid[ ${count} ];
       uniform float uCastMix;
@@ -117,9 +119,14 @@ export function castOnStage(shader: Shader, uniforms: CastUniforms, count: numbe
         shade += uCastMix * own.x;
         roomShade = uCastMix * own.y;
       }
+      // The leaves stand in the same sun: where the pack has it already, they take nothing more.
+      float leaf = leafShade( ${leafSpot("vStage")} ) * ( 1.0 - shade );
+      shade += leaf;
       float stageShade = 1.0 - ( 1.0 - opacity * shade ) * ( 1.0 - ${f(CAST.room)} * roomShade );
       // Half a level of noise: a wide soft edge is only thirty levels of grey.
       float grain = fract( 52.9829189 * fract( dot( gl_FragCoord.xy, vec2( 0.06711056, 0.00583715 ) ) ) ) - 0.5;
-      gl_FragColor = vec4( color, max( 0.0, stageShade + step( 0.001, stageShade ) * grain / 255.0 ) );`,
+      // Where a leaf's edge lets part of the sun by, the light is warm; behind the leaf it is the sky's.
+      vec3 tint = mix( color, vec3( 0.42, 0.2, 0.02 ), 1.6 * leaf * ( 1.0 - leaf ) );
+      gl_FragColor = vec4( tint, max( 0.0, stageShade + step( 0.001, stageShade ) * grain / 255.0 ) );`,
     );
 }

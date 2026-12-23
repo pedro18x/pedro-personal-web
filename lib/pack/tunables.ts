@@ -357,6 +357,47 @@ export const CAST = {
   handover: 0.35,
 };
 
+/**
+ * The shade of the palm (lib/pack/leaves.ts). Each frond's stem stands at
+ * `x`, `y`: 1 is the stage's own edge, whatever its shape, and the measure is
+ * half the stage's height. `turn` is where it points, in degrees
+ * counter-clockwise from the right.
+ */
+export const LEAVES = {
+  /** How dark the leaves' shade is on the pack, at its darkest. (On the stage it is the shade everything casts.) */
+  onPack: 0.22,
+  /** The same on the cards in the hand: a passing shade, never in the way of the text. */
+  onCards: 0.06,
+  /** A card nearer the camera than this (cm off the stage's front) starts to leave the shade, and is out of it. */
+  clear: { from: 0.7, to: 2.2 },
+  /** The three softnesses of a frond, in texels of 512. */
+  soft: [2, 6, 15],
+  /** How far the wind swings a tip, radians. */
+  swing: 0.055,
+  /** Seconds: how the wind itself comes and goes, the slow swing, the gust over it, and the leaflets' own shiver. */
+  periods: { breeze: 17, sway: 6.7, gust: 3.1, flutter: 1.3 },
+  /** Seconds the sun takes to come out, once the pack is there. */
+  appear: 2.4,
+  /** How much of the shade there is in each phase. */
+  shows: {
+    loading: 0,
+    arriving: 1,
+    sealed: 1,
+    tearing: 1,
+    opening: 0.7,
+    hand: 0.7,
+    inspecting: 0.7,
+    unfolded: 0.7,
+    fallback: 0,
+  },
+  fronds: [
+    { x: 1.1, y: 1.16, turn: 212, size: 1.95, soft: 0, phase: 0, dark: 0.95 },
+    { x: 0.34, y: 1.42, turn: 238, size: 1.35, soft: 0.8, phase: 1.7, dark: 0.75 },
+    { x: 1.3, y: 0.2, turn: 206, size: 1.7, soft: 1.25, phase: 4.4, dark: 0.7 },
+    { x: -1.2, y: 1.06, turn: -38, size: 1.75, soft: 0.95, phase: 3.1, dark: 0.75 },
+  ],
+};
+
 /** Choreography timings in seconds (GSAP). */
 export const TIMING = {
   /** Automatic tear (tap, button, keyboard): the hand crosses the seam. */

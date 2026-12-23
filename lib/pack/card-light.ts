@@ -9,18 +9,14 @@
  * whatever its size; below 1 where a turned card tips away; never above.
  *
  * A patch on the materials' shaders, shared so every patched material of a
- * kind is still one program. No three here: the patch only edits the strings
- * three hands it.
+ * kind is still one program. The patch only edits the strings three
+ * hands it.
  */
-import { FORM } from "./tunables";
+import { LIGHT } from "./key-light";
+import { leafShader, leafSpot, leafUniforms } from "./leaves";
+import { FORM, LEAVES } from "./tunables";
 
-const length = Math.hypot(...FORM.from);
-/** The key light's direction, unit length, world. */
-export const LIGHT: readonly [number, number, number] = [
-  FORM.from[0] / length,
-  FORM.from[1] / length,
-  FORM.from[2] / length,
-];
+export { LIGHT };
 
 /**
  * How lit a point of a card is: its face's outward normal (nx, ny, nz), and
@@ -67,10 +63,11 @@ const f = (n: number): string => n.toFixed(6);
 export function lightByFacing(shader: Shader, shine = { value: -2 }): void {
   shader.uniforms.uShine = shine;
   shader.uniforms.uCardLight = cardLight;
+  Object.assign(shader.uniforms, leafUniforms);
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nvarying vec2 vSetCoord;",
+      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nvarying vec2 vSetCoord;\nvarying vec3 vLeafSpot;\nuniform vec3 uLeafStage;",
     )
     .replace(
       "#include <project_vertex>",
@@ -82,12 +79,16 @@ export function lightByFacing(shader: Shader, shine = { value: -2 }): void {
       vCardNormal = mat3( modelMatrix ) * normal;
       // From this point to the card's lamp: along the key light from the card's middle.
       vCardLamp = vec3( ${LIGHT.map(f).join(", ")} ) * ( ${f(FORM.lamp)} * length( modelMatrix[ 0 ].xyz ) )
-        - mat3( modelMatrix ) * transformed;`,
+        - mat3( modelMatrix ) * transformed;
+      // Under the palm like the stage behind; a card held up to be read is clear of it.
+      vec3 leafWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;
+      vLeafSpot = vec3( ${leafSpot("leafWorld")}, 1.0 - smoothstep( ${f(LEAVES.clear.from)}, ${f(LEAVES.clear.to)}, leafWorld.z ) );`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nuniform float uCardLight;\nvarying vec2 vSetCoord;\nuniform float uShine;",
+      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nuniform float uCardLight;\nvarying vec2 vSetCoord;\nuniform float uShine;\nvarying vec3 vLeafSpot;" +
+        leafShader(),
     )
     .replace(
       "#include <tonemapping_fragment>",
@@ -96,6 +97,7 @@ export function lightByFacing(shader: Shader, shine = { value: -2 }): void {
         float cardLit = min( max( dot( normalize( vCardNormal ), vCardLamp ), 0.0 ) / max( vCardLamp.z, 1e-4 ), 1.0 );
         float cardForm = mix( ${f(FORM.floor)}, 1.0, pow( cardLit, ${f(FORM.keen)} ) );
         gl_FragColor.rgb *= mix( 1.0, cardForm, uCardLight );
+        if ( vLeafSpot.z > 0.0 ) gl_FragColor.rgb *= 1.0 - ${f(LEAVES.onCards)} * vLeafSpot.z * leafShade( vLeafSpot.xy );
         if (uShine > -1.6 && uShine < 1.6) {
           float d = vSetCoord.x - 0.28 * vSetCoord.y - uShine;
           float band = 1.0 - smoothstep(0.0, 0.24, abs(d));
