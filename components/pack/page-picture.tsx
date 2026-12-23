@@ -57,21 +57,10 @@ interface Words {
 const point = new THREE.Vector3();
 const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
-export const headerImage = () =>
-  document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
+const headerImage = () => document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
 
-/** How far in from its edges the picture is soft half way home, in widths of the print. */
-const SOFT = 0.2;
 /** Px between the held card and the window's edge. */
 const CLEAR = 12;
-/** A mask that comes up over `soft` px inside `from` and goes again before `to`. */
-const mist = (way: "right" | "bottom", from: number, to: number, soft: number) => {
-  const ramp = [0, 0.16, 0.5, 0.84, 1];
-  const up = ramp.map((a, i) => `rgb(0 0 0 / ${a}) ${from + (soft * i) / 4}px`);
-  const down = ramp.map((a, i) => `rgb(0 0 0 / ${a}) ${to - (soft * i) / 4}px`).reverse();
-  return `linear-gradient(to ${way}, ${[...up, ...down].join()}) intersect`;
-};
-
 /** Px between two boxes; less than none where they overlap. */
 const apart = (a: Edges, b: Edges) =>
   Math.max(b.left - a.right, a.left - b.right, a.top - b.bottom, b.top - a.bottom);
@@ -328,12 +317,6 @@ export function PagePictureFlight({
         lerp((quad[0] + quad[6]) / 2, (quad[2] + quad[4]) / 2, edge) - size.width + CLEAR;
       if (over > 0) for (let i = 0; i < 8; i += 2) quad[i] -= over;
     }
-    // On the way back it is over the card before it is down on it: ahead to
-    // the side, so the paper it belongs to is always under it.
-    if (trip.to === 0 && !shade) {
-      const ahead = (e - e * e) * (to.right - (card[2] + card[4]) / 2);
-      for (let i = 0; i < 8; i += 2) quad[i] -= ahead;
-    }
     // What the print has past the header's edge is trimmed first. Then the
     // colours come up through the inks, and the card's window opens to the
     // rest of the header's picture, which the print never had.
@@ -343,21 +326,18 @@ export function PagePictureFlight({
     const inset = (past: number) => past * (1 - (past < 0 ? trim : open)) * unit;
     const top = inset(print.y);
     const left = inset(print.x);
-    let right = inset(width - print.x - print.w);
-    if (trip.to === 0 && !shade) {
-      // The print's right edge is the card's: nothing hangs past it.
-      const l = (quad[0] + quad[6]) / 2;
-      const r = (quad[2] + quad[4]) / 2;
-      const cardL = (card[0] + card[6]) / 2;
-      const cardR = (card[2] + card[4]) / 2;
-      const edge = lerp(cardL, cardR, (print.x + print.w) / width);
-      right = Math.max(right, ((r - edge) / (r - l)) * width * unit);
-    }
+    const right = inset(width - print.x - print.w);
     const bottom = inset(height - print.y - print.h);
     const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
     f.colour.style.opacity = (shade ? smoothstep(e, 0.28, 0.58) : smoothstep(e, 0.08, 0.5)).toFixed(
       3,
     );
+    // The reverse's print thins out into bare paper at its top: the colours start as softly.
+    if (!shade) {
+      const sky = smoothstep(e, 0.22, 0.56);
+      f.colour.style.maskImage =
+        sky < 1 ? `linear-gradient(rgb(0 0 0 / ${sky.toFixed(3)}), #000 45%)` : "";
+    }
     if (f.frame) f.frame.style.opacity = (1 - smoothstep(e, 0.18, 0.4)).toFixed(3);
     // The header's edges are soft: no ink is left under them when it lands.
     f.inks.style.opacity = (1 - smoothstep(e, 0.55, 0.95)).toFixed(3);
@@ -388,16 +368,6 @@ export function PagePictureFlight({
     f.stain.style.opacity = paper < 1 ? "1" : "0";
     f.root.style.clipPath =
       f.stain.style.clipPath = `inset(${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px round ${shade ? `${round}px` : `0 0 ${round}px ${round}px`})`;
-    // The header's own mist is trimmed off by then: on the way back the
-    // picture stays soft at its edges until they are the card's.
-    if (trip.to === 0 && !shade) {
-      const soft = SOFT * print.w * unit * smoothstep(e, 0, 0.4) * (1 - smoothstep(e, 0.7, 1));
-      const mask = [
-        mist("right", left, width * unit - right, soft),
-        mist("bottom", top, height * unit - bottom, soft),
-      ].join();
-      f.root.style.mask = f.stain.style.mask = soft > 0.5 ? mask : "none";
-    }
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     if (shade) {
       shade.style.transform = f.root.style.transform;

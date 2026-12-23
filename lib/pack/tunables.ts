@@ -540,6 +540,11 @@ export const PAGE_TRIP = {
   lift: 0.08,
   out: 0.54,
   back: 0.3,
+  /**
+   * Back on its print's own card, that is still the sheet the page was: the
+   * picture comes down onto its foot, and then the two get smaller as one.
+   */
+  sheet: { at: 0.09, back: 0.44 },
   /** Home again, it hands over to the card's own print. */
   land: 0.1,
   /**

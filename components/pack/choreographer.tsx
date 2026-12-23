@@ -52,9 +52,7 @@ import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
 import { dissolveStage } from "./dissolve";
-import { headerImage } from "./page-picture";
 import {
-  CAMERA,
   CARD,
   EASE,
   ENTRANCE,
@@ -114,15 +112,6 @@ declare global {
 }
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
-
-/** How far right of the card's edge the page's header picture ends, world units at the card. */
-function headerBeside(vp: Viewport, card: Pose) {
-  const seen = headerImage()?.getBoundingClientRect();
-  if (!seen?.width || seen.bottom <= 0) return 0;
-  const depth = 1 - card.z / CAMERA.distance;
-  const edge = (seen.right - vp.width / 2) * worldPerPx(vp) * depth;
-  return Math.max(0, edge - card.x - (card.s * CARD.width) / 2);
-}
 
 /** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
 export function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
@@ -332,6 +321,34 @@ export function Choreographer({
       settleEntrance(timeline, rig, vp, duration, invalidate);
       settleFor.current = duration;
     };
+    // The picture a card shares with its page goes back to the card with it.
+    // A trip still under way turns round where it is; one cut short by a
+    // later move lets go of the picture over the card's own print.
+    const trip = rig.picture;
+    /** The page folds back into its sheet: when that starts to get smaller, and for how long. */
+    let sheet: { at: number; duration: number } | null = null;
+    if (state.phase !== "unfolded") {
+      const back = from?.phase === "unfolded" && !reducedMotion && !early;
+      const whole = trip.at.v <= 0 || trip.at.v >= 1;
+      // Under way it turns round as what it is. Whole on the page, Work's
+      // picture goes back into the monitor it came off.
+      if (!back) trip.held = early;
+      else if (whole) trip.held = state.phase === "inspecting" && !!PAGE_PICTURE[trip.route].front;
+      if (trip.held) rig.lastPick ??= trip.index;
+      const home = d(trip.held ? PAGE_TRIP.held.back : PAGE_TRIP.back);
+      if (back) {
+        if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
+        if (state.phase === "inspecting" && !trip.held)
+          sheet = { at: whole ? PAGE_TRIP.sheet.at : 0, duration: d(PAGE_TRIP.sheet.back) };
+        timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
+        timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
+      } else if (trip.at.v > 0 || trip.cover.v > 0) {
+        timeline.to(trip.cover, { v: 0, duration: 0.1, ease: "none" }, 0);
+        timeline.set(trip.at, { v: 0 }, 0.1);
+      }
+      trip.to = 0;
+    }
+
     // A reverse left blank by an unfold prints back once the page has faded
     // off it, as the card lands: over the last two thirds of 0.36 s, or of
     // the move's cap when shorter (a key, a swipe), so the print never fades
@@ -341,37 +358,11 @@ export function Choreographer({
       // Its picture lands first, where it comes back too: the lines above it
       // are printed once it has passed them.
       const under = from?.phase === "unfolded" && !reducedMotion;
-      const span = d(under ? PAGE_TRIP.back : 0.36);
+      const span = sheet ? sheet.at + sheet.duration : d(under ? PAGE_TRIP.back : 0.36);
       const at = under ? span * 0.45 : Math.min(0.12, span / 3);
       rig.ink.forEach((ink) => {
         if (ink.v < 1) timeline.to(ink, { v: 1, duration: span - at, ease: "power1.out" }, at);
       });
-    }
-    // The picture a card shares with its page goes back to the card with it.
-    // A trip still under way turns round where it is; one cut short by a
-    // later move lets go of the picture over the card's own print.
-    const trip = rig.picture;
-    if (state.phase !== "unfolded") {
-      const back = from?.phase === "unfolded" && !reducedMotion && !early;
-      // Under way it turns round as what it is. Whole on the page, Work's
-      // picture goes back into the monitor it came off.
-      if (!back) trip.held = early;
-      else if (trip.at.v <= 0 || trip.at.v >= 1)
-        trip.held = state.phase === "inspecting" && !!PAGE_PICTURE[trip.route].front;
-      if (trip.held) rig.lastPick ??= trip.index;
-      const home = d(trip.held ? PAGE_TRIP.held.back : PAGE_TRIP.back);
-      if (back) {
-        if (trip.to === 0 || trip.at.v <= 0) trip.at.v = trip.cover.v = 1;
-        // Whole on the page: the card comes back under it, wherever it stands.
-        if (state.phase === "inspecting" && trip.at.v >= 1 && !trip.held)
-          trip.beside.v = headerBeside(vp, heldCard(vp, state));
-        timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
-        timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.land), ease: "none" }, home);
-      } else if (trip.at.v > 0 || trip.cover.v > 0) {
-        timeline.to([trip.cover, trip.beside], { v: 0, duration: 0.1, ease: "none" }, 0);
-        timeline.set(trip.at, { v: 0 }, 0.1);
-      }
-      trip.to = 0;
     }
 
     const pack = packPose(vp);
@@ -1272,7 +1263,7 @@ export function Choreographer({
         // A step between inspected cards and a pick from the hand each have their own pace.
         // One that turns the card on its way takes a little longer.
         const pace = !step ? TIMING.pickup : alreadyThere ? TIMING.step : TIMING.stepTurned;
-        const dur = direct || sameCard ? 0 : d(pace);
+        const dur = direct || sameCard ? 0 : sheet ? sheet.at + sheet.duration : d(pace);
         const flipDur = alreadyThere ? 0 : d(TIMING.flip);
 
         rig.cards.forEach((c, i) => {
@@ -1297,7 +1288,10 @@ export function Choreographer({
             gone ? (sameCard ? d(TIMING.flip) : dur) : 0,
           );
           if (i === state.index) {
-            if (!sameCard) {
+            if (sheet) {
+              const { at, duration } = sheet;
+              timeline.to(c, { ...heldCard(vp, state), duration, ease: PAGE_TRIP.ease }, at);
+            } else if (!sameCard) {
               // A corner lifts clear before the card travels across the
               // fan. Level it on the way down, still moving into place.
               const rise = dur * 0.46;
@@ -1377,7 +1371,6 @@ export function Choreographer({
         trip.route = state.route;
         trip.to = 1;
         trip.held = reach;
-        timeline.to(trip.beside, { v: 0, duration: 0.12 }, 0);
         if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
         else {
           const { held } = PAGE_TRIP;

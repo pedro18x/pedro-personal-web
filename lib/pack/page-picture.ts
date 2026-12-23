@@ -81,12 +81,6 @@ export interface PictureTrip {
   at: { v: number };
   /** 0..1 how much the travelling picture covers the print it left. */
   cover: { v: number };
-  /**
-   * How far to the side of its place the card comes back under the picture,
-   * world units: a wide window's header stands to the right of the card, and
-   * the picture must not hang over the paper it belongs to (see besideCard).
-   */
-  beside: { v: number };
   /** Where it is headed: a trip that cannot be drawn is over at once. */
   to: 0 | 1;
   /** It is the card on the desk's monitor that travels, not the reverse's own print. */
@@ -106,15 +100,11 @@ export const pictureTrip = (): PictureTrip => ({
   route: "/work",
   at: { v: 0 },
   cover: { v: 0 },
-  beside: { v: 0 },
   to: 0,
   held: false,
   out: false,
   print: "ink",
 });
-
-/** The card's own step to the side on the way back: it stays under the picture, then both come home. */
-export const besideCard = ({ at, beside }: PictureTrip) => beside.v * (1 - (1 - at.v) ** 2);
 
 /** Four corners on the screen, clockwise from the top left, in CSS px. */
 export type Quad = [number, number, number, number, number, number, number, number];
