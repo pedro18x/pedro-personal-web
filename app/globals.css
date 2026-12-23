@@ -1337,7 +1337,8 @@ html[data-pack-skip] .pack-dealing {
 .pack-page-lip {
   position: sticky;
   top: -16px;
-  z-index: 10;
+  /* Over the page's words, under a bar held by .page-ghost. */
+  z-index: 4;
   display: block;
   /* Reaches under the bar, so no seam opens between the two either. */
   height: 28px;
