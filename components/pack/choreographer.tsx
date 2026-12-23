@@ -169,7 +169,9 @@ export function Choreographer({
   // timelines detach from their parent, and a paused coast has its own wind.
   useFrame(() => {
     const timeline = tl.current;
-    if (timeline?.parent && timeline.isActive()) invalidate();
+    if (timeline?.parent && timeline.isActive()) return invalidate();
+    // The hand's own moves (hover, a swipe's settle) run outside the timeline.
+    if ([...rig.cards, ...rig.lift].some((part) => gsap.isTweening(part))) invalidate();
   });
   const grip = useCoastHold(rig, state.phase === "opening" && !reducedMotion, tl);
   /** How long the opening scene's early settle runs on `tl` (0: none). */
