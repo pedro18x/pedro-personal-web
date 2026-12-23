@@ -120,7 +120,10 @@ export function castOnStage(shader: Shader, uniforms: CastUniforms, count: numbe
         roomShade = uCastMix * own.y;
       }
       // The leaves stand in the same sun: where the pack has it already, they take nothing more.
-      float leaf = leafShade( ${leafSpot("vStage")} ) * ( 1.0 - shade );
+      vec2 spot = ${leafSpot("vStage")};
+      float leaf = leafShade( spot ) * ( 1.0 - shade );
+      // A phone's status line is plain paper: the shade is gone where they meet.
+      if ( uLeafStage.x < uLeafStage.y ) leaf *= 1.0 - smoothstep( 0.84, 0.995, spot.y );
       shade += leaf;
       float stageShade = 1.0 - ( 1.0 - opacity * shade ) * ( 1.0 - ${f(CAST.room)} * roomShade );
       // Half a level of noise: a wide soft edge is only thirty levels of grey.

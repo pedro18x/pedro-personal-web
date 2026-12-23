@@ -1632,6 +1632,9 @@ html[data-pack-skip] .pack-dealing {
 @media (max-width: 599px) {
   .palm {
     opacity: 0.11;
+    /* The phone's own status line is plain paper: the shade is gone where they meet. */
+    -webkit-mask-image: linear-gradient(transparent, #000 60px 55%, transparent);
+    mask-image: linear-gradient(transparent, #000 60px 55%, transparent);
   }
 }
 /* Over the list it lies on the fixed bar as well. */
