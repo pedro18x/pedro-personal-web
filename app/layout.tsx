@@ -91,6 +91,10 @@ const NO_SCRIPT_CSS =
  *
  * Inside one page Safari does tell. data-swiped is set here, ahead of the
  * router's own listener, for PackExperience to answer (see onPop there).
+ *
+ * The last line reads a style on purpose. Chrome asks a page that is still
+ * arriving whether it wants these transitions before it has applied the page's
+ * styles, finds no answer, and drops the move: more than half of them.
  */
 const PAGE_TURN = `(function(){
   var sheet=/^\\/(work|contact)\\/?$/,root=document.documentElement,key="page-turn";
@@ -114,6 +118,7 @@ const PAGE_TURN = `(function(){
     var done=function(){delete root.dataset.turn};
     turn.finished.then(done,done);
   });
+  getComputedStyle(root).color;
 })()`;
 
 /** The app's root layout: every page renders inside it. */
