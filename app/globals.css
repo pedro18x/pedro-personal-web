@@ -507,11 +507,13 @@ html[data-pack-deal="hand"] .dealt-hand {
   transition: opacity 500ms linear;
 }
 /* A linked card is held from the first moment: so is the stage. */
-html[data-pack-deal]:not([data-pack-deal="hand"]) .pack-stage[data-phase="loading"] > .pack-dim {
+html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
+  .pack-stage[data-phase="loading"]
+  > .pack-dim {
   opacity: 1;
   transition: none;
 }
-html[data-pack-deal]:not([data-pack-deal="hand"])
+html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   .pack-stage[data-phase="loading"]
   > .pack-backdrop {
   opacity: 0 !important;
@@ -563,28 +565,37 @@ html[data-pack-deal]:not([data-pack-deal="hand"])
   }
 }
 /* From the 404 the picked card starts out of the pack at once. The scene then
-   has all five where they stood (carriedFan), and the empty pack drops away. */
-.page-carry.lost {
-  transition-duration: 340ms;
-}
-.page-carry.lost :is(.page-bar, header) {
+   has all five where they stood (carriedFan): the pictures come off the real
+   cards while those still hold (DEALT.carried), and the empty pack drops out
+   of the window. Paper, palm and bar are the stage's own from there. */
+.page-carry.lost :is(.page-bar > :last-child, header) {
   animation: page-carry-out 160ms ease-out forwards;
-}
-.page-carry .lost-card {
-  transition: opacity 80ms linear;
-}
-.page-carry[data-over] .lost-card {
-  opacity: 0;
-}
-.page-carry .lost-pouch {
-  transition: translate 340ms cubic-bezier(0.5, 0, 0.9, 0.5);
-}
-.page-carry[data-over] .lost-pouch {
-  translate: 0 34%;
 }
 @media (prefers-reduced-motion: no-preference) {
   .page-carry .lost-card[data-picked] {
     animation: page-carry-pick 1300ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+  }
+  .page-carry.lost[data-over] {
+    opacity: 1;
+    background: none;
+  }
+  .page-carry.lost[data-over] .page-bar {
+    visibility: hidden;
+  }
+  .page-carry.lost[data-over] .lost-card {
+    animation-play-state: paused;
+  }
+  .page-carry.lost[data-over] .lost-cards {
+    opacity: 0;
+    transition: opacity 80ms linear 34ms;
+  }
+  .page-carry.lost[data-over] .lost-pouch {
+    translate: 0 100%;
+    transition: translate 460ms cubic-bezier(0.55, 0, 0.85, 0.4);
+  }
+  .page-carry.lost[data-over] .palm {
+    opacity: 0;
+    transition: opacity 500ms linear;
   }
 }
 /* Out along its own length, a little straighter as it clears the others. */
@@ -2372,6 +2383,10 @@ html[data-arriving] .project-figure img {
   height: calc(var(--w) * 0.72);
   rotate: 4deg;
 }
+.lost-cards {
+  position: absolute;
+  inset: 0;
+}
 .lost-card {
   --turn: calc(var(--n) * var(--spread));
   --lift: calc(var(--w) * -0.42);
@@ -2423,7 +2438,7 @@ html[data-arriving] .project-figure img {
   }
 }
 @media (scripting: enabled) {
-  .lost-pack:not([data-ready]) > * {
+  .lost-pack:not([data-ready]) :is(.lost-card, .lost-pouch, .lost-pouch-way) {
     visibility: hidden;
     animation: none;
   }

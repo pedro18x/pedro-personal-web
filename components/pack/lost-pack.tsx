@@ -29,29 +29,31 @@ export function LostPack() {
 
   return (
     <nav ref={box} className="lost-pack" aria-label="Cards" data-ready={ready ? "" : undefined}>
-      {cards.map((card, i) => {
-        const n = i - (cards.length - 1) / 2;
-        return (
-          // The card goes on from here: the page holds until the scene has it.
-          <Link
-            key={card.id}
-            href={`/?card=${card.id}`}
-            onClick={towardCards}
-            className="plain lost-card"
-            style={{ "--n": n, "--late": Math.abs(n) } as CSSProperties}
-          >
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`/projects/card-${i + 1}.webp`}
-              srcSet={`/projects/card-${i + 1}.webp 400w, /projects/card-${i + 1}@2x.webp 504w`}
-              sizes="min(34vw, 27vh, 262px)"
-              alt={card.title}
-              width={400}
-              height={559}
-            />
-          </Link>
-        );
-      })}
+      <div className="lost-cards">
+        {cards.map((card, i) => {
+          const n = i - (cards.length - 1) / 2;
+          return (
+            // The card goes on from here: the page holds until the scene has it.
+            <Link
+              key={card.id}
+              href={`/?card=${card.id}`}
+              onClick={towardCards}
+              className="plain lost-card"
+              style={{ "--n": n, "--late": Math.abs(n) } as CSSProperties}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={`/projects/card-${i + 1}.webp`}
+                srcSet={`/projects/card-${i + 1}.webp 400w, /projects/card-${i + 1}@2x.webp 504w`}
+                sizes="min(34vw, 27vh, 262px)"
+                alt={card.title}
+                width={400}
+                height={559}
+              />
+            </Link>
+          );
+        })}
+      </div>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img className="lost-pouch" src="/pack-rest.webp" alt="" width={780} height={780} />
       {/* The pack is one more way back, over its drawn body only. */}

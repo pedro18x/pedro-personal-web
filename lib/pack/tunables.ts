@@ -546,6 +546,8 @@ export const DEALT = {
   each: 0.045,
   rise: 0.62,
   below: 4,
+  /** Cards come from the 404 hold this long: their pictures are coming off them. */
+  carried: 0.13,
   /** The palm's shade changes from the page's to the scene's. */
   palm: 0.5,
 };

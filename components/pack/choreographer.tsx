@@ -1288,6 +1288,7 @@ export function Choreographer({
         if (alone) hidePouch();
         // Picked on the 404 page: a pick like one from the hand, from where they stood there.
         const fan = from?.phase === "loading" && !reducedMotion ? carriedFan(vp) : null;
+        if (fan) timeline.delay(DEALT.carried);
         fan?.forEach((stood, i) => {
           set(rig.cards[i], stood);
           rig.flip[i].v = 0;

@@ -121,7 +121,7 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
     if ((!phase || phase === "loading") && performance.now() < until)
       return requestAnimationFrame(wait);
     copy.dataset.over = "";
-    setTimeout(() => copy.remove(), 400);
+    setTimeout(() => copy.remove(), 600);
   };
   wait();
 }
