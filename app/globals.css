@@ -553,6 +553,75 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     animation: page-carry-settle 1300ms var(--ease-strong) forwards;
   }
 }
+@media (prefers-reduced-motion: no-preference) {
+  /* The kite's line is wound in while the cards are fetched. */
+  .page-carry .thread::after {
+    animation: page-carry-reel 440ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+  }
+  /* Its half of the sunset is then the back of a real card, and turns over
+     with it (CarriedPrint); the other half leaves the way it came. */
+  .page-carry.sunset[data-lifted] {
+    opacity: 1;
+    background: transparent;
+    transition: background-color 260ms linear;
+  }
+  .page-carry.sunset[data-lifted] .bay {
+    display: block;
+    animation: none;
+  }
+  .page-carry.sunset[data-lifted] .diptych {
+    transform: none;
+    transition: none;
+  }
+  .page-carry.sunset[data-lifted] .shore {
+    position: fixed;
+    transition: box-shadow 260ms linear;
+  }
+  .page-carry.sunset[data-lifted] .shore[data-held] {
+    top: 0;
+    left: 0;
+    transform-origin: 0 0;
+    box-shadow: none;
+  }
+  .page-carry.sunset[data-lifted] .shore:not([data-held]) {
+    transform: none;
+    animation: page-carry-part 420ms cubic-bezier(0.5, 0, 0.8, 0.5) forwards;
+  }
+  .page-carry.sunset[data-lifted] .bay[data-side="left"] .shore {
+    --part: 100vw;
+  }
+  /* The drawing is a loose sheet on top of the card: it slips off the table,
+     and the card is there under it. */
+  .page-carry.postcard[data-over] {
+    opacity: 1;
+    background: transparent;
+    transition: background-color 260ms linear;
+  }
+  .page-carry.postcard[data-over] .flight-table {
+    translate: 0 100dvh;
+    rotate: 2.5deg;
+    transition:
+      translate 520ms cubic-bezier(0.5, 0, 0.9, 0.55),
+      rotate 520ms cubic-bezier(0.5, 0, 0.9, 0.55);
+  }
+  .page-carry:is(.sunset[data-lifted], .postcard[data-over]) .page-bar {
+    visibility: hidden;
+  }
+  .page-carry:is(.sunset[data-lifted], .postcard[data-over]) .palm {
+    opacity: 0;
+    transition: opacity 500ms linear;
+  }
+}
+@keyframes page-carry-reel {
+  to {
+    width: 0;
+  }
+}
+@keyframes page-carry-part {
+  to {
+    transform: translateX(var(--part, -100vw));
+  }
+}
 @keyframes page-carry-out {
   to {
     opacity: 0;

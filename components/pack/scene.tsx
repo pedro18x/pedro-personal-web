@@ -113,6 +113,7 @@ import {
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
 import { Choreographer, heldCard } from "./choreographer";
+import { CarriedPrint } from "./carried-print";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
 import { usePackTextures } from "./textures-hook";
@@ -2811,6 +2812,7 @@ function SceneContent({
       />
       <FrameDriver rig={rig} bodies={bodies} reducedMotion={reducedMotion} covered={covered} />
       <CalendarDriver rig={rig} cell={calendar} range={calendarRange} tooltip={tooltipRef} />
+      <CarriedPrint rig={rig} />
       <Pouch
         rig={rig}
         textures={textures.pouch}

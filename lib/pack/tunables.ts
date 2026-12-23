@@ -665,8 +665,8 @@ export const PUT_AWAY = {
   shiver: { level: 0.4, in: 0.07, out: 0.4 },
   /** What is left of it takes this long at most when the pack is opened before it ends. */
   hurry: 0.3,
-  /** From the kite's page: the page fades off the deck over this before the deck sets off. */
-  handOver: 0.16,
+  /** From the kite's page: its print is on the card this long before the deck sets off. */
+  handOver: 0.05,
 };
 
 export const EASE = {

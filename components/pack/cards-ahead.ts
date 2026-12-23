@@ -109,6 +109,9 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
     // An entrance that is over does not play again.
     else if (!(a as CSSAnimation).animationName.startsWith("page-carry")) a.finish();
   }
+  // Two halves held together part again: one card goes back in the pack.
+  const whole = copy.querySelector<HTMLElement>('.bay[data-open="true"]');
+  if (whole?.offsetWidth) whole.dataset.open = "false";
   let until = performance.now() + CROSS_MS;
   let there = false;
   const wait = () => {
@@ -121,7 +124,8 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
     if ((!phase || phase === "loading") && performance.now() < until)
       return requestAnimationFrame(wait);
     copy.dataset.over = "";
-    setTimeout(() => copy.remove(), 600);
+    // The kite's print goes round with its card first (CarriedPrint).
+    setTimeout(() => copy.remove(), copy.classList.contains("sunset") ? 1600 : 600);
   };
   wait();
 }
