@@ -230,11 +230,12 @@ export const IDLE = {
   yieldRate: 8,
   returnRate: 1.5,
   /**
-   * The pack turns its face a little toward the mouse, so its light and its
-   * shadow answer before it is touched: degrees with the mouse at the edge of
-   * the window, on a spring this quick (rad/s) and this damped.
+   * The pack turns its face toward the mouse, so its light and its shadow
+   * answer before it is touched: these degrees at most, reached this far from
+   * the middle of the window (of half its size), so most of the turn happens
+   * with the mouse over the pack. On a spring this quick (rad/s) and this damped.
    */
-  toward: { turn: 9, nod: 5.5, spring: 5.5, damping: 0.85 },
+  toward: { turn: 15, nod: 9, reach: 0.62, spring: 6, damping: 0.8 },
 };
 
 /** Gesture thresholds (CSS px unless noted). */

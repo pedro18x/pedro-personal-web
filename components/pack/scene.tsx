@@ -501,8 +501,8 @@ function FrameDriver({
     const t = toward.current;
     const move = (e: PointerEvent) => {
       if (e.pointerType !== "mouse") return;
-      // Quick near the pack, ever slower toward the window's edge.
-      const reach = (v: number) => Math.sin((Math.PI / 2) * clampN(v, -1, 1));
+      // Quick over the pack, ever slower away from it.
+      const reach = (v: number) => Math.sin((Math.PI / 2) * clampN(v / IDLE.toward.reach, -1, 1));
       t.ty = deg(IDLE.toward.turn) * reach((2 * e.clientX) / window.innerWidth - 1);
       t.tx = deg(IDLE.toward.nod) * reach((2 * e.clientY) / window.innerHeight - 1);
     };
