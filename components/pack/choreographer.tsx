@@ -35,6 +35,7 @@ import {
 } from "@/lib/pack/entrance";
 import { COAST, coastHoldAt, openingAt, pullSeal, sealGrip, sealRelease } from "@/lib/pack/opening";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
+import { releaseEase } from "@/lib/pack/release";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
 import {
@@ -95,7 +96,7 @@ declare global {
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
 
 /** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
-function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
+export function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
   const target = inspectPose(vp);
   if (isMobile(vp) && state.side === "back" && cards[state.index].id === "interests") {
     target.x -= CARD.width * target.s * 0.018;
@@ -1030,6 +1031,8 @@ export function Choreographer({
         // A swipe already has momentum. Let a button step build speed.
         const browse = state.via === "gesture" ? EASE.out : EASE.travel;
         if (fromInspect !== null) scorePutBack(timeline, landing);
+        const pulled = fromInspect !== null && state.via === "gesture" ? rig.pulled : null;
+        if (pulled) rig.pulled = null;
         rig.cards.forEach((c, i) => {
           const { z, ...target } = handPose(vp, i, state.focus);
           const returning = fromInspect === i;
@@ -1037,7 +1040,15 @@ export function Choreographer({
           // the returning one. They slide up around it as it turns face-up.
           const travel = fromInspect === null ? browse : returning ? EASE.travel : rejoin;
           const depth = fromInspect !== null ? landing : dur;
-          timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
+          if (returning && pulled) {
+            // Let go by a finger that pulled it down: it carries on the way it
+            // was going for a moment, then comes up into the hand.
+            const { y, ...rest } = target;
+            const way = y - c.y;
+            const ease = releaseEase(Math.abs(way) < 1e-3 ? 0 : (pulled.v * dur) / way);
+            timeline.to(c, { ...rest, duration: dur, ease: EASE.out }, 0);
+            timeline.to(c, { y, duration: dur, ease }, 0);
+          } else timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
           const depthEase = fromInspect === null ? browse : returning ? "sine.inOut" : EASE.out;
           timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
           const turn = returning ? landing : dur;
@@ -1052,6 +1063,7 @@ export function Choreographer({
       }
 
       case "inspecting": {
+        rig.pulled = null;
         const direct = !from || from.phase === "loading" || from.phase === "sealed";
         if (direct) hidePouch();
         const sameCard = from?.phase === "inspecting" && from.index === state.index;

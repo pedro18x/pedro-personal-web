@@ -181,6 +181,8 @@ export interface Rig {
       close: (done: () => void) => void;
     } | null;
   };
+  /** The open card was let go by a finger that pulled it down, still moving at `v` (cm/s, up the scene). */
+  pulled: { v: number } | null;
   /** Hover lift per card (world units), desktop hand only. */
   lift: { v: number }[];
   /** 0..1 opacity per card (receded cards sit at .55). */
@@ -261,6 +263,7 @@ export function createRig(count: number): Rig {
     flex: Array.from({ length: count }, () => flex()),
     bend: Array.from({ length: count }, () => bend()),
     kite: { lead: null, flight: null, paper: null },
+    pulled: null,
     lift: Array.from({ length: count }, () => ({ v: 0 })),
     opacity: Array.from({ length: count }, () => ({ v: 1 })),
     cardsInPack: true,

@@ -1418,7 +1418,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
     setLearnt({ from: state, picked, turned });
   }
 
-  const putBack = (e?: React.MouseEvent<HTMLElement>) => {
+  const putBack = (e?: React.MouseEvent<HTMLElement>, via: EventVia | undefined = keyed()) => {
     if (e) {
       if (onSwapSpot(e)) return;
       stampSwap(e);
@@ -1429,8 +1429,12 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       return;
     }
     if (state.phase === "inspecting") lastPutBack.current = state.index;
-    dispatch({ type: "PUT_BACK", via: keyed() });
+    dispatch({ type: "PUT_BACK", via });
   };
+  const putBackNow = useRef(putBack);
+  putBackNow.current = putBack;
+  /** The scene's own way to put the card back: a finger that pulls it down. */
+  const onPutDown = useCallback(() => putBackNow.current(undefined, "gesture"), []);
 
   // A drawing belongs to this visit, even if the visitor puts the card
   // down and comes back. Only an explicit share ever serializes it to a URL.
@@ -2145,6 +2149,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                 takeState={takeState}
                 onLoop={onLoop}
                 onDetailPress={onDetailPress}
+                onPutDown={onPutDown}
                 printDetail={printDetail}
                 tooltipRef={tooltip}
                 onHover={onHover}

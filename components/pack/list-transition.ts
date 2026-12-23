@@ -34,7 +34,10 @@ export function dealList(
   const prints = entries.map((entry) => entry.querySelector<HTMLElement>(".mini-print")!);
   // Read layout once, after the visit's scroll is restored and before any
   // transforms. Keep targets on the camera's zero plane until projection.
-  const single = picked === null ? null : { index: picked, pose: inspectPose(viewport) };
+  // A card pulled down by a finger sets off for its row from where it was let go.
+  const held = picked !== null && !leaving && rig.pulled ? { ...rig.cards[picked] } : null;
+  if (held) rig.pulled = null;
+  const single = picked === null ? null : { index: picked, pose: held ?? inspectPose(viewport) };
   const targets = prints.map((print, i) => {
     const box = print.getBoundingClientRect();
     const turn = new DOMMatrixReadOnly(getComputedStyle(print).transform);

@@ -70,10 +70,13 @@ import {
   lowPowerDevice,
   packPose,
   pose,
+  recededPose,
   worldHeight,
   worldPerPx,
   type Pose,
 } from "@/lib/pack/layout";
+import { pulledPoses, putsBack, pxAt, setsOffDown } from "@/lib/pack/pull-down";
+import { releaseEase } from "@/lib/pack/release";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
 import { ensureSpin, packFacing, spinBy } from "@/lib/pack/spin";
 import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
@@ -109,7 +112,7 @@ import {
 } from "@/lib/pack/tunables";
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
-import { Choreographer } from "./choreographer";
+import { Choreographer, heldCard } from "./choreographer";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
 import { usePackTextures } from "./textures-hook";
@@ -149,6 +152,8 @@ export interface SceneProps {
   /** The kite on the Interests reverse went into a loop. */
   onLoop: () => void;
   onDetailPress: (u?: number) => void;
+  /** A finger pulled the open card down: it goes back to the hand, or to its row. */
+  onPutDown: () => void;
   printDetail: PrintDetail | null;
   /** The tooltip element the scene keeps anchored to the day's cell. */
   tooltipRef: RefObject<HTMLDivElement>;
@@ -461,28 +466,6 @@ const FRAME_GAP = 0.1;
 /** The same for two readings of the device's orientation (ms), and the most one step may turn (radians). */
 const DEVICE_GAP_MS = 250;
 const DEVICE_CUT = 0.5;
-/**
- * The landing of a drag-to-turn release: a cubic Hermite ease that leaves
- * at the hand's own speed and arrives with none. `m0` is that speed as a
- * multiple of the move's average (velocity × duration / distance). Above 3
- * the card would pass its face and come back; below -1.28 a card still
- * moving away from its face would carry on past where it was let go by
- * more than about 8% of the way back. A negative m0 is right: the card
- * carries on the way the hand moved, then comes back.
- *
- * A hand that is still, or slower than RELEASE_START toward the face, leaves
- * at RELEASE_START: m0 = 0 alone would be smoothstep, which starts from rest
- * (an ease-in). 1 is the landing's average speed: a still release lands like
- * a gentle moving one. It stays under a normal drag's own m0 (about 1.16),
- * so a moving release keeps its hand's speed; 1.5 would be a strict
- * ease-out but would kick that drag 29% past its hand.
- */
-const RELEASE_START = 1;
-const releaseEase = (m0: number) => {
-  const m = clampN(m0 < 0 ? m0 : Math.max(m0, RELEASE_START), -1.28, 3);
-  return (p: number) => m * (p * p * p - 2 * p * p + p) + p * p * (3 - 2 * p);
-};
-
 const camTarget = new THREE.Vector3();
 /** What the hand's own motion adds to the open card's tilt this frame (lib/pack/hold.ts). */
 const heldTilt = { x: 0, y: 0 };
@@ -1082,6 +1065,7 @@ function SceneContent({
   onCalendar,
   onLoop,
   onDetailPress,
+  onPutDown,
   printDetail,
   tooltipRef,
   onHover,
@@ -2311,7 +2295,14 @@ function SceneContent({
     lastX: number;
     lastY: number;
     lastT: number;
+    /** A finger that set off down the card carries it instead: where from, on the screen and in the scene. */
+    pull?: { y: number; from: Pose };
+    /** Settled by the drag's first move: this one turns the card. */
+    turns?: boolean;
   } | null>(null);
+  /** A card let go too early, on its way back up. */
+  const pullHome = useRef<gsap.core.Timeline | null>(null);
+  useEffect(() => () => void pullHome.current?.kill(), [state]);
 
   /**
    * Let go: the card comes to rest flat and upright, on whichever face is
@@ -2372,6 +2363,56 @@ function SceneContent({
         dispatch({ type: "FLIP", via: "gesture" });
     },
     [rig, reducedMotion, invalidate, dispatch],
+  );
+
+  /** The line of words under the open card steps aside while the card is over it. */
+  const wordsBack = useRef<ReturnType<typeof setTimeout>>();
+  const stepAside = useCallback(
+    (over: boolean, after = 0) => {
+      const stage = gl.domElement.closest(".pack-stage");
+      clearTimeout(wordsBack.current);
+      if (after) wordsBack.current = setTimeout(() => stage?.removeAttribute("data-pulled"), after);
+      else stage?.toggleAttribute("data-pulled", over);
+    },
+    [gl],
+  );
+  useEffect(() => () => clearTimeout(wordsBack.current), []);
+  /** Lets the pulled card go: back to the hand, or up to where it was held. */
+  const endPull = useCallback(
+    (i: number, dy: number, speed: number) => {
+      const s = stateRef.current;
+      if (s.phase !== "inspecting" || s.index !== i) return;
+      const c = rig.cards[i];
+      // World units a second, up the scene.
+      const v = -speed * pxAt(vp.current, c.z);
+      if (putsBack(vp.current, dy, speed)) {
+        rig.pulled = { v };
+        // The words are on their way out: they stay out.
+        stepAside(true, 300);
+        onPutDown();
+        return;
+      }
+      stepAside(false);
+      const held = heldCard(vp.current, s);
+      const duration = reducedMotion ? TIMING.reducedMotion : 0.34;
+      const { y, ...rest } = held;
+      const way = y - c.y;
+      const home = gsap.timeline({ onUpdate: invalidate });
+      home.to(c, { ...rest, duration, ease: EASE.out }, 0);
+      home.to(
+        c,
+        { y, duration, ease: releaseEase(Math.abs(way) < 1e-3 ? 0 : (v * duration) / way) },
+        0,
+      );
+      if (oneCardHand(vp.current))
+        rig.cards.forEach((other, j) => {
+          if (j === i) return;
+          home.to(other, { ...recededPose(vp.current, j, i), duration, ease: EASE.out }, 0);
+          home.set(rig.opacity[j], { v: 0 }, duration);
+        });
+      pullHome.current = home;
+    },
+    [rig, reducedMotion, invalidate, onPutDown, stepAside],
   );
 
   const startFlipDrag = useCallback(
@@ -2477,10 +2518,33 @@ function SceneContent({
         if (s.phase === "inspecting" && fd && cg.g.dragging) {
           rig.kite.lead = null;
           const { dx, dy } = gestureDelta(cg.g);
-          // The card follows the hand on both axes: sideways turns it over,
-          // up and down tips it; the same travel makes a half turn either way.
-          rig.flip[i].v = fd.start + dx / HAND.flipDragPx;
-          rig.grab[i].v = fd.startX + (dy / HAND.flipDragPx) * Math.PI;
+          const finger = e.pointerType === "touch";
+          if (finger && !fd.pull && !fd.turns) {
+            if (setsOffDown(dx, dy)) {
+              pullHome.current?.kill();
+              // Caught as it rose or turned: it finishes the turn in the hand.
+              if (Math.abs(fd.start - Math.round(fd.start)) > 0.01) settleCard(i, 0, 0);
+              rig.cards.forEach((c) => gsap.killTweensOf(c));
+              fd.pull = { y: dy, from: { ...rig.cards[i] } };
+            } else fd.turns = true;
+          }
+          if (fd.pull) {
+            stepAside(dy - fd.pull.y > 6);
+            pulledPoses(vp.current, cards.length, i, fd.pull.from, dy - fd.pull.y).forEach(
+              (pose, j) => {
+                if (!pose) return;
+                Object.assign(rig.cards[j], pose);
+                rig.opacity[j].v = 1;
+              },
+            );
+          } else {
+            // The card follows the hand on both axes: sideways turns it over,
+            // up and down tips it; the same travel makes a half turn either
+            // way. A finger only leans it: down is where the hand is.
+            rig.flip[i].v = fd.start + dx / HAND.flipDragPx;
+            const tip = (dy / HAND.flipDragPx) * Math.PI;
+            rig.grab[i].v = fd.startX + (finger ? 0.5 * Math.tanh(tip * 0.6) : tip);
+          }
           // Fiber calls this once per mesh under the pointer: measure each move once.
           if (e.timeStamp !== fd.lastT) {
             const dt = Math.max(1, e.timeStamp - fd.lastT) / 1000;
@@ -2514,7 +2578,17 @@ function SceneContent({
       invalidate();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rig, invalidate, reducedMotion, setCursor, pointCalendar, peek, textures.cards],
+    [
+      rig,
+      invalidate,
+      reducedMotion,
+      setCursor,
+      pointCalendar,
+      peek,
+      textures.cards,
+      settleCard,
+      stepAside,
+    ],
   );
 
   const onCardUp = useCallback(
@@ -2554,7 +2628,18 @@ function SceneContent({
           rig.cardTilt[i].tx = 0;
           rig.cardTilt[i].ty = 0;
           const stale = e.timeStamp - (fd?.lastT ?? 0) > 80;
-          settleCard(i, stale ? 0 : (fd?.v ?? 0), stale ? 0 : (fd?.vx ?? 0));
+          if (fd?.pull)
+            endPull(
+              i,
+              gestureDelta(g).dy - fd.pull.y,
+              stale ? 0 : (fd.vx / Math.PI) * HAND.flipDragPx,
+            );
+          else
+            settleCard(
+              i,
+              stale ? 0 : (fd?.v ?? 0),
+              stale || e.pointerType === "touch" ? 0 : (fd?.vx ?? 0),
+            );
         }
         return;
       }
@@ -2592,6 +2677,7 @@ function SceneContent({
       rig,
       suppressor,
       settleCard,
+      endPull,
       activateAction,
       setCursor,
       pointCalendar,
@@ -2605,16 +2691,18 @@ function SceneContent({
   const onCardCancel = useCallback(
     (i: number) => {
       if (cardGesture.current?.index === i) cardGesture.current = null;
-      if (flipDrag.current) {
+      const fd = flipDrag.current;
+      if (fd) {
         flipDrag.current = null;
-        settleCard(i, 0, 0);
+        if (fd.pull) endPull(i, 0, 0);
+        else settleCard(i, 0, 0);
       }
       rig.hold.touched = false;
       rig.cardTilt[i].tx = 0;
       rig.cardTilt[i].ty = 0;
       invalidate();
     },
-    [rig, invalidate, settleCard],
+    [rig, invalidate, settleCard, endPull],
   );
 
   // A cancelled touch (a system gesture took it) ends what that pointer was

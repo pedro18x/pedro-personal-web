@@ -2469,6 +2469,15 @@ html[data-pack-skip] .pack-dealing {
 .pack-hud .postcard-link {
   margin-block: -11px;
 }
+/* A finger is pulling the open card down over these words. */
+.pack-hint,
+.pack-draw-hint,
+.pack-calendar-range {
+  transition: opacity 160ms ease-out;
+}
+.pack-stage[data-pulled] :is(.pack-hint, .pack-draw-hint, .pack-calendar-range) {
+  opacity: 0;
+}
 @media (prefers-reduced-motion: no-preference) {
   /* Let the kite round the edge before its invitation appears. */
   .pack-draw-hint {
