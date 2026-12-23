@@ -593,7 +593,18 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 }
 @media (prefers-reduced-motion: no-preference) {
   .page-carry :is(.bay, .flight-print) {
-    animation: page-carry-lift 1500ms cubic-bezier(0.2, 0.65, 0.3, 1) forwards;
+    animation: page-carry-lift 1200ms cubic-bezier(0.14, 0.72, 0.2, 1) forwards;
+  }
+  /* Its shadow falls further off as it leaves the table. */
+  .page-carry :is(.thread, .flight-print)::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 4.6% / 3.9%;
+    box-shadow:
+      0 14px 22px -6px #2113371f,
+      0 52px 60px -22px #21133747;
+    animation: page-carry-shade 700ms cubic-bezier(0.14, 0.72, 0.2, 1) both;
   }
 }
 @media (prefers-reduced-motion: no-preference) {
@@ -615,6 +626,9 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   .page-carry.sunset[data-lifted] .diptych {
     transform: none;
     transition: none;
+  }
+  .page-carry.sunset[data-lifted] .thread::before {
+    animation: page-carry-out 260ms linear forwards;
   }
   .page-carry.sunset[data-lifted] .shore {
     position: fixed;
@@ -675,8 +689,13 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 /* Picked up. Larger, never smaller: the kite's string runs off the window's edge. */
 @keyframes page-carry-lift {
   to {
-    translate: 0 -6px;
+    translate: 0 -16px;
     scale: 1.035;
+  }
+}
+@keyframes page-carry-shade {
+  from {
+    opacity: 0;
   }
 }
 /* From the 404 the picked card starts out of the pack at once. The scene then
