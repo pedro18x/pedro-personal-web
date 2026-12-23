@@ -279,7 +279,7 @@
      viewport, so nothing reads as a circle or a spotlight. */
   background:
     linear-gradient(#f7f8f3, rgb(247 248 243 / 0) var(--stage-lip, 0px)),
-    radial-gradient(90% 99% at 50% 38%, #fcfdfb 0%, #f8f9f6 48%, #edf0eb 100%);
+    radial-gradient(90% 99% at 50% 38%, #fcfdf9 0%, #f8f9f4 48%, #edefe8 100%);
 }
 .pack-backdrop::before,
 .pack-stage[data-list] .pack-status::after {
@@ -289,10 +289,13 @@
   background: url("data:image/svg+xml,%3Csvg viewBox='0 0 150 150' width='150' height='150' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.84' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23000' filter='url(%23n)' opacity='.065' d='M0 0h150v150H0z'/%3E%3C/svg%3E");
   pointer-events: none;
 }
-/* The top stays the page's own colour: the bar stands there, and a phone's
+/* One even tone. On a touch screen the top stays the page's own colour: the
    status bar runs into it. */
 .pack-dim {
-  background: linear-gradient(rgb(44 54 46 / 0), rgb(44 54 46 / 0.052) 84px);
+  background: linear-gradient(
+    rgb(44 54 46 / var(--stage-lip-dim, 0.052)),
+    rgb(44 54 46 / 0.052) 84px
+  );
   opacity: 0;
   transition: opacity 420ms var(--ease-strong);
 }
@@ -304,6 +307,7 @@
 @media (pointer: coarse) {
   .pack-stage {
     --stage-lip: 96px;
+    --stage-lip-dim: 0;
   }
   .pack-backdrop::before {
     mask-image: linear-gradient(transparent, black var(--stage-lip));
@@ -1918,7 +1922,7 @@ html[data-arriving] .project-figure img {
   height: 100svh;
   overflow: clip;
   pointer-events: none;
-  opacity: 0.15;
+  opacity: 0.13;
   -webkit-mask-image: linear-gradient(#000 55%, transparent);
   mask-image: linear-gradient(#000 55%, transparent);
 }
