@@ -2050,7 +2050,19 @@ html[data-arriving] .project-figure img {
   }
   .letter-error {
     left: 4.75rem;
-    bottom: 2px;
+    bottom: 3px;
+  }
+  /* The one-line words move up a little to let the note stand under them. */
+  .letter-row:not(:has(textarea)) > .field-input {
+    transition: translate 220ms var(--ease-strong);
+  }
+  .letter-row:not(:has(textarea)) > .letter-label {
+    transition:
+      translate 220ms var(--ease-strong),
+      color 150ms ease;
+  }
+  .letter-row[data-invalid]:not(:has(textarea)) > :is(.letter-label, .field-input) {
+    translate: 0 -6px;
   }
   /* The message takes the whole width, under its label. */
   .letter-row:has(textarea) .letter-label {

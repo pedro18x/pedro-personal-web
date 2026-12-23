@@ -121,4 +121,4 @@ export function monthLabels(
 }
 
 /** Monochrome levels, paper to ink. */
-export const CALENDAR_INK = ["#e6e9e2", "#c5ccc0", "#97a391", "#66735f", "#3a443a"];
+export const CALENDAR_INK = ["#dde2d8", "#c5ccc0", "#97a391", "#66735f", "#3a443a"];

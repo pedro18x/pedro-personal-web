@@ -159,6 +159,8 @@ export interface SceneProps {
   tooltipRef: RefObject<HTMLDivElement>;
   /** Which hand card owns hover right now (null when none), for the HTML layer and tests. */
   onHover?: (index: number | null) => void;
+  /** The keyboard's focus is on the hand's current card. */
+  keyFocused?: boolean;
   /** Whether the opening scene will play once the scene is ready (decided before the first frame). */
   willArrive: boolean;
   /** A beat of the opening scene began (the HTML layer shows the affordance on "invite"). */
@@ -1091,6 +1093,7 @@ function SceneContent({
   printDetail,
   tooltipRef,
   onHover,
+  keyFocused,
   willArrive,
   onBeat,
   onResealed,
@@ -1993,12 +1996,15 @@ function SceneContent({
   );
   // On a desktop the fan never moves with focus, so keys show it the way a
   // pointer does: the focused card takes the hover, at the keys' pace.
+  // The card already current when the focus reaches it (the hand after Enter
+  // on the pack) changes no state: keyFocused says so.
   useEffect(() => {
-    if (state.phase !== "hand" || state.via !== "keyboard" || oneCardHand(vp.current)) return;
+    if (state.phase !== "hand" || oneCardHand(vp.current)) return;
+    if (state.via !== "keyboard" && !keyFocused) return;
     // The hand's timeline has just reset every lift, the hovered card's too.
     hovered.current = null;
     hoverOwner(state.focus, reducedMotion ? TIMING.reducedMotion : TIMING.keyboard);
-  }, [state, hoverOwner, reducedMotion]);
+  }, [state, keyFocused, hoverOwner, reducedMotion]);
   const onHandEnter = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand") return;

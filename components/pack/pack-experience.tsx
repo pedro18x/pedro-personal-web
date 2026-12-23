@@ -329,6 +329,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const [rig] = useState(() => createRig(cards.length));
   const cardButtons = useRef<(HTMLButtonElement | null)[]>([]);
   const flipButton = useRef<HTMLButtonElement>(null);
+  /** The keyboard is on a card of the hand: the scene lifts it. */
+  const [keyFocused, setKeyFocused] = useState(false);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
   /** Into the picture the five cards make, and back out of it. */
@@ -2150,6 +2152,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 printDetail={printDetail}
                 tooltipRef={tooltip}
                 onHover={onHover}
+                keyFocused={keyFocused}
                 willArrive={arrivePlan}
                 onBeat={onBeat}
                 onResealed={onResealed}
@@ -2326,7 +2329,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   onClick={() =>
                     dispatch({ type: "PICK", index: i, side: pickSide(narrow), via: keyed() })
                   }
-                  onFocus={() => dispatch({ type: "FOCUS", index: i, via: "keyboard" })}
+                  onFocus={() => {
+                    dispatch({ type: "FOCUS", index: i, via: "keyboard" });
+                    setKeyFocused(lastInput.current === "keyboard");
+                  }}
+                  onBlur={() => setKeyFocused(false)}
                 >
                   {card.title}
                 </button>
