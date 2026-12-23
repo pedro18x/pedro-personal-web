@@ -184,7 +184,7 @@ test("a paper visit loads no hidden scene and returns to its own card", async ({
 
 test("Back from Work still opens the card if the wrapper never loads", async ({ page }) => {
   let requested = false;
-  await page.route("**/pack-print-back*.webp", () => {
+  await page.route("**/pack-print-back*", () => {
     requested = true;
     // Leave the request pending, with neither a load nor an error event.
   });

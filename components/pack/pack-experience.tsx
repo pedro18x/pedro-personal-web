@@ -1983,7 +1983,13 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
                   scene's lens follows the same clock, so the cut lands mid-move. */}
               <style>{PREROLL_CSS}</style>
               <picture className="pack-poster-motion">
+                <source
+                  type="image/avif"
+                  media="(max-width: 599px)"
+                  srcSet="/pack-shot-m@2x.avif"
+                />
                 <source media="(max-width: 599px)" srcSet="/pack-shot-m@2x.webp" />
+                <source type="image/avif" srcSet="/pack-shot.avif 1x, /pack-shot@2x.avif 2x" />
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
                   src="/pack-shot.webp"

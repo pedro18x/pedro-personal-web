@@ -16,7 +16,8 @@ export interface FirstImages {
   posters: Promise<(HTMLImageElement | null)[]>;
 }
 
-const image = (src: string, priority: "high" | "low") =>
+/** `older` is the same picture for a browser that cannot read `src` (AVIF, before iOS 16). */
+const image = (src: string, priority: "high" | "low", older?: string) =>
   new Promise<HTMLImageElement | null>((resolve) => {
     const img = new Image();
     // A stalled wrapper or cover request must not hold a card link on the
@@ -28,7 +29,11 @@ const image = (src: string, priority: "high" | "low") =>
     };
     const deadline = setTimeout(() => finish(null), 5000);
     img.onload = () => finish(img);
-    img.onerror = () => finish(null);
+    img.onerror = () => {
+      if (!older) return finish(null);
+      img.onerror = () => finish(null);
+      img.src = older;
+    };
     img.fetchPriority = priority;
     img.src = src;
   });
@@ -40,7 +45,7 @@ export function requestFirstImages(): Promise<FirstImages> {
     const m = textureDpr() <= 1.5 ? "-m" : "";
     const prints = Promise.all([
       image(`/pack-print-front${m}.webp`, "high"),
-      image(`/pack-print-back${m}.webp`, "high"),
+      image(`/pack-print-back${m}.avif`, "high", `/pack-print-back${m}.webp`),
     ]);
     // On a first visit the wrapper fills the opening shot. Give both sides
     // the available bandwidth. A direct link or returning hand needs the

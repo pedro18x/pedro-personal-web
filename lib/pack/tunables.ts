@@ -184,16 +184,28 @@ export const PREROLL_CSS = (() => {
   );
 })();
 
+/** Breakpoint below which the hand becomes a centred carousel. */
+export const MOBILE_MAX_WIDTH = 600;
+
 /**
  * Marks <html data-pack-still> once the opening still's image has decoded, so
  * its arrival (PREROLL_CSS) starts from the image, not from the first paint:
  * over 3G the image lands seconds later, and the pull had already run.
  * Inline in the poster's markup, it runs as the HTML is parsed. A failed
  * image releases it too (nothing to show, nothing to wait for).
+ *
+ * The line is free from then on, so the pack's two prints start here rather
+ * than once the app has run (first-images.ts asks for the same files and gets
+ * these; the sizes follow textureDpr).
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
-  "function go(){d.dataset.packStill='1'}function ok(){i.decode?i.decode().then(go,go):go()}" +
+  "function print(f){var p=new Image();p.fetchPriority='high';p.src='/pack-print-'+f}" +
+  `function prints(){var phone=Math.min(screen.width,screen.height)<${MOBILE_MAX_WIDTH},` +
+  "m=Math.min(phone?1.5:2,devicePixelRatio||1)<=1.5?'-m':'';" +
+  "print('front'+m+'.webp');print('back'+m+'.avif')}" +
+  "function go(){d.dataset.packStill='1';if(!d.dataset.packSkip)prints()}" +
+  "function ok(){i.decode?i.decode().then(go,go):go()}" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**
@@ -584,8 +596,6 @@ export const HAND = {
   touchLean: 5,
 };
 
-/** Breakpoint below which the hand becomes a centred carousel. */
-export const MOBILE_MAX_WIDTH = 600;
 /**
  * Stages at most this tall (a landscape phone) set the hint and the calendar's
  * range beside the bottom row, not above it. The same 480 px as the

@@ -10,6 +10,7 @@ const nextConfig = {
       "/kite/:file.jpg",
       "/backs/:path*",
       "/pack-:file.webp",
+      "/pack-:file.avif",
     ].map((source) => ({
       source,
       headers: [
