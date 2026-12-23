@@ -156,6 +156,22 @@ function creaseHeight(x: number, y: number): number {
 }
 
 /**
+ * Cuts each square of the grid along the fold that crosses it. Cut always the
+ * same way, a crease running the other way comes out as a row of teeth.
+ */
+function followFolds(g: Grid, height: (u: number, v: number) => number, z: Float32Array): void {
+  const index = g.geo.index as THREE.BufferAttribute;
+  for (let i = 0; i < index.count; i += 6) {
+    // The square as makeGrid cut it: along b to c.
+    const [a, , , b, c, d] = [0, 1, 2, 3, 4, 5].map((n) => index.getX(i + n));
+    const middle = height((g.u[a] + g.u[d]) / 2, (g.v[a] + g.v[d]) / 2);
+    const here = Math.abs((z[b] + z[c]) / 2 - middle);
+    const other = Math.abs((z[a] + z[d]) / 2 - middle);
+    if (other < here) [a, c, d, a, d, b].forEach((n, k) => index.setX(i + k, n));
+  }
+}
+
+/**
  * A seal band: two films pressed together, standing a hair off the sheet.
  * Its ribs (1 mm apart, on the print's own rib lines) are drawn per pixel
  * by the film material, finer than this grid could carry.
@@ -176,9 +192,7 @@ function sheet(front: boolean, density: number): Sheet {
   const belly = new Float32Array(n);
   const dir = front ? 1 : -1;
   const puff = front ? 1 : PACK.backInflation;
-  for (let k = 0; k < n; k++) {
-    const u = g.u[k];
-    const v = g.v[k];
+  const film = (u: number, v: number) => {
     const x = (u - 0.5) * W;
     const y = -PACK.height / 2 + v * bodyHeight;
     // A tight booster, not a pillow: the film is pulled over the card stack,
@@ -231,11 +245,17 @@ function sheet(front: boolean, density: number): Sheet {
     // The puffed body draws its sides in a little, so the flat seals stand
     // out past it at the corners, as a real pack's do.
     const side = smooth((Math.abs(x) - (W / 2 - 0.9)) / 0.9);
-    baseX[k] = x * (1 + 0.006 * along) - Math.sign(x) * 0.06 * along * side;
+    const drawn = x * (1 + 0.006 * along) - Math.sign(x) * 0.06 * along * side;
+    return { x: drawn, y, h, pillow };
+  };
+  for (let k = 0; k < n; k++) {
+    const { x, y, h, pillow } = film(g.u[k], g.v[k]);
+    baseX[k] = x;
     baseY[k] = y;
     baseZ[k] = dir * h;
     belly[k] = pillow;
   }
+  if (!front) followFolds(g, (u, v) => dir * film(u, v).h, baseZ);
   return { ...g, front, baseX, baseY, baseZ, belly };
 }
 
