@@ -1,19 +1,26 @@
 import type { CardId } from "../cards";
 import { LOWERED, LOWERING, RAISED_HAND } from "./raised-hand";
 
-// Centres and radii on the 504 × 704 print. Keep the lower edge well above
-// the printed links. A drag from any spot still turns the card.
+/**
+ * What answers a press on each reverse, on the 504 × 704 print: `x`, `y` a
+ * point on the object itself, `area` everything a visitor would aim at for it
+ * (left, top, right, bottom): the bed with the can and whoever waters it, the
+ * desk with its lamp, the whole window. Above the printed button, so a near
+ * miss of that still opens its page. A drag from any spot turns the card.
+ */
 export const details = {
-  pedro: { label: "Sail across the bay", x: 394, y: 520, rx: 112, ry: 70 },
-  learning: { label: "Raise a hand in class", x: 178, y: 621, rx: 68, ry: 78 },
-  github: { label: "Grow the garden", x: 110, y: 562, rx: 61, ry: 51 },
-  work: { label: "Run the tests on the monitor", x: 363, y: 551, rx: 69, ry: 59 },
+  pedro: { label: "Sail across the bay", x: 394, y: 520, area: [270, 436, 504, 614] },
+  learning: { label: "Raise a hand in class", x: 178, y: 621, area: [108, 528, 304, 704] },
+  github: { label: "Grow the garden", x: 110, y: 562, area: [18, 470, 424, 620] },
+  work: { label: "Run the tests on the monitor", x: 363, y: 551, area: [160, 452, 440, 620] },
 } as const;
 
 export function onDetail(id: CardId, u: number, v: number) {
   if (id === "interests") return false;
-  const { x, y, rx, ry } = details[id];
-  return ((504 * u - x) / rx) ** 2 + ((704 * (1 - v) - y) / ry) ** 2 <= 1;
+  const [left, top, right, bottom] = details[id].area;
+  const x = 504 * u;
+  const y = 704 * (1 - v);
+  return x >= left && x <= right && y >= top && y <= bottom;
 }
 
 export interface PrintDetail {
