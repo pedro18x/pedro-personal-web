@@ -107,7 +107,7 @@ export const projects: ProjectItem[] = [
   },
   {
     name: "pedroernesto.me",
-    url: "https://github.com/pedro18x/Portfolio-PedroDev",
+    url: "https://github.com/pedro18x/pedro-personal-web",
     description: "You’re on it.",
     art: "pack",
     tags: ["Next.js", "Three.js", "GSAP"],
