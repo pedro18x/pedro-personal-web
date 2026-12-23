@@ -39,6 +39,7 @@ import {
 } from "@/lib/pack/entrance";
 import {
   COAST,
+  coastClock,
   coastHoldAt,
   dealtBy,
   openingAt,
@@ -286,6 +287,8 @@ export function Choreographer({
   );
   /** How long the opening scene's early settle runs on `tl` (0: none). */
   const settleFor = useRef(0);
+  /** The five-card picture has been seen: a later opening passes it at its usual pace. */
+  const seenPicture = useRef(false);
   /** The put-away still playing, if one is: a change that cuts into it decides what becomes of it. */
   const putAway = useRef<PutAwayRun | null>(null);
   /** The phase's own move, while it plays. */
@@ -1057,7 +1060,8 @@ export function Choreographer({
         );
         if (coast) {
           const start = timeline.labels.rise;
-          const duration = COAST.duration;
+          const clock = coastClock(seenPicture.current ? 0 : TIMING.firstLook);
+          const { duration } = clock;
           let previous = 0;
           timeline.to(
             spread,
@@ -1066,17 +1070,18 @@ export function Choreographer({
               duration,
               ease: "none",
               onUpdate: () => {
-                let seconds = spread.u * duration;
+                let seconds = clock.at(spread.u * duration);
                 // Catch the grip before drawing or sounding a later beat.
                 if (grip.current.id !== -1 && !grip.current.held && !timeline.paused()) {
                   const at = coastHoldAt(previous, seconds);
                   if (at !== null) {
                     grip.current.held = true;
                     seconds = at;
-                    timeline.pause(start + at, true);
+                    timeline.pause(start + clock.when(at), true);
                   }
                 }
                 previous = seconds;
+                if (seconds > COAST.gather) seenPicture.current = true;
                 rig.transfer = openingAt(seconds);
                 rig.cardsInPack = seconds < COAST.clear;
                 const frame = vpRef.current;
@@ -1097,7 +1102,7 @@ export function Choreographer({
             },
             start,
           );
-          timeline.addLabel("fan", start + COAST.riffle);
+          timeline.addLabel("fan", start + clock.when(COAST.riffle));
         } else {
           const tail = mobile ? TIMING.dropTail.phone : TIMING.dropTail.wide;
           timeline.addLabel("stack", `drop+=${fall - tail}`);

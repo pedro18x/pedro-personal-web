@@ -71,6 +71,22 @@ export const COAST = {
   duration: spread + sky + deal,
 };
 
+/**
+ * The opening's own time against the timeline's: the picture's slow stretch
+ * takes `longer` than it does on a later opening, everything else its usual.
+ */
+export const coastClock = (longer: number) => {
+  const { aligned, gather, duration } = COAST;
+  const slow = sky / (sky + longer);
+  return {
+    duration: duration + longer,
+    at: (t: number) =>
+      t <= aligned ? t : t < gather + longer ? aligned + (t - aligned) * slow : t - longer,
+    when: (s: number) =>
+      s <= aligned ? s : s < gather ? aligned + (s - aligned) / slow : s + longer,
+  };
+};
+
 // A slow frame can cross the whole hold window. Stop at the first
 // eligible instant in the interval, never before the last frame shown.
 export function coastHoldAt(previous: number, next: number) {
