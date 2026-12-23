@@ -1659,6 +1659,66 @@ html[data-pack-skip] .pack-dealing {
     transform: rotate(calc(var(--n) * var(--up) * 16deg)) translateY(calc(var(--up) * -23cqw));
   }
 }
+/* The palm's shade over the top of a page (components/pack/palm-shade.tsx). */
+.palm {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 11;
+  height: 100svh;
+  overflow: clip;
+  pointer-events: none;
+  opacity: 0.13;
+  -webkit-mask-image: linear-gradient(#000 55%, transparent);
+  mask-image: linear-gradient(#000 55%, transparent);
+}
+@media (max-width: 599px) {
+  .palm {
+    opacity: 0.095;
+  }
+}
+.palm i {
+  position: absolute;
+  width: 0;
+  height: var(--size);
+  transform: rotate(var(--turn));
+}
+.palm i::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--size);
+  height: var(--size);
+  background: url("/palm-near.webp") 0 0 / 100% 100% no-repeat;
+  transform-origin: 0 50%;
+}
+.palm i[data-far]::before {
+  background-image: url("/palm-far.webp");
+}
+@media (prefers-reduced-motion: no-preference) {
+  .palm i::before {
+    animation:
+      palm-sway 3.35s ease-in-out var(--phase) infinite alternate,
+      palm-gust 5.2s ease-in-out var(--phase) infinite alternate;
+  }
+  @keyframes palm-sway {
+    from {
+      rotate: -1.3deg;
+    }
+    to {
+      rotate: 1.1deg;
+    }
+  }
+  @keyframes palm-gust {
+    from {
+      scale: 1 0.95;
+    }
+    to {
+      scale: 1.015 1.04;
+    }
+  }
+}
+
 /* The contact form on the paper page: fields need an edge on paper. */
 .pack-page .field-input {
   background: #ffffff;

@@ -17,6 +17,7 @@ import {
   workEntries,
   type TimelineEntry,
 } from "@/lib/content";
+import { PalmShade } from "./palm-shade";
 import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
@@ -51,7 +52,7 @@ interface UnfoldedPageProps {
 const CONTACT_LABEL =
   cards.find((c) => c.detailRoute === "/contact")?.primaryAction?.label ?? "Write to me";
 
-const MONO_LABEL = "font-mono text-[12px] uppercase tracking-[0.1em] text-[#6a6e69]";
+const MONO_LABEL = "font-mono text-[12px] uppercase tracking-[0.1em] text-[#5f635e]";
 
 /** "Mar 2026 – Present" prints as "Mar 2026 · Present" on the page. */
 const period = (p: string) => p.replace(/\s[–-]\s/, " · ");
@@ -118,7 +119,7 @@ function Entry({ entry }: { entry: TimelineEntry }) {
         <h3 className="text-[19px] font-medium leading-[1.35] tracking-[-0.025em]">
           {entry.title}
         </h3>
-        <p className="mt-1 text-[15px] leading-[1.5] text-[#6a6e69]">
+        <p className="mt-1 text-[15px] leading-[1.5] text-[#5f635e]">
           {entry.orgUrl ? (
             <a
               href={entry.orgUrl}
@@ -246,6 +247,7 @@ export function UnfoldedPage({
       onClickCapture={eatSecondClick}
     >
       <span className="pack-page-lip" aria-hidden="true" />
+      <PalmShade />
       <div className="mx-auto max-w-[48rem] px-5 pb-16 sm:px-6">
         <div
           className={`pack-page-bar sticky top-0 z-10 flex items-center justify-between gap-4 bg-[#f7f8f3] pb-2 pt-[max(0.75rem,env(safe-area-inset-top))] ${MONO_LABEL}`}
@@ -367,7 +369,7 @@ export function UnfoldedPage({
                               {item.name}
                               <span
                                 aria-hidden="true"
-                                className="ml-1.5 text-[0.8em] text-[#6a6e69]"
+                                className="ml-1.5 text-[0.8em] text-[#5f635e]"
                               >
                                 ↗
                               </span>
@@ -393,7 +395,7 @@ export function UnfoldedPage({
             {route === "/contact" && (
               <div className="mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
                 <ContactForm />
-                <p className="text-[15px] leading-[1.55] text-[#6a6e69]">
+                <p className="text-[15px] leading-[1.55] text-[#5f635e]">
                   I&apos;m also on{" "}
                   <a
                     href={site.github}
