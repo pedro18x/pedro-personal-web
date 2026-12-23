@@ -1125,8 +1125,8 @@ html[data-pack-skip] .pack-dealing {
 }
 /* What has just come under a mouse that has not moved since its click takes
    neither the light nor the next click (restMouse in pack-experience). */
-[data-still] .pack-hand-actions button,
-[data-still] .pack-links a {
+[data-mouse-rests] .pack-hand-actions button,
+[data-mouse-rests] .pack-links a {
   pointer-events: none;
 }
 .pack-pill svg {

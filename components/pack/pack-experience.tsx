@@ -849,7 +849,7 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
    */
   const restMouse = useCallback(() => {
     if (lastInput.current === "pointer" && lastPress.current.mouse && stage.current)
-      stage.current.dataset.still = "";
+      stage.current.dataset.mouseRests = "";
   }, []);
   /** A pointer press that swaps the bottom row. Enter and Space (detail 0) are never stamped. */
   const stampSwap = (e: React.MouseEvent<HTMLElement>) => {
@@ -1295,10 +1295,10 @@ export function PackExperience({ initialRoute, github = null }: PackExperiencePr
       const { x, y } = lastPress.current;
       // Chrome also sends moves of nothing when what is under the mouse changes.
       if (
-        stage.current?.dataset.still !== undefined &&
+        stage.current?.dataset.mouseRests !== undefined &&
         Math.hypot(e.screenX - x, e.screenY - y) > 3
       )
-        delete stage.current.dataset.still;
+        delete stage.current.dataset.mouseRests;
     };
     const onPointer = (e: PointerEvent) => {
       lastInput.current = "pointer";
