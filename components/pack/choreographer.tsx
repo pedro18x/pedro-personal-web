@@ -1345,13 +1345,20 @@ export function Choreographer({
           from?.phase === "loading" && !reducedMotion
             ? dealtCards(vp, (i) => handPose(vp, i, state.focus))
             : null;
+        // Back from the 404 page: its five cards come up out of its pack into the hand.
+        const fan = from?.phase === "loading" && !reducedMotion ? carriedFan(vp) : null;
+        if (fan) timeline.delay(DEALT.carried);
+        fan?.forEach((stood, i) => {
+          set(rig.cards[i], stood);
+          rig.opacity[i].v = 1;
+        });
         const dur =
           fromInspect !== null
             ? d(TIMING.putBack)
             : from?.phase === "hand"
               ? d(TIMING.step)
               : skipped
-                ? d(0.5)
+                ? d(fan ? TIMING.pickup : 0.5)
                 : 0;
         const landing = dur * TIMING.putBackContact;
         const rejoin = oneCardHand(vp) ? "sine.inOut" : EASE.rejoin;

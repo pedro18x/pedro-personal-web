@@ -1,6 +1,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type MouseEvent } from "react";
+import { readSessionOpened } from "@/lib/pack/dealt";
 import { requestCards, requestFirstImages } from "@/lib/pack/first-images";
+import { packPose, worldPerPx } from "@/lib/pack/layout";
+import { PACK } from "@/lib/pack/tunables";
 
 export type SceneComponent = typeof import("./scene").Scene;
 let sceneModule: Promise<SceneComponent> | null = null;
@@ -96,7 +99,9 @@ export function useCardsAhead(href: string | null): void {
       router.prefetch(to);
     };
     const reach = (e: Event) => {
-      const to = (e.target as Element).closest?.('a[href^="/?"]')?.getAttribute("href");
+      const to = (e.target as Element)
+        .closest?.('a[href="/"], a[href^="/?"]')
+        ?.getAttribute("href");
       if (to) fetchFor(to);
     };
     const ways = ["pointerover", "pointerdown", "focusin"];
@@ -107,6 +112,21 @@ export function useCardsAhead(href: string | null): void {
       ways.forEach((type) => window.removeEventListener(type, reach));
     };
   }, [href, router]);
+}
+
+/** The still of the pack is this much taller than the pack drawn in it. */
+const STILL_ROOM = 1.3;
+
+/** Where the 404's pack goes: where the stage has it at rest. */
+function towardStage(page: HTMLElement, copy: HTMLElement) {
+  const still = page.querySelector(".lost-pouch")!.getBoundingClientRect();
+  const { top, width, height } = page.getBoundingClientRect();
+  const vp = { width, height };
+  const [rest, wpp] = [packPose(vp), worldPerPx(vp)];
+  const rise = height / 2 - rest.y / wpp - (still.top - top + still.height / 2);
+  copy.style.setProperty("--rise", `${rise}px`);
+  copy.style.setProperty("--grow", `${(rest.s * PACK.height * STILL_ROOM) / wpp / still.height}`);
+  copy.dataset.home = "";
 }
 
 /** The page left behind holds this long at most for the stage: after that the loader shows. */
@@ -121,13 +141,19 @@ const CARRY_MS = 12_000;
  * a whole one. The page that leaves holds the place for it: its controls go at
  * once, its picture is picked up, and it gives way when the cards are there.
  * The page is never empty.
+ *
+ * From the 404 to the pack itself, still sealed ("/"), the page is that move:
+ * the cards slide back in and the pack goes to its place on the stage.
  */
 export function towardCards(e: MouseEvent<HTMLElement>) {
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   const root = document.documentElement.dataset;
   root.packSkip = "1";
-  const card = /[?&]card=(\w+)/.exec(e.currentTarget.getAttribute("href") ?? "");
+  const href = e.currentTarget.getAttribute("href") ?? "";
+  const card = /[?&]card=(\w+)/.exec(href);
+  const opened = readSessionOpened();
   if (card) root.packDeal = card[1];
+  else if (href === "/" && opened) root.packDeal = "hand";
   else delete root.packDeal;
   const page = e.currentTarget.closest("main");
   if (!page) return;
@@ -143,6 +169,10 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   copy.setAttribute("aria-hidden", "true");
   copy.classList.add("page-carry");
   copy.style.top = `${page.getBoundingClientRect().top}px`;
+  if (href === "/" && !opened) towardStage(page, copy);
+  // Into the hand all five start out of the pack.
+  else if (href === "/")
+    copy.querySelectorAll<HTMLElement>(".lost-card").forEach((el) => (el.dataset.picked = ""));
   document.body.append(copy);
   // The leaves and the kite go on from where they are.
   const twins = copy.getAnimations({ subtree: true });
@@ -162,12 +192,15 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   // Two halves held together part again: one card goes back in the pack.
   const whole = copy.querySelector<HTMLElement>('.bay[data-open="true"]');
   if (whole?.offsetWidth) whole.dataset.open = "false";
+  const move = twins.find((a) => (a as CSSAnimation).animationName === "page-carry-home");
   const until = performance.now() + CARRY_MS;
   const wait = () => {
     const { phase } = document.querySelector<HTMLElement>(".pack-stage")?.dataset ?? {};
     // Set out by the choreographer, and one frame on from there drawn.
     const early = phase !== "fallback" && !("laid" in copy.dataset);
-    if (early && performance.now() < until) return requestAnimationFrame(wait);
+    // Pressed on its way already, the pack tears: the real one then.
+    const moving = phase === "sealed" && move?.playState === "running";
+    if ((early || moving) && performance.now() < until) return requestAnimationFrame(wait);
     requestAnimationFrame(() => {
       copy.dataset.over = "";
       // The kite's print goes round with its card first (CarriedPrint).

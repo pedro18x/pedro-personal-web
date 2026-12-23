@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { showDealt } from "@/lib/pack/dealt";
+import { readSessionOpened, showDealt, writeSessionOpened } from "@/lib/pack/dealt";
 import type { Flight } from "@/lib/pack/flight";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -136,22 +136,6 @@ if (
 // Sound gets ready while the pack loads, so the first touch of the pack (the
 // gesture that unlocks it) does not pay for it mid-tear.
 if (typeof window !== "undefined") warmAudio();
-
-/** sessionStorage can throw with cookies blocked; treat that as "not opened". */
-function readSessionOpened(): boolean {
-  try {
-    return sessionStorage.getItem("pack-opened") === "1";
-  } catch {
-    return false;
-  }
-}
-function writeSessionOpened(): void {
-  try {
-    sessionStorage.setItem("pack-opened", "1");
-  } catch {
-    /* no storage: the next visit simply opens the pack again */
-  }
-}
 
 /**
  * The list's marks on a history entry: View as a list adds an entry on the
@@ -466,8 +450,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
    * Whether the opening scene plays: decided here, before the scene mounts,
    * so its first frame is the shot's first frame (behind the still) and not
    * another pose. A plain first visit with motion allowed; never for a
-   * direct card link, an opened session, a page that starts unfolded or
-   * reduced motion. Development states that inspect the scene keep it.
+   * direct card link, an opened session, a page that starts unfolded, a pack
+   * come from the 404 or reduced motion. Development states that inspect the scene keep it.
    */
   const [arrivePlan, setArrivePlan] = useState(false);
   const arrivePlanRef = useRef(false);
@@ -506,10 +490,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const devScene = devState === "hold" || devState?.startsWith("beat:") === true;
     rig.souvenir = params.get("return") === "kite";
     const returning = rig.souvenir || wantedIndex >= 0 || readSessionOpened();
+    // The 404's own pack is on its way to its place here (towardCards).
+    const carried = document.querySelector(".page-carry[data-home]") !== null;
     const plan =
       !initialRoute &&
       (!devState || devScene) &&
       !returning &&
+      !carried &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches;
     arrivePlanRef.current = plan;
     setArrivePlan(plan);
@@ -531,7 +518,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       };
     }
     const root = document.documentElement;
-    root.toggleAttribute("data-pack-skip", returning);
+    root.toggleAttribute("data-pack-skip", returning || carried);
     // As the layout's script had it, or for a link that did not load the page again.
     if (!returning || rig.souvenir || listEntry().packList) delete root.dataset.packDeal;
     else root.dataset.packDeal = wantedIndex >= 0 ? cards[wantedIndex].id : "hand";

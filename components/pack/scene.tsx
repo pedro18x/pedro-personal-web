@@ -1087,11 +1087,16 @@ function Leaves({
     if (d !== 0) {
       // Over a card or a hand the visit starts on, the page's own shade is
       // there already, and behind the still some of it is.
-      if (d > 0) before.current ??= stillShade();
+      let whole = still;
+      if (d > 0 && before.current === undefined) {
+        before.current = stillShade();
+        // The 404's page has it, and lies over this on its way here.
+        whole ||= document.querySelector(".page-carry[data-home]") !== null;
+      }
       const there =
         d > 0 &&
         (phase === "hand" || phase === "inspecting" || shown.current < (before.current ?? 0));
-      const step = still ? 1 : dt / (there ? DEALT.palm : LEAVES.appear);
+      const step = whole ? 1 : dt / (there ? DEALT.palm : LEAVES.appear);
       shown.current = Math.abs(d) <= step ? to : shown.current + Math.sign(d) * step;
       invalidate();
     }

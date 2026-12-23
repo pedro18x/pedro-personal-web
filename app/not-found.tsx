@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
-import { ArrowLeft } from "lucide-react";
-import { LostPack } from "@/components/pack/lost-pack";
+import { LostBack, LostPack } from "@/components/pack/lost-pack";
 import { PalmShade } from "@/components/pack/palm-shade";
 
 export const metadata: Metadata = {
@@ -12,19 +11,14 @@ export const metadata: Metadata = {
  * with the same bar as the pages. The pack stands at the foot of the window
  * and every card in it opens that card.
  *
- * Its links are plain ones, whole page loads: the router empties the window
+ * Its links to the pages are plain ones, whole page loads: the router empties the window
  * before the next page is there, the browser keeps this one until it is.
  */
 export default function NotFound() {
   return (
     <main className="lost">
       <div className="page-bar">
-        <a href="/" className="plain press pack-tool text-[#272a29]">
-          <ArrowLeft size={15} aria-hidden="true" />
-          <span>
-            Back<span className="max-sm:sr-only"> to the cards</span>
-          </span>
-        </a>
+        <LostBack />
       </div>
       <div className="mx-auto w-full max-w-[48rem] px-5 sm:px-6">
         <header>

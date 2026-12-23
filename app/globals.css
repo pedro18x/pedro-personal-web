@@ -686,29 +686,52 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 .page-carry.lost :is(.page-bar > :last-child, header) {
   animation: page-carry-out 160ms ease-out forwards;
 }
+/* To the sealed pack instead (--rise and --grow, in towardCards): the cards
+   slide back into the 404's, the outer ones first, while it goes to where the
+   stage has its own. Both are the same picture there, paper and all. */
+@media (prefers-reduced-motion: no-preference) {
+  .page-carry[data-home] .lost-pack {
+    transform-origin: 50% calc(var(--w) * 0.66);
+    animation: page-carry-home 760ms cubic-bezier(0.35, 0.1, 0.12, 1) forwards;
+  }
+  .page-carry[data-home] .lost-card {
+    animation: page-carry-fold 440ms calc((2 - var(--late)) * 35ms) cubic-bezier(0.35, 0.1, 0.3, 1)
+      forwards;
+  }
+}
+@keyframes page-carry-home {
+  to {
+    transform: translateY(var(--rise)) scale(var(--grow));
+  }
+}
+@keyframes page-carry-fold {
+  to {
+    transform: rotate(0deg) translateY(0);
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   .page-carry .lost-card[data-picked] {
     animation: page-carry-pick 1300ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
   }
-  .page-carry.lost[data-over] {
+  .page-carry.lost[data-over]:not([data-home]) {
     opacity: 1;
     background: none;
   }
-  .page-carry.lost[data-over] .page-bar {
+  .page-carry.lost[data-over]:not([data-home]) .page-bar {
     visibility: hidden;
   }
-  .page-carry.lost[data-laid] .lost-card {
+  .page-carry.lost[data-laid]:not([data-home]) .lost-card {
     animation-play-state: paused;
   }
-  .page-carry.lost[data-over] .lost-cards {
+  .page-carry.lost[data-over]:not([data-home]) .lost-cards {
     opacity: 0;
     transition: opacity 80ms linear 34ms;
   }
-  .page-carry.lost[data-over] .lost-pouch {
+  .page-carry.lost[data-over]:not([data-home]) .lost-pouch {
     translate: 0 100%;
     transition: translate 460ms cubic-bezier(0.55, 0, 0.85, 0.4);
   }
-  .page-carry.lost[data-over] .palm {
+  .page-carry.lost[data-over]:not([data-home]) .palm {
     opacity: 0;
     transition: opacity 500ms linear;
   }

@@ -42,5 +42,21 @@ export function showDealt() {
 }
 export const DEALT_READY_JS = `(${showDealt.toString()})()`;
 
+/** sessionStorage can throw with cookies blocked; treat that as "not opened". */
+export function readSessionOpened(): boolean {
+  try {
+    return sessionStorage.getItem("pack-opened") === "1";
+  } catch {
+    return false;
+  }
+}
+export function writeSessionOpened(): void {
+  try {
+    sessionStorage.setItem("pack-opened", "1");
+  } catch {
+    /* no storage: the next visit simply opens the pack again */
+  }
+}
+
 /** How they come up (`dealt-in` in globals.css), and the scene goes on with it. */
 export const DEALT_EASE = [0.16, 1, 0.3, 1] as const;
