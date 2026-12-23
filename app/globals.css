@@ -580,9 +580,11 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 .page-carry[data-over] {
   opacity: 0;
 }
-.page-carry :is(.bay-actions, .flight-tools, .flight-invitation),
-.page-carry.postcard[data-over] .page-bar > :last-child {
+.page-carry :is(.bay-actions, .flight-tools, .flight-invitation) {
   animation: page-carry-out 120ms ease-out forwards;
+}
+.page-carry.postcard[data-over] .page-bar .pack-tools > a {
+  animation: page-carry-out 80ms ease-out forwards;
 }
 @media (prefers-reduced-motion: no-preference) {
   .page-carry :is(.bay, .flight-print) {
@@ -658,6 +660,9 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   .page-carry:is(.sunset[data-lifted], .postcard[data-over]) .page-bar {
     visibility: hidden;
     transition: visibility 0s 260ms;
+  }
+  .page-carry.postcard[data-over] .page-bar {
+    transition-delay: 340ms;
   }
 }
 @keyframes page-carry-reel {
@@ -758,6 +763,20 @@ body:has(.page-carry) .pack-canvas {
 }
 body:has(.page-carry) .pack-status {
   animation-duration: 1ms;
+}
+/* The same words are not there twice (handOverLinks in cards-ahead.ts). */
+body:has(.page-carry.postcard .pack-links) .pack-status .pack-links {
+  visibility: hidden;
+}
+/* And what only the stage has comes once those have made room for it. */
+@media (prefers-reduced-motion: no-preference) {
+  body:has(.page-carry.postcard) .pack-status :is(.pack-pause, .pack-sound) {
+    transition: opacity 160ms ease-out;
+  }
+  body:has(.page-carry.postcard .pack-links) .pack-status :is(.pack-pause, .pack-sound) {
+    opacity: 0;
+    transition: none;
+  }
 }
 /* It stands in for the loader too, unless the cards take longer. */
 body:has(.page-carry:not([data-over])) .pack-dealing {
@@ -1496,6 +1515,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   margin-left: 8px;
   position: relative;
 }
+.pack-stage[data-drawing] .pack-sound:not(:only-child)::before {
+  opacity: 0;
+  transition: opacity 110ms ease-out;
+}
 .pack-tools .pack-sound:not(:only-child)::before {
   content: "";
   position: absolute;
@@ -1503,6 +1526,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   width: 1px;
   height: 16px;
   background: #d3d8d3;
+  transition: opacity 160ms 80ms ease-out;
 }
 .pack-copy {
   position: relative;

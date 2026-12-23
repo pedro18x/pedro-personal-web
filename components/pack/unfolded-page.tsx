@@ -1,6 +1,13 @@
 "use client";
 
-import { type CSSProperties, type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import {
+  type CSSProperties,
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { cards, type Card } from "@/lib/cards";
 import {
   educationEntries,
@@ -252,6 +259,9 @@ export function UnfoldedPage({
   // The next page is in: it starts at the top and its heading takes focus, as
   // after an unfold. One come back to stands where it was left, on the link
   // that was pressed there.
+  // Opened directly the bar's Back is simply there. It stays so on the way out,
+  // where `direct` is over: put in then, the fade in would take it away at once.
+  const [backFades] = useState(!direct);
   const shownRoute = useRef(route);
   useLayoutEffect(() => {
     if (shownRoute.current === route) return;
@@ -287,7 +297,7 @@ export function UnfoldedPage({
           <button
             type="button"
             onClick={onReturn}
-            className={`press pack-tool pack-back text-[#272a29]${direct ? "" : " pack-fade-in-place"}`}
+            className={`press pack-tool pack-back text-[#272a29]${backFades ? " pack-fade-in-place" : ""}`}
           >
             <ArrowLeft size={15} aria-hidden="true" />
             <span>

@@ -129,6 +129,26 @@ function towardStage(page: HTMLElement, copy: HTMLElement) {
   copy.dataset.home = "";
 }
 
+/**
+ * The drawing's bar has no sound button, so its links stand further right than
+ * the stage's. They go over to their places there, and are the stage's own
+ * from then on: until the copy's are gone those wait (.page-bar in globals.css).
+ */
+function handOverLinks(copy: HTMLElement) {
+  const links = copy.querySelector<HTMLElement>(".page-bar .pack-links");
+  const theirs = document.querySelector(".pack-status .pack-links");
+  if (!links || !theirs) return;
+  const over = theirs.getBoundingClientRect().left - links.getBoundingClientRect().left;
+  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (Math.abs(over) < 1) return;
+  if (still) return links.remove();
+  links.animate([{ transform: "none" }, { transform: `translateX(${over}px)` }], {
+    duration: 260,
+    easing: "cubic-bezier(0.3, 0, 0.2, 1)",
+    fill: "forwards",
+  }).onfinish = () => links.remove();
+}
+
 /** The page left behind holds this long at most for the stage: after that the loader shows. */
 const CARRY_MS = 12_000;
 
@@ -203,6 +223,7 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
     if ((early || moving) && performance.now() < until) return requestAnimationFrame(wait);
     requestAnimationFrame(() => {
       copy.dataset.over = "";
+      handOverLinks(copy);
       // The kite's print goes round with its card first (CarriedPrint).
       setTimeout(() => copy.remove(), early ? 280 : copy.classList.contains("sunset") ? 1600 : 600);
     });
