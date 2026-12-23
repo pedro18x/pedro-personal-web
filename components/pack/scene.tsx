@@ -64,18 +64,16 @@ import { deviceQuat, limitHeld, restHold, stepHold, turnHold } from "@/lib/pack/
 import {
   handParting,
   handPose,
-  handStepPx,
   oneCardHand,
   liftAlong,
   lowPowerDevice,
   packPose,
-  pose,
   recededPose,
   worldHeight,
-  worldPerPx,
   type Pose,
 } from "@/lib/pack/layout";
 import { pulledPoses, putsBack, pxAt, setsOffDown } from "@/lib/pack/pull-down";
+import { fanFrom, fanSpeed, placeFan, takeFan, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
 import { ensureSpin, packFacing, spinBy } from "@/lib/pack/spin";
@@ -1940,8 +1938,6 @@ function SceneContent({
     from: number;
     /** Where the finger has it now. */
     at: number;
-    /** What each card was off that fan by, eased out so the grab is never a jump. */
-    off: Pose[];
     t0: number;
     vx: number;
     lastX: number;
@@ -1951,16 +1947,13 @@ function SceneContent({
   const settleHand = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== "hand") return;
-    rig.cards.forEach((c, k) => {
-      gsap.to(c, {
-        ...handPose(vp.current, k, s.focus),
-        // Reduced motion shortens the settle, never cuts it.
-        duration: reducedMotion ? TIMING.reducedMotion : TIMING.gestureSettle,
-        ease: "power3.out",
-        overwrite: "auto",
-        onUpdate: invalidate,
-      });
+    turnFan(rig, () => vp.current, s.focus, {
+      // Reduced motion shortens the settle, never cuts it.
+      duration: reducedMotion ? TIMING.reducedMotion : TIMING.gestureSettle,
+      direct: reducedMotion,
+      onUpdate: invalidate,
     });
+    invalidate();
   }, [rig, reducedMotion, invalidate]);
   const hoverOwner = useCallback(
     (i: number | null, cap?: number) => {
@@ -2046,27 +2039,14 @@ function SceneContent({
           // it, and the leans, sizes and depths turn with it. Past either end
           // it still moves, but less the further it is pulled: a spring, not
           // a wall.
-          const stepPx = handStepPx(vp.current);
           if (!wasDragging) {
             // The finger takes the fan from wherever it is now (a step may
-            // still be landing): the fan's place is read off the focused
-            // card, and what is left over eases out under the finger.
-            rig.cards.forEach((c) => gsap.killTweensOf(c, "x,y,z,rz,s"));
-            const dxNow = rig.cards[s.focus].x / worldPerPx(vp.current);
-            const from = s.focus - Math.max(-1, Math.min(1, dxNow / stepPx));
+            // still be landing): what is left of that move eases out under it.
+            const from = rig.fan.at;
+            takeFan(rig, vp.current, from);
             swipe.current = {
               from,
               at: from,
-              off: rig.cards.map((c, k) => {
-                const p = handPose(vp.current, k, from);
-                return pose({
-                  x: c.x - p.x,
-                  y: c.y - p.y,
-                  z: c.z - p.z,
-                  rz: c.rz - p.rz,
-                  s: c.s - p.s,
-                });
-              }),
               t0: e.timeStamp,
               vx: 0,
               lastX: e.clientX,
@@ -2082,28 +2062,20 @@ function SceneContent({
             sw.lastT = e.timeStamp;
           }
           const last = rig.cards.length - 1;
-          // The first card goes with the finger; the ones after it take more
-          // of a pull, so an ordinary wide swipe brings the next card and not
-          // the one after.
-          const went = -gestureDelta(cg.g).dx / stepPx;
+          // The front card goes with the finger, then the next one comes in
+          // with it; the ones after take more of a pull.
+          const went = fanFrom(vp.current, sw.from, -gestureDelta(cg.g).dx) - sw.from;
           const extra = Math.max(0, Math.abs(went) - 1) * (1 - HAND.farther);
-          let at = sw.from + went - Math.sign(went) * extra;
+          let at = went + sw.from - Math.sign(went) * extra;
           const past = at < 0 ? -at : at > last ? at - last : 0;
           if (past > 0) {
             const give = HAND.overdrag * (1 - Math.exp(-past / HAND.overdrag));
             at = at < 0 ? -give : last + give;
           }
           sw.at = at;
-          const left = Math.exp(-(e.timeStamp - sw.t0) / HAND.grabEase);
-          rig.cards.forEach((c, k) => {
-            const p = handPose(vp.current, k, at);
-            const o = sw.off[k];
-            c.x = p.x + o.x * left;
-            c.y = p.y + o.y * left;
-            c.z = p.z + o.z * left;
-            c.rz = p.rz + o.rz * left;
-            c.s = p.s + o.s * left;
-          });
+          rig.fan.at = at;
+          rig.fan.left = Math.exp(-(e.timeStamp - sw.t0) / HAND.grabEase);
+          placeFan(rig, vp.current);
           invalidate();
         }
       }
@@ -2148,6 +2120,8 @@ function SceneContent({
           const brought = sw ? Math.round(sw.at) : s.focus;
           const stepped = (brought - s.focus) * delta > 0 ? brought : s.focus + delta;
           const target = Math.max(0, Math.min(last, stepped));
+          // The hand carries on at the speed the finger let go of it.
+          rig.fan.v = sw && !stale ? fanSpeed(vp.current, sw.at, -sw.vx * 1000) : 0;
           if ((far || flick) && Math.abs(dx) > Math.abs(dy) && target !== s.focus)
             dispatch({ type: "FOCUS", index: target, via: "gesture" });
           else settleHand();

@@ -138,6 +138,12 @@ export interface Rig {
   /** 0..1 strength of the sealed pack's resting sway (see IDLE). Boxed so GSAP can tween it. */
   idle: { v: number };
   cards: Pose[];
+  /**
+   * A phone's hand: its place in cards (a fraction mid-step), its speed in
+   * cards a second, and what each card is still off that place by, `left`
+   * (1 to 0) of it to go. See lib/pack/fan-turn.ts.
+   */
+  fan: { at: number; v: number; left: number; off: Pose[] };
   /** Temporary screen alignment with the HTML prints. The hand itself stays intact. */
   listFlight: {
     single: { index: number; pose: Pose } | null;
@@ -254,6 +260,7 @@ export function createRig(count: number): Rig {
     pouchOpacity: 1,
     idle: { v: 0 },
     cards: Array.from({ length: count }, () => pose()),
+    fan: { at: 2, v: 0, left: 0, off: [] },
     listFlight: null,
     shine: { value: -2 },
     flip: Array.from({ length: count }, () => ({ v: 0 })),

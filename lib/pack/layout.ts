@@ -101,6 +101,13 @@ const FAN = {
   behind: 0.93,
   /** World units each place sits further back. */
   depth: 0.9,
+  /**
+   * How far, in card widths, the card leaving the front and the one taking
+   * its place each draw aside half way through the step. They change depth
+   * there, side by side: over one another, the front card was replaced by
+   * the next in a single frame.
+   */
+  part: 0.41,
 };
 
 /**
@@ -419,15 +426,43 @@ const fanLean = (a: number): number => {
   return mix(FAN.lean[k], FAN.lean[k + 1], Math.min(1, a - k));
 };
 
-/**
- * CSS px a finger travels to bring the next card to the middle of a
- * one-card hand: what the focused card's top edge travels over that step. The fan
- * turns about its feet, so the top is the part that moves with the finger;
- * measured at the middle, an ordinary swipe would run through three cards.
- */
-export function handStepPx(vp: Viewport): number {
+/** World units a card `d` places from the focus draws aside: only the two changing places do. */
+const fanPart = (m: ReturnType<typeof metrics>, d: number): number => {
+  if (Math.abs(d) >= 1) return 0;
+  const wide = m.handCardPx * m.wpp * (CARD.width / CARD.height);
+  return Math.sign(d) * FAN.part * wide * Math.sin(Math.PI * d) ** 2;
+};
+
+/** CSS px the front card has gone sideways `t` of the way (0 to 1/2) to the next. */
+const fanGone = (vp: Viewport, t: number): number => {
   const m = metrics(vp);
-  return (FAN.pivot + 0.5) * m.handCardPx * Math.sin(deg(FAN.lean[1]));
+  const r = FAN.pivot * m.handCardPx;
+  return r * Math.sin(deg(fanLean(t))) + fanPart(m, t) / m.wpp;
+};
+
+/**
+ * The CSS px a finger travels to turn a one-card hand from its first card to
+ * `at` (cards, a fraction mid-step), so that the card it holds stays under it:
+ * the front card on its way out, then the next one on its way in.
+ */
+export function fanTravel(vp: Viewport, at: number): number {
+  const half = fanGone(vp, 0.5);
+  const whole = Math.floor(at);
+  const t = at - whole;
+  return whole * 2 * half + (t <= 0.5 ? fanGone(vp, t) : 2 * half - fanGone(vp, 1 - t));
+}
+
+/** The inverse of `fanTravel`: where the hand is once a finger has gone `px`. */
+export function fanAt(vp: Viewport, px: number): number {
+  const step = 2 * fanGone(vp, 0.5);
+  let low = Math.floor(px / step);
+  let high = low + 1;
+  for (let i = 0; i < 22; i++) {
+    const mid = (low + high) / 2;
+    if (fanTravel(vp, mid) < px) low = mid;
+    else high = mid;
+  }
+  return (low + high) / 2;
 }
 
 /** CSS px kept between the wide hand's outer cards and the screen's edge. */
@@ -454,7 +489,7 @@ export function handPose(vp: Viewport, i: number, focus: number): Pose {
     const extra = Math.max(0, vp.height - top - bottom - m.handCardPx);
     const centrePx = (top + vp.height - bottom) / 2 + Math.min(24, extra * 0.14);
     return pose({
-      x: r * Math.sin(lean),
+      x: r * Math.sin(lean) + fanPart(m, d),
       y: (vp.height / 2 - centrePx) * m.wpp - r * (1 - Math.cos(lean)),
       // The card's place in the set breaks the tie where two are level
       // (half way through a step), so they never share a plane.

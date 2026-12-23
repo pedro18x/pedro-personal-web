@@ -17,7 +17,10 @@ const clamp = (x: number, lo: number, hi: number) => (x < lo ? lo : x > hi ? hi 
  * ease-out but would kick that drag 29% past its hand.
  */
 const RELEASE_START = 1;
-export const releaseEase = (m0: number) => {
-  const m = clamp(m0 < 0 ? m0 : Math.max(m0, RELEASE_START), -1.28, 3);
+export const releaseEase = (m0: number) => settling(m0 < 0 ? m0 : Math.max(m0, RELEASE_START));
+
+/** The same landing from exactly the speed given, within the same bounds. */
+export const settling = (m0: number) => {
+  const m = clamp(m0, -1.28, 3);
   return (p: number) => m * (p * p * p - 2 * p * p + p) + p * p * (3 - 2 * p);
 };

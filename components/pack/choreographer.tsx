@@ -35,6 +35,7 @@ import {
 } from "@/lib/pack/entrance";
 import { COAST, coastHoldAt, openingAt, pullSeal, sealGrip, sealRelease } from "@/lib/pack/opening";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
+import { restFan, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import type { PackEvent, PackState } from "@/lib/pack/state";
 import { cards } from "@/lib/cards";
@@ -171,7 +172,7 @@ export function Choreographer({
     const timeline = tl.current;
     if (timeline?.parent && timeline.isActive()) return invalidate();
     // The hand's own moves (hover, a swipe's settle) run outside the timeline.
-    if ([...rig.cards, ...rig.lift].some((part) => gsap.isTweening(part))) invalidate();
+    if ([rig.fan, ...rig.cards, ...rig.lift].some((part) => gsap.isTweening(part))) invalidate();
   });
   const grip = useCoastHold(rig, state.phase === "opening" && !reducedMotion, tl);
   /** How long the opening scene's early settle runs on `tl` (0: none). */
@@ -1035,6 +1036,20 @@ export function Choreographer({
         if (fromInspect !== null) scorePutBack(timeline, landing);
         const pulled = fromInspect !== null && state.via === "gesture" ? rig.pulled : null;
         if (pulled) rig.pulled = null;
+        // From card to card, a phone's hand turns as one (lib/pack/fan-turn.ts).
+        const turning = from?.phase === "hand" && oneCardHand(vp);
+        if (turning) {
+          const way = Math.abs(state.focus - rig.fan.at);
+          const pace =
+            state.via === "gesture" ? TIMING.fanLand + TIMING.fanLandPer * way : TIMING.fanTurn;
+          const duration = reducedMotion || state.via === "keyboard" ? d(pace) : pace;
+          const onUpdate = invalidate;
+          const view = () => vpRef.current;
+          timeline.add(
+            turnFan(rig, view, state.focus, { duration, direct: reducedMotion, onUpdate }),
+            0,
+          );
+        } else restFan(rig, state.focus);
         rig.cards.forEach((c, i) => {
           const { z, ...target } = handPose(vp, i, state.focus);
           const returning = fromInspect === i;
@@ -1042,7 +1057,9 @@ export function Choreographer({
           // the returning one. They slide up around it as it turns face-up.
           const travel = fromInspect === null ? browse : returning ? EASE.travel : rejoin;
           const depth = fromInspect !== null ? landing : dur;
-          if (returning && pulled) {
+          if (turning) {
+            // The hand has it.
+          } else if (returning && pulled) {
             // Let go by a finger that pulled it down: it carries on the way it
             // was going for a moment, then comes up into the hand.
             const { y, ...rest } = target;
@@ -1052,7 +1069,7 @@ export function Choreographer({
             timeline.to(c, { y, duration: dur, ease }, 0);
           } else timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
           const depthEase = fromInspect === null ? browse : returning ? "sine.inOut" : EASE.out;
-          timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
+          if (!turning) timeline.to(c, { z, duration: depth, ease: depthEase }, 0);
           const turn = returning ? landing : dur;
           const ease = returning ? EASE.flip : EASE.inOut;
           timeline.to(rig.flip[i], { v: 0, duration: turn, ease }, 0);
@@ -1286,6 +1303,7 @@ export function Choreographer({
         break;
       }
       case "hand":
+        restFan(rig, state.focus);
         rig.cards.forEach((c, i) => set(c, handPose(vp, i, state.focus)));
         break;
       case "inspecting":

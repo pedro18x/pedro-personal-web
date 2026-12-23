@@ -493,6 +493,11 @@ export const TIMING = {
   /** A card losing hover sinks back faster than the next one rises (exits beat entrances). */
   hoverOut: 0.145,
   step: 0.285,
+  /** One arrow's turn of a phone's hand: the front card draws aside, goes behind, and the next comes in. */
+  fanTurn: 0.42,
+  /** A finger letting go of that hand: this long, and this much more per card still to go. */
+  fanLand: 0.2,
+  fanLandPer: 0.2,
   /** The chosen card flying into the camera until its paper is the page. */
   unfold: 0.5,
   /** Cap on any move a key started: keys should not wait on pointer-paced motion. */
@@ -616,7 +621,7 @@ export const HAND = {
   /** ...and with almost nothing left: the snap scales with the angle that remains. */
   flipSnapMin: 0.2,
   /** How far past either end a phone's fan can be pulled, in cards. */
-  overdrag: 0.5,
+  overdrag: 0.2,
   /** Beyond the next card, how much of the finger's travel the fan still takes. */
   farther: 0.4,
   /** Milliseconds for a fan caught mid-step to come under the finger. */
