@@ -310,26 +310,6 @@ function cutout(ctx: CanvasRenderingContext2D, a: ArtRect) {
   ctx.restore();
 }
 
-/** Repeating stripes inside a rect (etch lines), drawn with low alpha. */
-function stripes(
-  ctx: CanvasRenderingContext2D,
-  a: ArtRect,
-  angleDeg: number,
-  period: number,
-  width: number,
-  color: string,
-) {
-  ctx.save();
-  rrect(ctx, a.x, a.y, a.w, a.h, a.r);
-  ctx.clip();
-  ctx.translate(a.x + a.w / 2, a.y + a.h / 2);
-  ctx.rotate((angleDeg * Math.PI) / 180);
-  const span = Math.hypot(a.w, a.h);
-  ctx.fillStyle = color;
-  for (let t = -span; t < span; t += period) ctx.fillRect(-span, t, span * 2, width);
-  ctx.restore();
-}
-
 /** Card front. Texture size follows CARD.texturePxPerCm × dpr. */
 export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElement {
   const w = CARD.width * CARD.texturePxPerCm * dpr;
@@ -408,7 +388,6 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
 
   if (layout === "rare") {
     cutout(ctx, a);
-    stripes(ctx, a, 135, 9, 2, "rgba(255,255,255,0.11)");
     // Floating title plate over the art.
     rrect(ctx, 24, 24, 456, 54, 8);
     ctx.fillStyle = "rgba(247,248,243,0.94)";
@@ -465,8 +444,6 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
       ctx.stroke();
       rrect(ctx, 14.5, 14.5, DW - 29, DH - 29, 11.5);
       ctx.stroke();
-    } else {
-      stripes(ctx, a, 0, 4, 1, "rgba(255,255,255,0.12)");
     }
     const pad = full ? 28 : 24;
     // The Special Rare's plates are solid paper: the type never sits under foil.

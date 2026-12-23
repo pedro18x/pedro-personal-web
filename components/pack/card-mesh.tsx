@@ -200,10 +200,12 @@ function foilMaterial(card: Card): THREE.MeshPhysicalMaterial | null {
   if (layout === "common" || layout === "uncommon") return null;
   const full = layout === "full";
   const m = new THREE.MeshPhysicalMaterial({
-    color: full ? "#6e6e6e" : "#777777",
+    color: full ? "#6e6e6e" : "#686868",
     metalness: 1,
     roughness: full ? 0.1 : 0.16,
-    envMapIntensity: layout === "rare" ? 0.5 : full ? 0.7 : 0.6,
+    // Reaches only the Special Rare, which has a studio of its own. The others
+    // are lit by the scene's, and their strength is the film's colour.
+    envMapIntensity: 0.7,
     // The Special Rare's film turns in broad quiet bands; the others sparkle.
     iridescence: full ? 0.85 : 1,
     iridescenceIOR: 1.4,
