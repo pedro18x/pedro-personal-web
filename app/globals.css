@@ -1878,7 +1878,7 @@ html[data-pack-skip] .pack-dealing {
   }
   .letter textarea.field-input {
     grid-area: 2 / 1 / auto / -1;
-    min-height: 188px;
+    min-height: 128px;
     padding: 8px 0 34px;
   }
   .letter-row:has(textarea) .letter-error {
@@ -2044,10 +2044,7 @@ html[data-pack-skip] .pack-dealing {
   pointer-events: none;
   grid-area: 1 / 1 / 4 / 3;
   align-self: end;
-  display: flex;
-  align-items: end;
   aspect-ratio: 4.05;
-  padding-bottom: 16px;
   position: relative;
   overflow: clip;
 }
@@ -2059,8 +2056,8 @@ html[data-pack-skip] .pack-dealing {
   width: auto;
   max-width: none;
 }
-/* The plate spans both columns for its collector number. The illustration
-   itself belongs to the right column, including the pale edge of the ink. */
+/* The plate spans both columns, so the picture's pale edge can reach under
+   the words. The illustration itself belongs to the right column. */
 @media (min-width: 600px) {
   .paper-view img {
     width: 50%;
@@ -2070,8 +2067,11 @@ html[data-pack-skip] .pack-dealing {
     text-wrap: balance;
   }
 }
-.paper-view span {
-  position: relative;
+.paper-section {
+  font-size: 24px;
+  font-weight: 540;
+  line-height: 1.2;
+  letter-spacing: -0.035em;
 }
 /* The same picture on its way between the card and the page (page-picture.tsx). */
 .page-picture {
@@ -2137,7 +2137,7 @@ html[data-pack-skip] .pack-dealing {
   box-shadow: 0 5px 16px 3px #ffe67385;
 }
 @media (prefers-reduced-motion: no-preference) {
-  .paper-light a:is(:hover, :focus-visible) .paper-shade {
+  .paper-light:has(a:is(:hover, :focus-visible)) .paper-shade {
     animation: lamp-swing 1.25s ease-in-out;
   }
   .pack-page[data-presence="present"] .paper-view img:not([data-landed]) {

@@ -24,7 +24,7 @@ import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import type { DetailRoute } from "@/lib/pack/routes";
 import { GESTURE, TIMING } from "@/lib/pack/tunables";
 import { CopyButton, Identity } from "./collection-tools";
-import { ArrowDown, ArrowLeft } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 
 interface UnfoldedPageProps {
   card: Card;
@@ -54,8 +54,8 @@ const CONTACT_LABEL =
 
 const MONO_LABEL = "font-mono text-[12px] uppercase tracking-[0.1em] text-[#5f635e]";
 
-/** "Mar 2026 – Present" prints as "Mar 2026 · Present" on the page. */
-const period = (p: string) => p.replace(/\s[–-]\s/, " · ");
+/** "Mar 2026 – Present" reads "Mar 2026 to now", as on the cards. */
+const period = (p: string) => p.replace("Present", "now").split(/\s[–-]\s/);
 
 function Section({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -64,10 +64,10 @@ function Section({ label, children }: { label: string; children: React.ReactNode
       aria-label={label}
       className="border-t border-[#d6ddd4] pt-5"
     >
-      <h2 tabIndex={-1} className={`${MONO_LABEL} font-medium outline-none`}>
+      <h2 tabIndex={-1} className="paper-section outline-none">
         {label}
       </h2>
-      <div className="mt-6 flex flex-col gap-9">{children}</div>
+      <div className="mt-7 flex flex-col gap-9">{children}</div>
     </section>
   );
 }
@@ -100,7 +100,7 @@ function Linked({ text, link }: { text: string; link: TimelineEntry["link"] }) {
 const ENTRY_GRID = "grid gap-2 sm:grid-cols-[10.5rem_minmax(0,1fr)] sm:gap-6";
 
 function Entry({ entry }: { entry: TimelineEntry }) {
-  const [start, end] = period(entry.period).split(" · ");
+  const [start, end] = period(entry.period);
   return (
     <article className={ENTRY_GRID}>
       <Meta>
@@ -108,9 +108,9 @@ function Entry({ entry }: { entry: TimelineEntry }) {
           {start}
           {end && (
             <>
-              {" · "}
+              {" to "}
               {/* The current role reads in ink, the rest of the history in grey. */}
-              <span className={end === "Present" ? "text-[#272a29]" : undefined}>{end}</span>
+              <span className={end === "now" ? "text-[#272a29]" : undefined}>{end}</span>
             </>
           )}
         </span>
@@ -303,9 +303,6 @@ export function UnfoldedPage({
                   alt=""
                   fetchPriority="high"
                 />
-                <span className={MONO_LABEL}>
-                  {String(card.collectorNumber).padStart(2, "0")} / 05
-                </span>
               </div>
             </header>
 
@@ -313,13 +310,13 @@ export function UnfoldedPage({
             {route === "/work" && (
               <nav
                 aria-label="Work sections"
-                className="mt-1 flex flex-wrap gap-x-4 sm:mt-3 sm:gap-x-7"
+                className="mb-5 mt-4 flex flex-wrap gap-x-5 sm:mb-7 sm:mt-6 sm:gap-x-7"
               >
                 {["Experience", "Projects", "Education"].map((label) => (
                   <a
                     key={label}
                     href={`#work-${label.toLowerCase()}`}
-                    className="pack-text-action plain inline-flex min-h-11 items-center gap-1 text-[14px] font-medium text-[#272a29]"
+                    className="collection-link font-medium text-[#272a29]"
                     onClick={(event) => {
                       // Section shortcuts do not add a history entry between the page and its card.
                       event.preventDefault();
@@ -329,14 +326,14 @@ export function UnfoldedPage({
                     }}
                   >
                     {label}
-                    <ArrowDown size={13} aria-hidden="true" />
+                    <span aria-hidden="true"> ↓</span>
                   </a>
                 ))}
               </nav>
             )}
 
             {route === "/work" && (
-              <div className="mt-3 flex flex-col gap-12 sm:mt-5">
+              <div className="flex flex-col gap-12">
                 <Section label="Experience">
                   {workEntries.map((e) => (
                     <Entry key={`${e.org}-${e.period}`} entry={e} />
@@ -422,14 +419,14 @@ export function UnfoldedPage({
             back is the bar's, always on screen. */}
             {route === "/work" && (
               <p className="paper-light mt-14 border-t border-[#dfe3dd]">
+                <span className="paper-shade" aria-hidden="true" />
                 <a
                   href="/contact"
                   onClick={toContact}
-                  className="pack-text-action plain inline-flex min-h-11 items-center gap-1 text-[14px] font-medium text-[#272a29]"
+                  className="collection-link font-medium text-[#272a29]"
                 >
-                  <span className="paper-shade" aria-hidden="true" />
                   {CONTACT_LABEL}
-                  <span aria-hidden="true">{"\u00a0→"}</span>
+                  <span aria-hidden="true"> →</span>
                 </a>
               </p>
             )}
