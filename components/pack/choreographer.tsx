@@ -124,6 +124,28 @@ declare global {
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
 
+/**
+ * The ease of one coordinate of a card that also comes nearer, so that what the
+ * window shows of the move is `ease` and nothing else. Nearer is further from
+ * the window's middle too: cards coming up from its foot went down first.
+ * `near`: the depth's own ease, over the first `share` of the move.
+ */
+function asSeen(
+  [from, to]: [number, number],
+  [zFrom, zTo]: [number, number],
+  ease: (t: number) => number,
+  near: (t: number) => number,
+  share: number,
+) {
+  const depth = (z: number) => (CAMERA.distance - z) / CAMERA.distance;
+  const [a, b] = [from / depth(zFrom), to / depth(zTo)];
+  return (t: number) => {
+    if (t >= 1 || Math.abs(to - from) < 1e-4) return t;
+    const z = zFrom + (zTo - zFrom) * near(Math.min(1, t / share));
+    return ((a + (b - a) * ease(t)) * depth(z) - from) / (to - from);
+  };
+}
+
 /** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
 export function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
   const target = inspectPose(vp);
@@ -1416,6 +1438,14 @@ export function Choreographer({
             const ease = releaseEase(Math.abs(way) < 1e-3 ? 0 : (pulled.v * dur) / way);
             timeline.to(c, { ...rest, duration: dur, ease: EASE.out }, 0);
             timeline.to(c, { y, duration: dur, ease }, 0);
+          } else if (fromInspect !== null && !returning) {
+            const { x, y, ...rest } = target;
+            const [ease, near] = [gsap.parseEase(rejoin), gsap.parseEase(EASE.out)];
+            const seen = (a: number, b: number) =>
+              asSeen([a, b], [c.z, z], ease, near, TIMING.putBackContact);
+            timeline.to(c, { ...rest, duration: dur, ease: rejoin }, 0);
+            timeline.to(c, { x, duration: dur, ease: seen(c.x, x) }, 0);
+            timeline.to(c, { y, duration: dur, ease: seen(c.y, y) }, 0);
           } else timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
           const depthEase = fromInspect === null ? browse : returning ? "sine.inOut" : EASE.out;
           if (!turning && !running && !up)

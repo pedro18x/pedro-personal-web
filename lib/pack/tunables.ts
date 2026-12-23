@@ -727,8 +727,11 @@ export const EASE = {
   hover: (t: number) => 1 - (1 - t) ** 3 * (1 + 1.65 * t),
   /** An immediate lift, then acceleration across the gap and a soft landing. */
   travel: (t: number) => 1 - (1 - t) ** 3 * (1 + 2.4 * t),
-  /** Bring the wide hand up from below once its returning card is almost flat. */
-  rejoin: (t: number) => t ** 4 * (5 - 4 * t),
+  /**
+   * Bring the wide hand up from below once its returning card is almost flat.
+   * A tenth of the way at once: it answers the press with the card.
+   */
+  rejoin: (t: number) => 0.1 * (1 - (1 - t) ** 3) + 0.9 * t ** 4 * (5 - 4 * t),
   /** Build speed into the edge-on part of the turn and brake as the print comes into view. */
   // A quintic smoothstep with an early push. The extra term vanishes
   // through the second derivative at rest, avoiding a snap in the flex.
