@@ -1007,11 +1007,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   useEffect(() => {
     if (pageAhead) void loadUnfoldedPage().catch(() => {});
   }, [pageAhead]);
-  // The top bar leads to the pages from the sealed pack too: once that is at
-  // rest there is time for their code.
+  // The top bar leads to the pages from the sealed pack too: their code is
+  // there as soon as the pack is.
   useEffect(() => {
     if (state.phase !== "sealed") return;
-    const id = setTimeout(() => void loadUnfoldedPage().catch(() => {}), 1200);
+    const id = setTimeout(() => void loadUnfoldedPage().catch(() => {}), 120);
     return () => clearTimeout(id);
   }, [state.phase]);
 

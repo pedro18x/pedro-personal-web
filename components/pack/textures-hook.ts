@@ -14,7 +14,7 @@ import { readyScratch } from "./picture-wipe";
 import { coastUniforms } from "@/lib/pack/coast-wind";
 import {
   coastPicture,
-  fetchFirstReverse,
+  fetchAheadOfHand,
   fetchReverse,
   picture,
   requestCards,
@@ -530,7 +530,7 @@ export function usePackTextures(
       }
       setCardTex(cardsMade);
       invalidate();
-      if (linked < 0) return void fetchFirstReverse();
+      if (linked < 0) return void fetchAheadOfHand();
       const all = await Promise.all(first.posters);
       if (!alive) return;
       const own = cardsMade.posters[linked];

@@ -117,15 +117,17 @@ const sparing = () =>
   !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
 /**
- * The first card's reverse, the one most visitors turn over first, while the
- * pack is still sealed and the line is free. Laid down where it always was,
- * once the hand is still (Scene, `prepare`). Then the pictures the top bar's
- * pages open on, which a card turns into on its way there.
+ * While the pack is still sealed and the line is free: the two small pictures
+ * the top bar's pages open on, one press away from here. Then the first
+ * card's reverse, the one most visitors turn over first. Laid down where it
+ * always was, once the hand is still (Scene, `prepare`).
  */
-export async function fetchFirstReverse(): Promise<void> {
+export async function fetchAheadOfHand(): Promise<void> {
   if (sparing()) return;
+  await Promise.all(
+    [PAGE_PICTURE["/work"], PAGE_PICTURE["/contact"]].map(({ src }) => fetchAhead(src)),
+  );
   await fetchAhead(reversePicture(cards[0]));
-  for (const { src } of [PAGE_PICTURE["/work"], PAGE_PICTURE["/contact"]]) await fetchAhead(src);
 }
 
 let reverses: Promise<unknown> = Promise.resolve();
