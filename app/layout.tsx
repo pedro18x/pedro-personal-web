@@ -79,13 +79,14 @@ const person = {
 /**
  * Without JavaScript the home page reads as its plain list: the list is in
  * the HTML already (sr-only), while the sealed pack's poster and the controls
- * under it need the scene. Scoped to the poster's siblings, so only the home
- * page changes; /work and /contact render their own pages without it.
+ * under it need the scene, and so do the cards a link or an opened session
+ * starts on. Scoped to the poster's siblings, so only the home page changes;
+ * /work and /contact render their own pages without it.
  * Tailwind's sr-only clips with clip-path, so that is undone too.
  */
 const PLAIN_LIST_CSS =
-  ".pack-poster~[data-pack-list]{position:relative;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;color:#272a29;min-height:100svh}" +
-  ".pack-poster,.pack-poster~.pack-hud,.pack-poster~.pack-status{display:none}";
+  ".pack-poster~[data-pack-list]{position:relative;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;color:#272a29;min-height:100svh;visibility:visible}" +
+  ".pack-poster,.pack-poster~.pack-hud,.pack-poster~.pack-status,.pack-stage>.pack-dealing.pack-dealing,.pack-stage>.pack-dim{display:none}";
 const NO_SCRIPT_CSS = `${PLAIN_LIST_CSS}.pack-status,.pack-page button,.pack-page form{display:none}`;
 
 /**
@@ -153,8 +154,9 @@ const ARRIVING = `(function(){
  * Send, pressed before the form listens, would post the page to itself and
  * lose the message: the press is kept, and the form sends once it is ready.
  * A few seconds after everything else has loaded without them, the scripts
- * are not coming: the form gives Send back and says so, and a front page turns
- * into its plain list, instead of a pack nobody can open.
+ * are not coming: the form gives Send back and says so, a front page turns
+ * into its plain list, instead of a pack nobody can open, and the pack on the
+ * page for unknown addresses waits for its pictures no longer.
  */
 const EARLY = `(function(){
   var root=document.documentElement,lost=false;
@@ -176,6 +178,8 @@ const EARLY = `(function(){
     var plain=document.createElement("style");
     plain.id="plain-list";plain.textContent=${JSON.stringify(PLAIN_LIST_CSS)};
     document.head.appendChild(plain);
+    var pack=document.querySelector(".lost-pack");
+    if(pack)pack.setAttribute("data-ready","");
   },5000)});
 })()`;
 

@@ -6,7 +6,8 @@ import { cards } from "../cards";
  * Until then their pictures stand in for them, in the very places the scene
  * will have them: DealtCards has the markup, globals.css the places.
  *
- * `data-pack-skip` keeps the sealed pack's still away. `data-pack-deal` says
+ * `data-pack-skip` keeps the sealed pack's still away, and `data-pack-out` is
+ * the same as the page found it (towardCards sets the other). `data-pack-deal` says
  * what comes instead: a card's id, or "hand". Not over the list, which comes
  * back by itself. Before the first paint, in the layout.
  */
@@ -14,7 +15,7 @@ export const DEALT_JS =
   `try{(function(){var d=document.documentElement.dataset,q=location.search,` +
   `c=/[?&]card=(${cards.map((card) => card.id).join("|")})(&|$)/.exec(q),k=/[?&]return=kite/.test(q);` +
   `if(!c&&!k&&sessionStorage.getItem("pack-opened")!=="1")return;` +
-  `d.packSkip="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand"})()}catch(e){}`;
+  `d.packSkip=d.packOut="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand"})()}catch(e){}`;
 
 /**
  * They come up whole: once every one that shows is decoded, or 6 s after at

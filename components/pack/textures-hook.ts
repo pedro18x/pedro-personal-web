@@ -20,6 +20,7 @@ import {
   requestCards,
   requestFirstImages,
   reverseAsked,
+  reverseFirst,
   reversePicture,
 } from "@/lib/pack/first-images";
 import { lowPowerDevice, oneCardHand, portraitCoast, textureDpr } from "@/lib/pack/layout";
@@ -65,8 +66,8 @@ export interface CardTextures {
   artMasks: THREE.CanvasTexture[];
   fronts: THREE.CanvasTexture[];
   backs: THREE.CanvasTexture[];
-  /** Fetch and lay down the illustration, while the front is still showing. */
-  illustrate: (index: number) => void;
+  /** Fetch and lay down the illustration, while the front is still showing. The open card's comes before all others. */
+  illustrate: (index: number, open?: boolean) => void;
   /** Only fetch it, right behind the open card's. */
   expect: (index: number) => void;
   /** The pictures the pages open on, ready for a press in the top bar. */
@@ -381,11 +382,13 @@ export function usePackTextures(
         if (alive && img) await readyScratch(img);
       };
       const readyPages = () => void readyPage("/work").then(() => readyPage("/contact"));
-      const illustrate = (index: number) => {
-        if (requested.has(index)) return;
-        requested.add(index);
+      const illustrate = (index: number, open = false) => {
         const card = cards[index];
-        const coming = picture(reversePicture(card));
+        const asked = requested.has(index);
+        requested.add(index);
+        const coming = asked ? null : picture(reversePicture(card), open ? "high" : "auto");
+        if (open) reverseFirst(card);
+        if (!coming) return;
         reverseAsked(coming);
         const laid = coming.then(async (img) => {
           if (!alive || !img) return null;

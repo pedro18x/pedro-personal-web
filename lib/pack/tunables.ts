@@ -296,6 +296,8 @@ export const GESTURE = {
   dragThreshold: 8,
   /** Clicks within this window after a drag are ignored. */
   clickSuppressMs: 400,
+  /** A press on a card this soon (ms) after it was picked or turned is the second of a double: not a new one. */
+  againMs: 500,
   /** A finger resting this long (ms) on the calendar reads its days as it slides; sooner, it moves the card. */
   daysAfterMs: 220,
   /** Horizontal swipe distance (px) that changes hand focus on mobile. */

@@ -226,6 +226,9 @@ export function ContactForm() {
     morph,
   } = useMorphingText(phase === "sending" ? "Sending…" : "Send message");
   const statusM = useMorphedValue(status.text);
+  // The words are on their way: until the answer is there the sheet takes no
+  // others (they would go unseen, and then with the ones that were sent).
+  const away = phase === "sending" ? { readOnly: true, tabIndex: -1 } : {};
   // A press clears the last line, and the next one goes up only once the
   // hook has dropped it, however slow the page is: a fast answer never brings
   // the old line back. With nothing on screen it goes up at once.
@@ -501,6 +504,7 @@ export function ContactForm() {
               onBlur={(e) => handleBlur("name", e.currentTarget.value)}
               onChange={(e) => handleChange("name", e.currentTarget.value)}
               onKeyDown={focusNextOnEnter("email")}
+              {...away}
             />
           </ContactField>
           <ContactField
@@ -523,6 +527,7 @@ export function ContactForm() {
               onBlur={(e) => handleBlur("email", e.currentTarget.value)}
               onChange={(e) => handleChange("email", e.currentTarget.value)}
               onKeyDown={focusNextOnEnter("message")}
+              {...away}
             />
           </ContactField>
           <ContactField
@@ -548,6 +553,7 @@ export function ContactForm() {
                 followText(e.currentTarget);
                 handleChange("message", e.currentTarget.value);
               }}
+              {...away}
             />
           </ContactField>
         </div>

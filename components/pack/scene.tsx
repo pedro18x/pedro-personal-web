@@ -46,6 +46,7 @@ import {
 } from "@/lib/pack/gesture";
 import { drawAsStill, entranceZoom } from "@/lib/pack/entrance";
 import { buildStudioEnvironment } from "@/lib/pack/environment";
+import { afterOpenReverse } from "@/lib/pack/first-images";
 import { floatedFor } from "@/lib/pack/preroll";
 import {
   bendOf,
@@ -1330,6 +1331,14 @@ function SceneContent({
   const page = state.phase === "unfolded" ? state.index : -1;
   const garden =
     state.phase === "inspecting" && state.side === "back" && cards[state.index].id === "github";
+  // A page swapped in from another (Write to me, from /work) picks its card too.
+  const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
+  const inHand = state.phase === "inspecting";
+  // Before anything below asks for more: an open card's reverse goes first.
+  useEffect(() => {
+    if (picked >= 0) textures.cards?.illustrate(picked, inHand);
+  }, [picked, inHand, textures.cards]);
+
   useEffect(() => {
     const art = textures.cards;
     if (!art) return;
@@ -1387,10 +1396,13 @@ function SceneContent({
       };
     }
     // One draw for each new frame of the art: the open card's, or the strip's.
+    let gone = false;
     const play = () => {
       if (document.hidden) return rest();
       for (const loop of videos) if (loop !== own) loop.stop();
-      own?.start(invalidate);
+      void afterOpenReverse().then(() => {
+        if (!gone && !document.hidden) own?.start(invalidate);
+      });
       fan.start(() => {
         if (!own?.live) invalidate();
       });
@@ -1404,6 +1416,7 @@ function SceneContent({
     const home = as === "front" && at.v > 0 ? (back + land) * 1000 : 0;
     const id = home ? window.setTimeout(play, home) : play();
     return () => {
+      gone = true;
       if (id) clearTimeout(id);
       document.removeEventListener("visibilitychange", play);
     };
@@ -1420,12 +1433,6 @@ function SceneContent({
     rig,
   ]);
 
-  // A page swapped in from another (Write to me, from /work) picks its card too.
-  const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
-  useEffect(() => {
-    if (picked >= 0) textures.cards?.illustrate(picked);
-  }, [picked, textures.cards]);
-
   // Seen large without a playing loop (reduced motion, autoplay blocked
   // or a slow connection), sharpen only this card's small poster.
   useEffect(() => {
@@ -1436,9 +1443,11 @@ function SceneContent({
     const moving = () => loop.ready || (!reducedMotion && textures.cards!.fan.ready);
     if (!t || (t.image as HTMLImageElement).width > 420 || moving()) return;
     const img = new Image();
+    let gone = false;
     const timer = setTimeout(
-      () => {
-        if (moving()) return;
+      async () => {
+        await afterOpenReverse();
+        if (gone || moving()) return;
         img.onload = () => {
           if (moving()) return;
           t.dispose();
@@ -1452,6 +1461,7 @@ function SceneContent({
       reducedMotion || (!loop.video && typeof VideoDecoder === "undefined") ? 0 : 600,
     );
     return () => {
+      gone = true;
       clearTimeout(timer);
       img.onload = null;
     };
@@ -1526,8 +1536,16 @@ function SceneContent({
     days?: boolean;
     /** When the ray last met the card itself (see onCardMove). */
     met?: number;
+    /** The second press of a double: the card goes on turning under it, unless it is dragged. */
+    again?: boolean;
     downUv?: THREE.Vector2;
   } | null>(null);
+  /** When the open card last changed, or turned: a press right after it is the same press twice. */
+  const changedAt = useRef(-Infinity);
+  const openSide = state.phase === "inspecting" ? `${state.index}${state.side}` : "";
+  useLayoutEffect(() => {
+    if (openSide) changedAt.current = performance.now();
+  }, [openSide]);
   const suppressor = useRef(new ClickSuppressor()).current;
 
   /** Ends a capture on release, so fiber has nothing left to flush afterwards. */
@@ -1546,12 +1564,22 @@ function SceneContent({
     rig.cardTilt[i].tx = -deg(by) * y;
   };
 
+  /** The open card's reverse faces the visitor: nothing printed on it answers before that. */
+  const reads = (i: number) => {
+    const s = stateRef.current;
+    return (
+      s.phase === "inspecting" &&
+      s.index === i &&
+      s.side === "back" &&
+      Math.cos(rig.flip[i].v * Math.PI) * Math.cos(rig.grab[i].v) < -0.9
+    );
+  };
+
   /* ---------- The printed action on the reverse is a real link ---------- */
   // The action's paper plate in texture UV (see drawBackScene), with a little
   // slack around it.
   const overReverseAction = (i: number, e: ThreeEvent<PointerEvent>): boolean => {
-    const s = stateRef.current;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back" || !e.uv) return false;
+    if (!reads(i) || !e.uv) return false;
     if (!cards[i].primaryAction) return false;
     const u = e.uv.x;
     const v = e.uv.y;
@@ -1585,8 +1613,7 @@ function SceneContent({
   );
   /** The linked row of the reverse under the pointer; a finger gets more slack. */
   const rowUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back" || !e.uv) return null;
+    if (!reads(i) || !e.uv) return null;
     const slack = e.pointerType === "touch" ? 0.02 : 0.012;
     return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, slack);
   };
@@ -1614,9 +1641,7 @@ function SceneContent({
 
   /* ---------- The printed calendar: a day under the pointer ---------- */
   const calendarAt = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
-    if (i !== GITHUB_INDEX || !github || !e.uv) return null;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back") return null;
+    if (i !== GITHUB_INDEX || !github || !e.uv || !reads(i)) return null;
     const layout = calendarLayouts.get(`github:${calendarRangeRef.current}`);
     return layout ? calendarCellAt(layout, e.uv.x, e.uv.y) : null;
   };
@@ -1624,19 +1649,15 @@ function SceneContent({
   useEffect(() => () => clearTimeout(kiteTimer.current), []);
   /** The kite's sky under a point of the Interests reverse; null over its text and with reduced motion. */
   const skyUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
     if (i !== INTERESTS_INDEX || reducedMotion || !rig.kite.flight || !e.uv) return null;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back") return null;
+    if (!reads(i)) return null;
     return skyAt(e.uv.x, e.uv.y);
   };
   const detailUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
     return (
       !reducedMotion &&
       textures.cards?.backs[i].userData.hasScene &&
-      s.phase === "inspecting" &&
-      s.side === "back" &&
-      s.index === i &&
+      reads(i) &&
       e.uv &&
       onDetail(cards[i].id, e.uv.x, e.uv.y)
     );
@@ -2508,14 +2529,19 @@ function SceneContent({
    * turn settles to a whole number of full turns (so the print is never
    * upside down); the vertical turn settles to the nearest face of the
    * right parity, so a card tipped over past its edge lands on its back.
+   * `on`: the card was only caught as it turned, and goes on to where it was going.
    */
   const settleCard = useCallback(
-    (i: number, velocity: number, velocityX: number) => {
+    (i: number, velocity: number, velocityX: number, on = false) => {
       const f = rig.flip[i];
       const g = rig.grab[i];
       const projF = f.v + velocity * HAND.flipMomentum;
       const projX = g.v + velocityX * HAND.flipMomentum;
-      const front = Math.cos(projX) * Math.cos(projF * Math.PI) > 0;
+      const s = stateRef.current;
+      const front =
+        on && s.phase === "inspecting" && s.index === i
+          ? s.side === "front"
+          : Math.cos(projX) * Math.cos(projF * Math.PI) > 0;
       const targetX = Math.round(projX / (2 * Math.PI)) * 2 * Math.PI;
       let targetF = Math.round(projF);
       const isOdd = (n: number) => ((n % 2) + 2) % 2 === 1;
@@ -2683,12 +2709,15 @@ function SceneContent({
       capture(e);
       // A press on a calendar day belongs to the calendar until it sets off.
       const onCalendar = !!calendarAt(i, e);
+      const again = e.timeStamp - changedAt.current < GESTURE.againMs;
       cardGesture.current = {
         g: beginGesture(e.pointerId, e.clientX, e.clientY, e.timeStamp),
         index: i,
         calendar: onCalendar,
+        again,
         downUv: e.uv,
       };
+      if (again) return;
       if (stateRef.current.phase === "inspecting" && !onCalendar) {
         startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
         if (e.pointerType !== "touch") setCursor("grabbing");
@@ -2719,6 +2748,12 @@ function SceneContent({
       if (cg && !cg.hand && cg.index === i && cg.g.pointerId === e.pointerId) {
         cg.g = moveGesture(cg.g, e.clientX, e.clientY, e.timeStamp);
         if (cg.preview) return;
+        if (cg.again) {
+          if (!cg.g.dragging) return;
+          cg.again = false;
+          startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
+          if (e.pointerType !== "touch") setCursor("grabbing");
+        }
         if (cg.calendar) {
           // A swipe that starts on the calendar moves the card, as anywhere
           // else on it. A finger that rests there first reads the days as it
@@ -2846,6 +2881,8 @@ function SceneContent({
           dispatch({ type: "PICK", index: i, side: s.side });
         return;
       }
+      // The second press of a double asks for nothing: the first one is being answered.
+      if (cg.again && !g.dragging) return;
       const fd = flipDrag.current;
       flipDrag.current = null;
       // After the turn is known: a line that goes with it does not come back to go.
@@ -2888,6 +2925,9 @@ function SceneContent({
         return;
       }
       if (s.phase === "inspecting" && s.index === i) {
+        // Caught as it turned and let go where it was: it goes on turning.
+        if (Math.sin(rig.flip[i].v * Math.PI) ** 2 + Math.sin(rig.grab[i].v) ** 2 > 1e-6)
+          settleCard(i, 0, 0, true);
         // A tap on a calendar day shows that day; a touch tap elsewhere while a
         // day is shown only dismisses it; the printed action follows its link;
         // anywhere else turns the card.

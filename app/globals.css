@@ -1622,9 +1622,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   width: 44px;
   padding: 0;
 }
-/* Inside its box: the address ends where the box starts. */
+/* Close around the mark: the address ends where the box starts. */
 .pack-copy:focus-visible {
-  outline-offset: -2px;
+  outline-offset: -8px;
+  border-radius: 14px;
 }
 .pack-copy .check-draw {
   color: #272a29;
@@ -2479,6 +2480,9 @@ form[data-due] [type="submit"] {
   isolation: isolate;
   --sheet-lift: 0 0 0 1px #18212112, 0 1px 2px #1821170f, -7px 14px 28px -14px #1821172e;
 }
+form[data-busy] .letter-pad {
+  pointer-events: none;
+}
 .letter-pad::before {
   content: "";
   position: absolute;
@@ -3085,6 +3089,12 @@ form[data-due] [type="submit"] {
   text-align: right;
   color: #626963;
   letter-spacing: 0.1em;
+}
+/* Behind the pack it is not there: Tab would walk through links nobody sees. */
+@media (scripting: enabled) {
+  .sr-only:where([data-pack-list]) {
+    visibility: hidden;
+  }
 }
 .collection-entry {
   --print-width: 126px;

@@ -11,21 +11,22 @@ export type Step = "card" | "joined" | "drawing";
 /**
  * The marks on a history entry: the steps it shows, and the list's. View as a
  * list adds an entry on the same URL; packListY is the scroll the list was
- * left at when a card or a link in it opened.
+ * left at when a card or a link in it opened, packListTo that link's address.
  */
 interface StageEntry {
   packList?: boolean;
   packPick?: boolean;
   packListY?: number;
+  packListTo?: string;
   packSteps?: Step[];
 }
 export const stageEntry = (): StageEntry => (window.history.state as StageEntry | null) ?? {};
 
 /** The marks to keep when the entry's URL is rewritten (Next adds its own keys back). */
 const keptMarks = (): StageEntry => {
-  const { packList, packListY, packPick, packSteps } = stageEntry();
+  const { packList, packListY, packListTo, packPick, packSteps } = stageEntry();
   return {
-    ...(packPick ? { packPick, packListY } : packList && { packList, packListY }),
+    ...(packPick ? { packPick, packListY } : packList && { packList, packListY, packListTo }),
     ...(packSteps && { packSteps }),
   };
 };

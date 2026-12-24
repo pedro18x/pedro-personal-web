@@ -50,6 +50,26 @@ const image = (src: string, priority: "high" | "low" | "auto", older?: string) =
     img.src = src;
   });
 
+/** Pictures the first cards do not wait for, on their way: each by its address. */
+const coming = new Map<string, { img: HTMLImageElement; here: Promise<Picture> }>();
+/** The open card's reverse while it is on its way, with the line to itself. */
+let openReverse: Promise<void> | null = null;
+const laterImage = (src: string, priority: "high" | "low" | "auto") => {
+  const img = new Image();
+  const here = new Promise<Picture>((resolve) => {
+    const done = (picture: Picture) => {
+      coming.delete(src);
+      resolve(picture);
+    };
+    img.onload = () => done(img);
+    img.onerror = () => done(null);
+  });
+  img.fetchPriority = priority;
+  coming.set(src, { img, here });
+  if (!openReverse || priority === "high") img.src = src;
+  return here;
+};
+
 const within = (ms: number, picture: Promise<Picture>) =>
   new Promise<Picture>((resolve) => {
     const deadline = setTimeout(() => resolve(null), ms);
@@ -62,15 +82,15 @@ const within = (ms: number, picture: Promise<Picture>) =>
 /** Pictures asked for before the scene that lays them down is there. */
 const ahead = new Map<string, Promise<Picture>>();
 const fetchAhead = (src: string, priority: "high" | "low" = "low") => {
-  const coming = ahead.get(src) ?? image(src, priority);
-  ahead.set(src, coming);
-  return coming;
+  const asked = ahead.get(src) ?? laterImage(src, priority);
+  ahead.set(src, asked);
+  return asked;
 };
 /** A picture for the scene: the one already on its way, or a request of its own. */
-export function picture(src: string): Promise<Picture> {
-  const coming = ahead.get(src);
+export function picture(src: string, priority: "high" | "auto" = "auto"): Promise<Picture> {
+  const asked = ahead.get(src);
   ahead.delete(src);
-  return coming ?? image(src, "auto");
+  return asked ?? laterImage(src, priority);
 }
 
 const small = () => (textureDpr() <= 1.5 ? "-m" : "");
@@ -122,6 +142,28 @@ export async function afterReverses(): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve));
   await reverses;
 }
+
+/**
+ * A card is picked up and its reverse is not here yet: it is a press away from
+ * being read, so it goes before everything that is only for later. What is
+ * already on its way lets go of the line, and is asked for again after it.
+ */
+export function reverseFirst(card: (typeof cards)[number]): void {
+  const src = reversePicture(card);
+  const own = coming.get(src);
+  if (!own) return;
+  if (!own.img.hasAttribute("src")) own.img.src = src;
+  for (const [other, { img }] of coming) if (other !== src) img.removeAttribute("src");
+  const mine: Promise<void> = within(GIVE_UP_MS, own.here).then(() => {
+    // Another card was picked up meanwhile: that one's has the line now.
+    if (openReverse !== mine) return;
+    openReverse = null;
+    for (const [other, { img }] of coming) if (!img.hasAttribute("src")) img.src = other;
+  });
+  openReverse = mine;
+}
+/** Resolves once the open card's reverse is here: at once, where it was already. */
+export const afterOpenReverse = (): Promise<void> => openReverse ?? Promise.resolve();
 
 let pending: Promise<FirstImages> | null = null;
 

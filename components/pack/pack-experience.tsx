@@ -9,6 +9,7 @@ import {
 } from "@/lib/pack/dealt";
 import { usePathname } from "next/navigation";
 import {
+  Fragment,
   memo,
   type ComponentProps,
   type CSSProperties,
@@ -52,7 +53,7 @@ import {
 import { useMorphedValue } from "@/components/use-morphing-text";
 import { giveFocus, onKeyboard } from "@/lib/give-focus";
 import { toTop } from "@/lib/page-top";
-import { requestFirstImages } from "@/lib/pack/first-images";
+import { afterReverses, requestFirstImages } from "@/lib/pack/first-images";
 import {
   CSS_EASE_STRONG,
   ONE_CARD_QUERY,
@@ -201,23 +202,35 @@ const UNDER = "pack-under";
 function leaveUnder(e: React.MouseEvent) {
   // A new tab or window has nothing under it.
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-  noteList();
+  noteList(null);
   try {
     sessionStorage.setItem(UNDER, "1");
   } catch {}
 }
-/** Where the list stands goes on its entry, and a step before it may have left the scroll to the site. */
-function noteList() {
+/**
+ * Where the list stands goes on its entry, with the link in it that was pressed
+ * (null: another one), and a step before it may have left the scroll to the site.
+ */
+function noteList(link?: string | null) {
   if (!stageEntry().packList) return;
   window.history.scrollRestoration = "auto";
-  window.history.replaceState({ ...stageEntry(), packListY: window.scrollY }, "");
+  const to = link === undefined ? stageEntry().packListTo : link;
+  window.history.replaceState(
+    { ...stageEntry(), packListY: window.scrollY, packListTo: to ?? undefined },
+    "",
+  );
 }
 function takeUnder() {
   try {
     if (!sessionStorage.getItem(UNDER)) return;
     sessionStorage.removeItem(UNDER);
     window.history.replaceState({ ...window.history.state, packUnder: true }, "");
-  } catch {}
+  } catch {
+    return;
+  }
+  // Its heading takes the focus, as over the stage: unless Tab has set off already.
+  if (document.activeElement === document.body)
+    giveFocus(document.querySelector<HTMLElement>(".pack-page h1"));
 }
 
 /** How many pages lie on the stage's own entry: Write to me, opened from Work, is the second. */
@@ -1274,7 +1287,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     listWasOpen.current = listOpen;
     if (listOpen) {
       const print = listPick === null ? null : miniatures.current[listPick];
-      giveFocus(print ?? listHeading.current);
+      // Back from a page: on the link that led there.
+      const { packListTo } = stageEntry();
+      const link = packListTo && listLanded.current;
+      giveFocus(
+        print ??
+          (link
+            ? listSection.current?.querySelector<HTMLElement>(`a[href="${packListTo}"]`)
+            : null) ??
+          listHeading.current,
+      );
       const y = listReturnY.current;
       listReturnY.current = null;
       if (y !== null) window.scrollTo({ top: y, behavior: "instant" });
@@ -1673,10 +1695,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   useEffect(() => {
     if (!canDraw || fromList || Postcard) return;
     preparePostcard();
-    for (const file of ["kite/gulls", "kite/bay-over", "backs/kite-lit"]) {
-      const image = new Image();
-      image.src = `/${file}.webp`;
-    }
+    // The reverse that is being read has the line first.
+    void afterReverses().then(() => {
+      for (const file of ["kite/gulls", "kite/bay-over", "backs/kite-lit"]) {
+        const image = new Image();
+        image.src = `/${file}.webp`;
+      }
+    });
   }, [canDraw, fromList, preparePostcard, Postcard]);
   // In the list, once its link is in sight.
   useEffect(() => {
@@ -3121,7 +3146,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           }
           // A link here opens another page: Back from it finds the list where
           // it was left (see the mount effect).
-          if (link) noteList();
+          if (link) noteList(link.target ? undefined : link.getAttribute("href"));
         }}
         className={
           listDrawn
@@ -3191,7 +3216,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            {whole(row.title)}
+                            {/* A repository's name parts after its owner, never at a hyphen. */}
+                            {row.title.match(/[^/]+\/?/g)!.map((part) => (
+                              <Fragment key={part}>
+                                <span className="whitespace-nowrap">{part}</span>
+                                <wbr />
+                              </Fragment>
+                            ))}
                             <span aria-hidden="true"> ↗</span>
                             <span className="sr-only"> (opens in a new tab)</span>
                           </a>

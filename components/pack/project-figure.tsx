@@ -133,12 +133,13 @@ const RULING = [
 /**
  * Which sentences cannot both be true, when each pair is found, and how far
  * out its tie runs. The marker crosses the first sentence, follows the tie
- * round, and comes back over the second.
+ * round, and comes back over the second. The last is done while the picture
+ * still has a fifth of its way to go: with the whole project in the window.
  */
 const PAIRS = [
-  { a: 1, b: 4, ink: "sun", from: 0.24, out: 34 },
-  { a: 2, b: 5, ink: "sea", from: 0.46, out: 60 },
-  { a: 0, b: 6, ink: "coral", from: 0.68, out: 88 },
+  { a: 1, b: 4, ink: "sun", from: 0.2, out: 34 },
+  { a: 2, b: 5, ink: "sea", from: 0.38, out: 60 },
+  { a: 0, b: 6, ink: "coral", from: 0.56, out: 88 },
 ] as const;
 
 const pairOf = (row: number) => PAIRS.findIndex((p) => p.a === row || p.b === row);

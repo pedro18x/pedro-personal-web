@@ -19,8 +19,8 @@ export function LostBack() {
         Back
         <span className="max-sm:sr-only">
           {" to the "}
-          <span className="hidden [html[data-pack-skip]_&]:inline">cards</span>
-          <span className="[html[data-pack-skip]_&]:hidden">pack</span>
+          <span className="hidden [html[data-pack-out]_&]:inline">cards</span>
+          <span className="[html[data-pack-out]_&]:hidden">pack</span>
         </span>
       </span>
     </Link>

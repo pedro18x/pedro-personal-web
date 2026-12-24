@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { ArrowLeft, PenLine, Play, RotateCcw, SkipForward, Undo2 } from "lucide-react";
+import { ArrowLeft, PenLine, Play, SkipForward, Undo2 } from "lucide-react";
 import { PageLinks } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
 import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
@@ -332,13 +332,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
                   aria-label={playing ? "Skip" : "Replay"}
                   onClick={() => setPlaying(!playing)}
                 >
-                  {playing ? (
-                    <SkipForward size={15} aria-hidden />
-                  ) : inline ? (
-                    <Play size={15} aria-hidden />
-                  ) : (
-                    <RotateCcw size={15} aria-hidden />
-                  )}
+                  {playing ? <SkipForward size={15} aria-hidden /> : <Play size={15} aria-hidden />}
                   <span className="pack-swap" aria-hidden="true">
                     <span data-shown={playing ? "0" : "1"}>Replay</span>
                     <span data-shown={playing ? "1" : "0"}>Skip</span>

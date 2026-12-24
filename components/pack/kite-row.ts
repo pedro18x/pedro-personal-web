@@ -27,7 +27,9 @@ export function openKiteRow(table: HTMLElement, link: KiteLink, empty: () => boo
     below.push(next as HTMLElement);
 
   const came = window.scrollY;
-  const extra = table.offsetHeight - link.height;
+  // What the row gains by it, which is a little more than the paper's own height
+  // over the link's: the line the link stands in goes too.
+  const extra = row.offsetHeight - link.row;
   const box = table.getBoundingClientRect();
   const sheet = svg.getBoundingClientRect();
   const need = Math.min(Math.max(0, box.bottom - innerHeight), sheet.top - TOP);

@@ -33,5 +33,5 @@ export function settleLines(list: HTMLElement | null) {
 export const tied = (text: string) =>
   text.split(/((?:[^ \u00A0]+\u00A0)+[^ \u00A0]+)/).map((part) => part.replace(/\u00A0/g, " "));
 
-/** "open-source" and a repository's name do not part at their hyphens. */
+/** "open-source" does not part at its hyphen. */
 export const whole = (text: string) => text.replace(/(\w)-(?=\w)/g, "$1-\u2060");
