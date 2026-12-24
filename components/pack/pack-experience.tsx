@@ -2643,6 +2643,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 rig={rig}
                 reducedMotion={reducedMotion}
                 covered={listOpen || (inCard && !!Postcard) || buried}
+                underPage={settled}
                 artPaused={artPaused}
                 calendar={calendar}
                 calendarRange={calendarRange}

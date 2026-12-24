@@ -145,6 +145,8 @@ export interface SceneProps {
   artPaused: boolean;
   /** The text collection covers the scene without changing its phase. */
   covered: boolean;
+  /** A page lies over the scene, and has settled there: nothing under it moves. */
+  underPage: boolean;
   /** The calendar day currently shown (owned by the HTML layer). Weeks are columns of the shown range. */
   calendar: CalendarCell | null;
   /** Which half year the On GitHub reverse prints (owned by the HTML layer). */
@@ -883,7 +885,9 @@ function FrameDriver({
         paper.reveal(print);
       }
     }
-    if (moving) invalidate();
+    // A card held under a page still turns with the phone, and bends as it
+    // turns: neither may keep a stage drawing that nobody can see.
+    if (moving && (!hidden || flight)) invalidate();
   });
   return null;
 }
@@ -1113,6 +1117,7 @@ function SceneContent({
   rig,
   reducedMotion,
   covered,
+  underPage,
   artPaused,
   github,
   calendar,
@@ -3114,7 +3119,7 @@ function SceneContent({
         rig={rig}
         bodies={bodies}
         reducedMotion={reducedMotion}
-        covered={covered}
+        covered={covered || underPage}
         paused={artPaused}
       />
       <CalendarDriver rig={rig} cell={calendar} range={calendarRange} tooltip={tooltipRef} />
@@ -3147,7 +3152,7 @@ function SceneContent({
             detail={state.phase === "inspecting" && state.index === i ? printDetail : null}
             backRange={card.id === "github" ? calendarRange : 0}
             reducedMotion={reducedMotion}
-            covered={covered}
+            covered={covered || underPage}
             paused={artPaused}
             env={card.rarity === "special" ? (studios.special ?? studios.pouch) : null}
             body={bodies[i]}

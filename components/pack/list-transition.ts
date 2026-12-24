@@ -104,14 +104,17 @@ export function dealList(
       { opacity: 1 },
     ]);
   });
-  // The cards' own shadows go with them. On return the renderer gets a frame
-  // to place the meshes before they show.
-  run(canvas, [
+  // The cards' own shadows go with them. On the way back nothing of them shows
+  // until the renderer has laid them on their rows: what it drew last is the
+  // whole hand, from before the list.
+  const back = leaving && start >= AWAY * duration;
+  const stage = run(canvas, [
     { opacity: 1 },
     { opacity: 1, offset: UNDER },
-    { opacity: 0, offset: OFF },
+    { opacity: 0, offset: back ? AWAY : OFF },
     { opacity: 0 },
   ]);
+  if (back) stage.pause();
 
   const progress = () => Number(clock.currentTime) / duration;
   // A visitor can start scrolling before the last print has settled.
@@ -130,6 +133,10 @@ export function dealList(
     restZ: -0.78 * packPose(viewport).s,
     scrollY,
     follow(i, at, scale, turn) {
+      if (back && stage.playState === "paused") {
+        stage.currentTime = clock.currentTime;
+        stage.play();
+      }
       if ((single && single.index !== i) || progress() < UNDER - 0.12) return;
       const near = 1 / (1 - at.z / CAMERA.distance);
       const to = targets[i];
