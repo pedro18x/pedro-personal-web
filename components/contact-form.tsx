@@ -266,6 +266,17 @@ export function ContactForm() {
     if (message) growField(message);
   }, []);
 
+  // A press on Send from before the form listened was kept (EARLY in the root
+  // layout): it counts now.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    form.dataset.ready = "";
+    if (form.dataset.due === undefined) return;
+    delete form.dataset.due;
+    form.requestSubmit();
+  }, []);
+
   // Turned on its side, a phone gives the same text fewer lines.
   useEffect(() => {
     let width = window.innerWidth;
@@ -437,6 +448,7 @@ export function ContactForm() {
       onInput={(e) => setDirty(saveDraft(e.currentTarget))}
       onFocus={loadPlane}
       noValidate
+      suppressHydrationWarning
       data-dirty={dirty ? "" : undefined}
       data-busy={phase === "sending" ? "" : undefined}
       className="flex flex-col gap-5 sm:gap-7"

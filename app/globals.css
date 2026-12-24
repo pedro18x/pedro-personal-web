@@ -2316,6 +2316,10 @@ html[data-arriving] .project-figure img {
       translateY(calc(var(--up) * -23cqw - var(--near) * 4cqw));
   }
 }
+/* Send was pressed before the form could answer: the press is kept. */
+form[data-due] [type="submit"] {
+  opacity: 0.6;
+}
 /* The contact form is one sheet of paper, written straight on, with another
    under it: the top one is what folds into the plane (lib/pack/message-plane.ts). */
 .letter-pad {

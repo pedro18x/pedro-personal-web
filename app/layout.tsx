@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
+import { Alive } from "@/components/alive";
 import { site } from "@/lib/content";
 import { DEALT_JS } from "@/lib/pack/dealt";
 import { shareMetadata } from "@/lib/share";
@@ -81,9 +82,10 @@ const person = {
  * page changes; /work and /contact render their own pages without it.
  * Tailwind's sr-only clips with clip-path, so that is undone too.
  */
-const NO_SCRIPT_CSS =
+const PLAIN_LIST_CSS =
   ".pack-poster~[data-pack-list]{position:relative;width:auto;height:auto;margin:0;padding:0;overflow:visible;clip:auto;clip-path:none;white-space:normal;color:#272a29;min-height:100svh}" +
-  ".pack-poster,.pack-poster~.pack-hud,.pack-status,.pack-page button,.pack-page form{display:none}";
+  ".pack-poster,.pack-poster~.pack-hud,.pack-poster~.pack-status{display:none}";
+const NO_SCRIPT_CSS = `${PLAIN_LIST_CSS}.pack-status,.pack-page button,.pack-page form{display:none}`;
 
 /**
  * A page that loads whole (Work from the list, a card from the page for
@@ -141,6 +143,28 @@ const ARRIVING = `(function(){
   addEventListener("load",function(){(window.requestIdleCallback||setTimeout)(done,window.requestIdleCallback?{timeout:1000}:200)});
 })()`;
 
+/**
+ * Until the page is alive (Alive below), and for when it never is.
+ *
+ * Send, pressed before the form listens, would post the page to itself and
+ * lose the message: the press is kept, and the form sends once it is ready.
+ * A front page whose scripts never came turns into its plain list a few
+ * seconds after everything else has loaded, instead of a pack nobody can open.
+ */
+const EARLY = `(function(){
+  var root=document.documentElement;
+  addEventListener("submit",function(e){
+    if(e.target.hasAttribute("data-ready"))return;
+    e.preventDefault();e.target.setAttribute("data-due","");
+  },true);
+  addEventListener("load",function(){setTimeout(function(){
+    if(root.dataset.alive)return;
+    var plain=document.createElement("style");
+    plain.id="plain-list";plain.textContent=${JSON.stringify(PLAIN_LIST_CSS)};
+    document.head.appendChild(plain);
+  },5000)});
+})()`;
+
 /** The app's root layout: every page renders inside it. */
 export default function RootLayout({
   children,
@@ -161,6 +185,7 @@ export default function RootLayout({
         </noscript>
         <script dangerouslySetInnerHTML={{ __html: PAGE_TURN }} />
         <script dangerouslySetInnerHTML={{ __html: ARRIVING }} />
+        <script dangerouslySetInnerHTML={{ __html: EARLY }} />
         {/* Before the first paint: a direct card link or an already opened
             session must not show the sealed pack's poster at all. */}
         <script dangerouslySetInnerHTML={{ __html: DEALT_JS }} />
@@ -169,6 +194,7 @@ export default function RootLayout({
           dangerouslySetInnerHTML={{ __html: JSON.stringify(person).replace(/</g, "\\u003c") }}
         />
         {children}
+        <Alive />
       </body>
     </html>
   );
