@@ -426,6 +426,13 @@ html[data-pack-deal] .pack-dealing {
   /* Paused under the window's edge until every picture is there. */
   animation: dealt-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both paused;
 }
+/* The scene can be seconds behind it on a slow line. The card stays afloat
+   meanwhile, and is picked up from wherever that has it (dealtCards). */
+.dealt-one {
+  animation:
+    dealt-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both paused,
+    dealt-float 2.7s cubic-bezier(0.45, 0, 0.55, 1) 260ms infinite alternate paused;
+}
 .dealt img {
   display: block;
   width: 100%;
@@ -440,6 +447,11 @@ html {
 }
 html[data-pack-dealt="still"] {
   --dealt-over: 200ms;
+}
+@keyframes dealt-float {
+  to {
+    transform: translateY(calc(var(--tall) * -0.016));
+  }
 }
 @keyframes dealt-in {
   from {
@@ -568,6 +580,7 @@ html[data-pack-deal="hand"] .dealt-hand {
 .pack-dealing[data-shown="0"] .dealt {
   visibility: hidden;
   transition: visibility 0s calc(var(--dealt-over) + 40ms);
+  animation-play-state: paused;
 }
 /* Not before they are drawn: until then it would show the pack. */
 html[data-pack-due] .pack-canvas {
@@ -1327,12 +1340,6 @@ html:not([data-pack-still]) .pack-poster-shade {
   height: var(--under-bar, 0);
   background: linear-gradient(#f7f8f3 calc(100% - 14px), rgba(247, 248, 243, 0));
   pointer-events: none;
-}
-/* Back was pressed before the cards behind it were drawn: the page lets go of
-   its words from that frame on, and holds its picture for the card to take. */
-.pack-stage[data-going] :is(.paper-title, .paper-lede, .paper-intro ~ *) {
-  opacity: 0.4;
-  transition: opacity 900ms var(--ease-strong);
 }
 .page-body {
   min-height: 100svh;

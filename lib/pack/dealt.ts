@@ -17,7 +17,7 @@ export const DEALT_JS =
   `d.packSkip="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand"})()}catch(e){}`;
 
 /**
- * They come up whole: once every one that shows is decoded, or 1.5 s after at
+ * They come up whole: once every one that shows is decoded, or 6 s after at
  * most (`data-pack-dealt`: "up", then "still"). In the page right after them,
  * so it may use nothing from outside.
  */
@@ -38,7 +38,7 @@ export function showDealt() {
     img.loading = "eager";
   });
   Promise.all(prints.map((img) => img.decode().catch(() => {}))).then(go);
-  setTimeout(go, 1500);
+  setTimeout(go, 6000);
 }
 export const DEALT_READY_JS = `(${showDealt.toString()})()`;
 

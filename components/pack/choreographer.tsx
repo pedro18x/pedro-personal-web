@@ -1569,7 +1569,9 @@ export function Choreographer({
               set(c, up.from);
               const { duration, ease } = up;
               const { x, ...place } = heldCard(vp, state);
-              timeline.to(c, { ...place, duration, ease }, 0);
+              // Afloat since it came up (dealt-float), it goes on to its place from there.
+              if (duration) timeline.to(c, { ...place, duration, ease }, 0);
+              else timeline.to(c, { ...place, duration: DEALT.settle, ease: EASE.inOut }, 0);
               rig.flip[i].v = 0;
               const at = duration ? Math.max(DEALT.turn.up, duration * 0.4) : DEALT.turn.still;
               const turn = { duration: TIMING.flip, ease: EASE.flip };

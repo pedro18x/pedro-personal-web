@@ -8,7 +8,7 @@ import {
   writeSessionOpened,
 } from "@/lib/pack/dealt";
 import type { Flight } from "@/lib/pack/flight";
-import { usePathname, useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import {
   memo,
   type ComponentProps,
@@ -285,8 +285,6 @@ const PICTURE_PLAYS_MS = 1100;
 
 const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are the cards as text.";
 
-/** How long a page opened directly waits for the cards behind it once Back is pressed. */
-const DRAWN_BY_MS = 6000;
 /** How long a pack pressed before it was there waits for the opening's picture, once it has landed. */
 const EAGER_WAIT_MS = 1600;
 /** This far into the loading picture's move, a scene that is not there is late. */
@@ -400,15 +398,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** Once every card texture is drawn: written to the DOM, where probes and tests wait on it. */
   const cardsDrawn = useRef(false);
   const enterAfterPrint = useRef<(() => void) | null>(null);
-  /** Back was pressed on a page opened directly before the cards behind it were drawn: it goes then. */
-  const backWhenDrawn = useRef<(() => void) | null>(null);
   const onTexturesReady = useCallback(() => {
     cardsDrawn.current = true;
     const el = stage.current;
     if (el) el.dataset.textures = "ready";
     enterAfterPrint.current?.();
     enterAfterPrint.current = null;
-    if (backWhenDrawn.current) return backWhenDrawn.current();
     // Set out behind a page: the canvas is put on screen once, unseen, while
     // the page rests. The first time costs a laptop up to 0.2 s, which would
     // hold the first frames of the way back.
@@ -693,7 +688,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     else if (state.phase === "sealed") forgetSessionOpened();
   }, [state.phase]);
 
-  const router = useRouter();
   const onSceneFailed = useCallback(() => dispatch({ type: "SCENE_FAILED" }), []);
 
   // Any change of card, side or phase dismisses the calendar day; a card left
@@ -1530,42 +1524,35 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [fromBar, unfoldedRoute, screen, presence]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const underAt = useRef(-Infinity);
-  const onPageReturn = useCallback(() => {
-    restMouse();
-    if (window.history.state?.packUnder) {
-      // Once: a second press while the page under this one loads would go back past it.
-      if (performance.now() - underAt.current < 3000) return;
-      underAt.current = performance.now();
-      // Asked for on the page, so it slides away in Safari too (PAGE_TURN).
+  const onPageReturn = useCallback(
+    (e?: React.MouseEvent<HTMLAnchorElement>) => {
+      // A new tab or window opens the card there.
+      if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) return;
+      restMouse();
+      if (window.history.state?.packUnder) {
+        e?.preventDefault();
+        // Once: a second press while the page under this one loads would go back past it.
+        if (performance.now() - underAt.current < 3000) return;
+        underAt.current = performance.now();
+        // Asked for on the page, so it slides away in Safari too (PAGE_TURN).
+        document.documentElement.dataset.leaving = "1";
+        window.history.go(-pagesDeep());
+        return;
+      }
+      const via = keyed();
+      if (cardsDrawn.current || sheetUp.current || !initialRoute) {
+        e?.preventDefault();
+        return dispatch({ type: "REFOLD", via });
+      }
+      // A page opened directly, and the cards behind it are not drawn yet: Back is
+      // the plain link it is, to the card's own address. The card's picture
+      // stands there until the scene has it.
+      if (e) return;
       document.documentElement.dataset.leaving = "1";
-      window.history.go(-pagesDeep());
-      return;
-    }
-    const via = keyed();
-    if (cardsDrawn.current || sheetUp.current) return dispatch({ type: "REFOLD", via });
-    if (!initialRoute) return router.push(HOME_ROUTE);
-    // Pressed before the cards were set out behind a page opened directly: it
-    // begins to give way (data-going) and folds back into its card as soon as
-    // that is drawn. Where it never is, the card's own address has the answer.
-    const el = stage.current;
-    if (backWhenDrawn.current || !el) return;
-    const elsewhere = () => {
-      backWhenDrawn.current = null;
-      const card = cards[indexForRoute(shownRoute.current)];
-      router.replace(`${HOME_ROUTE}?card=${card.id}`);
-    };
-    if (!hasWebGL()) return elsewhere();
-    el.dataset.going = "";
-    const timer = setTimeout(elsewhere, DRAWN_BY_MS);
-    backWhenDrawn.current = () => {
-      backWhenDrawn.current = null;
-      clearTimeout(timer);
-      dispatch({ type: "REFOLD", via });
-      // The words go on from there as the page leaves.
-      setTimeout(() => delete el.dataset.going, 300);
-    };
-    mountStage();
-  }, [initialRoute, keyed, mountStage, restMouse, router]);
+      window.location.assign(`${HOME_ROUTE}?card=${cards[indexForRoute(shownRoute.current)].id}`);
+    },
+    [initialRoute, keyed, restMouse],
+  );
   const onPageSwap = useCallback((route: DetailRoute, leftAt: number) => {
     pageLeftAt.current = leftAt;
     dispatch({ type: "UNFOLD", route });

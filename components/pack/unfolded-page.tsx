@@ -60,7 +60,7 @@ interface UnfoldedPageProps {
   sheet: number | null;
   /** What Back leads to. */
   backTo: "pack" | "cards";
-  onReturn: () => void;
+  onReturn: (e: React.MouseEvent<HTMLAnchorElement>) => void;
   /** Opens another page in this one's place (Write to me, from /work). */
   onSwap: (route: DetailRoute, leftAt: number) => void;
   /** Calls back once this page is all there: at once, or as its card, sped up, has landed. */
@@ -350,19 +350,17 @@ export function UnfoldedPage({
       {/* The bar is the stage's own, in its place: the paper comes and goes under it. */}
       <div className="page-bar pack-page-bar">
         <span className="pack-tools">
-          <button
-            type="button"
+          {/* A link, so it leads there before the scripts have arrived, or without them. */}
+          <a
+            href={`/?card=${card.id}`}
             onClick={onReturn}
-            className={`press pack-tool pack-back text-[#272a29]${backFades ? " pack-fade-in-place" : ""}`}
+            className={`plain press pack-tool pack-back text-[#272a29]${backFades ? " pack-fade-in-place" : ""}`}
           >
             <ArrowLeft size={15} aria-hidden="true" />
             <span>
               Back<span className="max-sm:sr-only"> to the {backTo}</span>
             </span>
-          </button>
-          <noscript>
-            <a href="/">Back to the cards</a>
-          </noscript>
+          </a>
           <nav aria-label="Pages" className="pack-links">
             {PAGE_LINKS.map(([to, label]) =>
               to === route ? (

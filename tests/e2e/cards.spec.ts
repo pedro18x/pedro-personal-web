@@ -160,14 +160,14 @@ test.describe("cards", () => {
     await expect(page).toHaveURL(/\/contact$/);
     await expect(page.getByRole("heading", { name: "Write to me." })).toBeFocused();
     // The way back is the bar's alone.
-    await expect(page.getByRole("button", { name: /Back to the cards/ })).toHaveCount(1);
+    await expect(page.getByRole("link", { name: /Back to the cards/ })).toHaveCount(1);
     // The browser's Back leads to the page before; the bar's, to the card.
     await page.goBack();
     await expect(page).toHaveURL(/\/work$/);
     await expect(page.getByRole("heading", { name: "Work.", exact: true })).toBeVisible();
     await page.goForward();
     await expect(page).toHaveURL(/\/contact$/);
-    await page.getByRole("button", { name: /Back to the cards/ }).click();
+    await page.getByRole("link", { name: /Back to the cards/ }).click();
     await expect(page).toHaveURL(/\/\?card=pedro$/);
     await expect(page.locator('main[data-phase="inspecting"]')).toBeVisible();
   });

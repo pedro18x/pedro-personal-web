@@ -237,6 +237,8 @@ export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspe
  * count of them), also before the app has run: the pack gives at once
  * (globals.css), and opens as soon as it has landed. Heard on the way down:
  * while React takes the page over it stops a click before it comes back up.
+ * A pull at the seal counts once it is one, not where it ends: the live pack
+ * may have come by then.
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
@@ -250,11 +252,14 @@ export const STILL_READY_JS =
   "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip||o.closest('a,button'))return;" +
   "var h=innerHeight;if(Math.abs(p.clientX-innerWidth/2)<h*.25&&Math.abs(p.clientY-h*.472)<h*.33)" +
   "d.dataset.packEager=1+(+d.dataset.packEager||0)%2}" +
-  "addEventListener('click',function(e){keep(e.target,e)},true);" +
-  // A finger that pulls at the seal ends in no click.
-  "var t;addEventListener('touchstart',function(e){t=e.touches[0]},{capture:true,passive:true});" +
-  "addEventListener('touchend',function(e){var p=e.changedTouches[0];" +
-  "if(t&&Math.abs(p.clientX-t.clientX)>24)keep(e.target,t)},true);" +
+  // `t`: where the press went down; 0 once it has counted as a pull.
+  "var t,o={capture:true,passive:true};function down(p){t=p}" +
+  "function pull(e,p){if(t&&Math.abs(p.clientX-t.clientX)>24){keep(e.target,t);t=0}}" +
+  "addEventListener('touchstart',function(e){down(e.touches[0])},o);" +
+  "addEventListener('touchmove',function(e){pull(e,e.touches[0])},o);" +
+  "addEventListener('mousedown',down,o);" +
+  "addEventListener('mousemove',function(e){if(e.buttons)pull(e,e)},o);" +
+  "addEventListener('click',function(e){if(t!==0)keep(e.target,e)},true);" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**
@@ -580,6 +585,8 @@ export const DEALT = {
    * on its way up or at rest: its picture is still under it before.
    */
   turn: { up: 0.09, still: 0.34 },
+  /** And takes this long back to its place from where its picture floated. */
+  settle: 0.7,
   /** The others start up from this far below their places, one after the other. */
   others: 0.3,
   each: 0.045,
