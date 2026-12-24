@@ -94,8 +94,11 @@ export type PackEvent =
   | { type: "PARTED"; focus: number; via?: EventVia }
   /** `over`: laid over the stage, wherever the cards are. */
   | { type: "UNFOLD"; route: DetailRoute; via?: EventVia; over?: true }
-  /** Page folds back into the card, landing on its reverse, or uncovers the stage it lies over. */
-  | { type: "REFOLD"; via?: EventVia }
+  /**
+   * Page folds back into the card, landing on its reverse, or uncovers the stage it lies over.
+   * `asLeft`: the hand keeps the card it had in front.
+   */
+  | { type: "REFOLD"; via?: EventVia; asLeft?: true }
   /** Fresh sealed pack. */
   | { type: "REPLAY" };
 
@@ -267,7 +270,11 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
       if (state.over && !state.through) return state.over;
       // The card comes back to the others: in front of them, where they show one at a time.
       if (state.over?.phase === "hand")
-        return { ...state.over, focus: state.index, via: event.via };
+        return {
+          ...state.over,
+          focus: event.asLeft ? state.over.focus : state.index,
+          via: event.via,
+        };
       if (state.over) return { ...state.over, via: event.via };
       return { phase: "inspecting", index: state.index, side: "back", via: event.via };
 

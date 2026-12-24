@@ -1045,8 +1045,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     Math.abs(e.clientY - swapPress.current.y) < 24;
 
   /* ---------- The list ---------- */
+  /** The card in front as the list was laid over the hand. */
+  const listFront = useRef<number | null>(null);
   const openList = (event: React.MouseEvent<HTMLButtonElement>) => {
     if (onSwapSpot(event)) return;
+    if (state.phase === "hand") listFront.current = state.focus;
     holdPressed(event);
     setListPick(null);
     showList();
@@ -1143,6 +1146,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     /**
      * A swipe back or forward on a phone: the browser has moved the pages
      * across already, so the site goes straight to where its own move ends.
+     * The hand comes back as it was left, which is how the swipe showed it.
      */
     const land = (move: () => void) => {
       const page = stage.current;
@@ -1171,14 +1175,17 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       } else if (screen.phase === "unfolded") {
         land(() => {
           setPresence("gone");
-          dispatch({ type: "REFOLD", via: "browser" });
+          dispatch({ type: "REFOLD", via: "browser", asLeft: true });
         });
+        toTop();
       } else if (listOpen && !onList) {
         land(() => {
           listTracking.current = listBackPending.current = listPushed.current = false;
           setListPick(null);
           setListOpen(false);
           if (picked >= 0) dispatch({ type: "PICK", index: picked, via: "browser" });
+          else if (listFront.current !== null)
+            dispatch({ type: "FOCUS", index: listFront.current, via: "browser" });
         });
         toTop();
       } else if (onList && !listOpen) {
@@ -1191,7 +1198,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           setCalendar(null);
           setListOpen(true);
           if (state.phase === "inspecting") dispatch({ type: "PUT_BACK", via: "browser" });
-          else listPushed.current = true;
+          else {
+            if (state.phase === "hand") listFront.current = state.focus;
+            listPushed.current = true;
+          }
         });
       } else steps.current.follow?.(land);
     };
