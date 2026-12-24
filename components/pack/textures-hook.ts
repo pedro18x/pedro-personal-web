@@ -391,7 +391,12 @@ export function usePackTextures(
         if (!coming) return;
         reverseAsked(coming);
         const laid = coming.then(async (img) => {
-          if (!alive || !img) return null;
+          if (!alive) return null;
+          if (!img) {
+            // Not here this time: the next turn of the card asks again.
+            requested.delete(index);
+            return null;
+          }
           const { card: open, since } = inHand.current;
           // Its card is being read already: it comes up out of the paper.
           if (open === index && performance.now() - since > LATE.after) {
@@ -530,7 +535,22 @@ export function usePackTextures(
       }
       setCardTex(cardsMade);
       invalidate();
-      if (linked < 0) return void fetchAheadOfHand();
+      // A front the cards did not wait for is laid into its window when it comes.
+      const layLate = () =>
+        first.late.forEach((whole, i) => {
+          void whole.then((img) => {
+            if (!alive || !img || !cardsMade || cardsMade.posters[i]) return;
+            const posters = [...cardsMade.posters];
+            posters[i] = posterTexture(img);
+            cardsMade = { ...cardsMade, posters };
+            setCardTex(cardsMade);
+            invalidate();
+          });
+        });
+      if (linked < 0) {
+        layLate();
+        return void fetchAheadOfHand();
+      }
       const all = await Promise.all(first.posters);
       if (!alive) return;
       const own = cardsMade.posters[linked];
@@ -540,6 +560,7 @@ export function usePackTextures(
       };
       setCardTex(cardsMade);
       invalidate();
+      layLate();
     })();
     return () => {
       alive = false;

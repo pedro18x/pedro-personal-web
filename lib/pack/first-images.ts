@@ -21,6 +21,8 @@ export interface FirstImages {
   wrapper: Promise<[Picture, Picture]>;
   /** One a card. The foil never waits on a stalled card illustration. */
   posters: Promise<Picture>[];
+  /** The same, whenever they do come: `posters` can have been given up on. */
+  late: Promise<Picture>[];
   /** The card a link opens, which comes before all others; -1 where there is none. */
   linked: number;
 }
@@ -84,6 +86,10 @@ const ahead = new Map<string, Promise<Picture>>();
 const fetchAhead = (src: string, priority: "high" | "low" = "low") => {
   const asked = ahead.get(src) ?? laterImage(src, priority);
   ahead.set(src, asked);
+  // One that failed is asked for again by whoever needs it next.
+  void asked.then((img) => {
+    if (!img && ahead.get(src) === asked) ahead.delete(src);
+  });
   return asked;
 };
 /** A picture for the scene: the one already on its way, or a request of its own. */
@@ -185,8 +191,12 @@ export function requestFirstImages(): Promise<FirstImages> {
     // A small one only has to last until the art moves. Where it never does,
     // the still is all there is, so it comes at the larger size.
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const cover = (c: (typeof cards)[number]) =>
-      within(GIVE_UP_MS, image(artSrc(c.artAsset)[m && !still ? "small" : "cover"], "low"));
+    const late: Promise<Picture>[] = [];
+    const cover = (c: (typeof cards)[number]) => {
+      const whole = image(artSrc(c.artAsset)[m && !still ? "small" : "cover"], "low");
+      late[cards.indexOf(c)] = whole;
+      return within(GIVE_UP_MS, whole);
+    };
     const linked = cards.findIndex((c) => c.id === root.dataset.packDeal);
     if (dealt && root.dataset.packDeal) {
       // A visit that starts on a card, or on the hand, shows no pack: its prints
@@ -198,7 +208,7 @@ export function requestFirstImages(): Promise<FirstImages> {
       const first = Promise.all([reverse && within(GIVE_UP_MS, reverse), front]);
       const posters = cards.map((c) => (c === own ? front : first.then(() => cover(c))));
       const wrapper = Promise.all(posters).then(() => Promise.all(prints("low")));
-      return Promise.resolve({ print: null, backPrint: null, wrapper, posters, linked });
+      return Promise.resolve({ print: null, backPrint: null, wrapper, posters, late, linked });
     }
     const [front, back] = prints("high");
     const wrapper = Promise.all([front, back]);
@@ -215,7 +225,14 @@ export function requestFirstImages(): Promise<FirstImages> {
       await turn;
       return cover(c);
     });
-    return both.then(([print, backPrint]) => ({ print, backPrint, wrapper, posters, linked: -1 }));
+    return both.then(([print, backPrint]) => ({
+      print,
+      backPrint,
+      wrapper,
+      posters,
+      late,
+      linked: -1,
+    }));
   })();
   return pending;
 }
