@@ -313,6 +313,8 @@ export const GESTURE = {
   swipeDistance: 35,
   /** Pulled up this far (px), more up than sideways, a card comes out of the hand. */
   pullUp: 40,
+  /** Until then it comes up with the finger, giving way less and less: nothing more at twice this (px)... */
+  pullGive: 80,
   /** Finger speed (px per ms) that changes focus regardless of distance: a flick is enough. */
   flickVelocity: 0.11,
 };

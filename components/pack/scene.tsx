@@ -1556,6 +1556,8 @@ function SceneContent({
     met?: number;
     /** The second press of a double: the card goes on turning under it, unless it is dragged. */
     again?: boolean;
+    /** How far out of the hand the card was when the finger began to pull it up (rig.lift). */
+    raised?: number;
     downUv?: THREE.Vector2;
   } | null>(null);
   /** When the open card last changed, or turned: a press right after it is the same press twice. */
@@ -2278,6 +2280,31 @@ function SceneContent({
     },
     [hoverOwner, setCursor, reducedMotion],
   );
+  /** A card pulled up in the hand is let go: it sinks back into its place, or to where a pointer has it. */
+  const lower = useCallback(
+    (i: number) => {
+      gsap.to(rig.lift[i], {
+        v: hovered.current === i ? HAND.hoverLift : 0,
+        duration: reducedMotion ? TIMING.reducedMotion : TIMING.gestureSettle,
+        ease: EASE.out,
+        overwrite: true,
+        onUpdate: invalidate,
+      });
+    },
+    [rig, reducedMotion, invalidate],
+  );
+  /** Or it is picked: it goes on from where the pull has it. */
+  const pickRaised = useCallback(
+    (i: number) => {
+      gsap.killTweensOf(rig.lift[i]);
+      const card = rig.cards[i];
+      const { x, y } = liftAlong(card.rz, rig.lift[i].v);
+      card.x += x;
+      card.y += y;
+      rig.lift[i].v = 0;
+    },
+    [rig],
+  );
   const onHandDown = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand" || heldByOther(e)) return;
@@ -2320,13 +2347,25 @@ function SceneContent({
         // Pulled up, a card comes out of the hand there and then.
         const { dx, dy } = gestureDelta(cg.g);
         const one = oneCardHand(vp.current);
-        if (s.phase === "hand" && -dy > GESTURE.pullUp && -dy > Math.abs(dx) * (one ? 1.2 : 0.6)) {
+        const up = Math.min(GESTURE.pullGive, -dy - Math.abs(dx) * (one ? 1.2 : 0.6));
+        if (s.phase === "hand" && -dy > GESTURE.pullUp && up > 0) {
           cardGesture.current = null;
           swipe.current = null;
           suppressor.suppress(e.timeStamp);
           release(e);
+          if (cg.raised !== undefined) pickRaised(i);
           dispatch({ type: "PICK", index: i, side: pickSide(one) });
           return;
+        }
+        // On the way there it comes with the finger.
+        if (s.phase === "hand" && (up > 0 || cg.raised !== undefined)) {
+          if (cg.raised === undefined) {
+            gsap.killTweensOf(rig.lift[i]);
+            cg.raised = rig.lift[i].v;
+          }
+          const given = Math.max(0, up) * (1 - Math.max(0, up) / (2 * GESTURE.pullGive));
+          rig.lift[i].v = cg.raised + given * pxAt(vp.current, rig.cards[i].z);
+          invalidate();
         }
         if (cg.g.dragging && s.phase === "hand" && one) {
           // The whole fan follows the finger: the card under it stays under
@@ -2381,7 +2420,7 @@ function SceneContent({
       hoverOwner(i);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rig, invalidate, hoverOwner, reducedMotion, setCursor, dispatch, suppressor],
+    [rig, invalidate, hoverOwner, reducedMotion, setCursor, dispatch, suppressor, pickRaised],
   );
   const onHandUp = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
@@ -2395,6 +2434,11 @@ function SceneContent({
       rig.cardTilt[i].ty = 0;
       invalidate();
       if (stateRef.current.phase !== "hand") return;
+      const pick = (side: "front" | "back") => {
+        if (cg.raised !== undefined) pickRaised(i);
+        dispatch({ type: "PICK", index: i, side });
+      };
+      if (cg.raised !== undefined) lower(i);
       const g = moveGesture(cg.g, e.clientX, e.clientY, e.timeStamp);
       const { dx, dy } = gestureDelta(g);
       if (g.dragging) {
@@ -2426,20 +2470,20 @@ function SceneContent({
         // own card is still a press on it. (While captured, the press's own hit
         // is among the hits too: it says nothing of where the pointer is now.)
         const now = { intersections: e.intersections.filter((h) => h.uv !== cg.downUv) };
-        if (handOwner(now, hovered.current) === i)
-          dispatch({ type: "PICK", index: i, side: pickSide(false) });
+        if (handOwner(now, hovered.current) === i) pick(pickSide(false));
         return;
       }
       // The card that is highlighted is the card a tap picks: same owner, same
       // index (handOwner). Released over another card, the tap picks nothing.
       if (handOwner(e, hovered.current) !== i) return;
-      dispatch({ type: "PICK", index: i, side: pickSide(oneCardHand(vp.current)) });
+      pick(pickSide(oneCardHand(vp.current)));
     },
-    [dispatch, suppressor, rig, settleHand, invalidate],
+    [dispatch, suppressor, rig, settleHand, invalidate, lower, pickRaised],
   );
   const onHandCancel = useCallback(
     (i: number) => {
       if (cardGesture.current?.index !== i) return;
+      if (cardGesture.current.raised !== undefined) lower(i);
       cardGesture.current = null;
       rig.cardTilt[i].tx = 0;
       rig.cardTilt[i].ty = 0;
@@ -2449,7 +2493,7 @@ function SceneContent({
         settleHand();
       }
     },
-    [settleHand, rig, invalidate],
+    [settleHand, rig, invalidate, lower],
   );
 
   const preview = useRef<number | null>(null);
