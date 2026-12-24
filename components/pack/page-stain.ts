@@ -56,6 +56,15 @@ export function holdPicture(layer: HTMLElement | null, route: DetailRoute) {
   const stain = printStain(layer, header, route);
   stain.style.opacity = "1";
   header.style.visibility = "hidden";
+  // The other page's picture is still being drawn over: what stands there goes
+  // along, and fades off the one under it on the way.
+  const drawn = document.querySelector<HTMLElement>(".page-ghost .paper-view :is(img, canvas)");
+  if (drawn) {
+    Object.assign(drawn.style, { inset: "0", width: "100%", height: "100%" });
+    stain.append(drawn);
+    drawn.animate({ opacity: 0 }, { duration: 160, fill: "forwards" }).onfinish = () =>
+      drawn.remove();
+  }
   const drop = () => {
     clearTimeout(late);
     held = null;
