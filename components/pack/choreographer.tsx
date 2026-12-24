@@ -462,7 +462,7 @@ export function Choreographer({
         state.phase === "opening" ||
         (state.phase === "sealed" && from?.phase === "tearing"));
     const settle = (duration: number) => {
-      settleEntrance(timeline, rig, vp, duration, invalidate);
+      settleEntrance(timeline, rig, () => vpRef.current, duration, invalidate);
       settleFor.current = duration;
       fromNextFrame(timeline);
     };
@@ -768,7 +768,7 @@ export function Choreographer({
         // until it hands over.
         rig.cardsInPack = true;
         rig.packSpin.identity();
-        buildEntrance(timeline, rig, vp, {
+        buildEntrance(timeline, rig, () => vpRef.current, {
           onUpdate: invalidate,
           onBeat: (beat) => onBeat?.(beat),
           onDone: () => dispatch({ type: "ARRIVED" }),
@@ -2049,7 +2049,8 @@ export function Choreographer({
     // Make sure the first frame after a change renders even with zero-length tweens.
     invalidate();
     // The page left behind waits for that frame: until now the pack was set out.
-    if (from?.phase === "loading" && !rig.drawn) layPage();
+    // (A key or tap before the first drawn card leaves the wait for it behind.)
+    if (state.phase !== "loading" && !rig.drawn) layPage();
     return () => {
       gsap.killTweensOf(timeline);
       timeline.kill();

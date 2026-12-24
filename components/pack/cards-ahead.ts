@@ -9,12 +9,19 @@ export type SceneComponent = typeof import("./scene").Scene;
 let sceneModule: Promise<SceneComponent> | null = null;
 /**
  * The WebGL scene's code, fetched once the browser is known to have WebGL2.
+ * An attempt that failed (behind a page, on a line that dropped) is forgotten,
+ * so the way to the cards asks again.
  * Loaded by hand rather than through next/dynamic: that goes through
  * React.lazy and Suspense, and React holds a Suspense reveal for up to 300 ms
  * after its fallback, which kept the pack's first frame waiting about 280 ms.
  */
 export const loadScene = (): Promise<SceneComponent> =>
-  (sceneModule ??= import("./scene").then((m) => m.Scene));
+  (sceneModule ??= import("./scene")
+    .then((m) => m.Scene)
+    .catch((error) => {
+      sceneModule = null;
+      throw error;
+    }));
 /** three's WebGLRenderer needs WebGL2. */
 function detectWebGL2(): boolean {
   try {
@@ -204,6 +211,8 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   } else delete root.packDeal;
   const page = e.currentTarget.closest("main");
   if (!page) return;
+  // A second press on the link, before the router has moved: one copy is enough.
+  document.querySelectorAll(".page-carry").forEach((el) => el.remove());
   const copy = page.cloneNode(true) as HTMLElement;
   const from = [page, ...page.querySelectorAll("*")];
   const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
@@ -250,8 +259,14 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   }
   const move = twins.find((a) => (a as CSSAnimation).animationName === "page-carry-home");
   const until = performance.now() + CARRY_MS;
+  let reached = false;
   const wait = () => {
-    const { phase } = document.querySelector<HTMLElement>(".pack-stage")?.dataset ?? {};
+    if (!copy.isConnected) return;
+    const stage = document.querySelector<HTMLElement>(".pack-stage");
+    // The browser's Back while the cards were loading: the page itself is there again.
+    if (reached && !stage) return copy.remove();
+    reached ||= !!stage;
+    const { phase } = stage?.dataset ?? {};
     // Set out by the choreographer, and one frame on from there drawn.
     const early = phase !== "fallback" && !("laid" in copy.dataset);
     // Pressed on its way already, the pack tears: the real one then.

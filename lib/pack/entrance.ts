@@ -305,12 +305,12 @@ export interface EntranceHooks {
 /**
  * Adds the opening scene to a timeline, beat by beat, and returns it. The
  * timeline is the only writer of `rig.entrance`; every frame composes the
- * scene from those values.
+ * scene from those values, for the window as it is by then (`view`).
  */
 export function buildEntrance(
   timeline: gsap.core.Timeline,
   rig: Rig,
-  vp: Viewport,
+  view: () => Viewport,
   hooks: EntranceHooks,
 ): gsap.core.Timeline {
   const B = ENTRANCE.beats;
@@ -328,7 +328,7 @@ export function buildEntrance(
       for (const k of PARAMS) speed[k] = (e[k] - last[k]) / dt;
       last = { ...e, t };
     }
-    applyEntrance(rig, vp);
+    applyEntrance(rig, view());
     hooks.onUpdate();
   };
   for (const beat of Object.keys(B) as EntranceBeat[]) {
@@ -355,7 +355,7 @@ export function buildEntrance(
   timeline.eventCallback("onUpdate", apply);
   timeline.call(
     () => {
-      finishEntrance(rig, vp);
+      finishEntrance(rig, view());
       hooks.onUpdate();
       hooks.onDone();
     },
@@ -380,7 +380,7 @@ const speed: EntranceParams = { d: 0, u: 0, w: 0, g: 0 };
 export function settleEntrance(
   timeline: gsap.core.Timeline,
   rig: Rig,
-  vp: Viewport,
+  view: () => Viewport,
   duration: number,
   onUpdate: () => void,
 ): void {
@@ -405,11 +405,11 @@ export function settleEntrance(
           e[k] = 1 - s ** 3 * (a + b * s);
           speed[k] = (s ** 2 * (3 * a + 4 * b * s)) / duration;
         }
-        applyEntrance(rig, vp);
+        applyEntrance(rig, view());
         onUpdate();
       },
       onComplete: () => {
-        finishEntrance(rig, vp);
+        finishEntrance(rig, view());
         onUpdate();
       },
     },
