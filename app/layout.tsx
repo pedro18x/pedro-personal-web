@@ -114,7 +114,8 @@ const PAGE_TURN = `(function(){
   addEventListener("pageshow",function(){delete root.dataset.leaving});
   addEventListener("popstate",function(e){if(e.hasUAVisualTransition)root.dataset.swiped="1";else delete root.dataset.swiped});
   addEventListener("pageswap",function(e){
-    if(window.GestureEvent&&!root.dataset.leaving&&e.viewTransition){e.viewTransition.skipTransition();return}
+    var off=e.viewTransition;
+    if(window.GestureEvent&&!root.dataset.leaving&&off){off.ready.catch(function(){});off.skipTransition();return}
     try{sessionStorage.setItem(key,location.pathname)}catch(e){}
   });
   addEventListener("pagereveal",function(e){

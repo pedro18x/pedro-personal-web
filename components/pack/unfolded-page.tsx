@@ -264,6 +264,18 @@ export function UnfoldedPage({
   const leaving = useRef<PageLeave | null>(null);
   /** Where the page that comes is to be shown: null for a link's, which starts at its top. */
   const returnY = useRef<number | null>(null);
+  const tall = useRef(0);
+  // Safari on a phone loses a scroll to the top in the frame the document gets
+  // shorter: the page that comes would stand part way down. It stays as tall
+  // as the one that goes until the window has moved.
+  const holdHeight = () => {
+    const { body, documentElement: page } = document;
+    // A scrollbar that takes room would go late.
+    if (window.innerWidth > page.clientWidth) return;
+    body.style.minHeight = `${page.scrollHeight}px`;
+    clearTimeout(tall.current);
+    tall.current = window.setTimeout(() => body.style.removeProperty("min-height"), 600);
+  };
   const leave = (to: DetailRoute, pace: PageLeave["pace"], top: boolean) => {
     const place = (page: DetailRoute) => PAGE_LINKS.findIndex(([at]) => at === page);
     const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -279,6 +291,7 @@ export function UnfoldedPage({
     const key = e.detail === 0;
     swapPoint.current = key ? null : { t: e.timeStamp, x: e.clientX, y: e.clientY };
     returnY.current = null;
+    holdHeight();
     leave(to, key ? "key" : "press", true);
     onSwap(to, window.scrollY);
   };
@@ -290,6 +303,7 @@ export function UnfoldedPage({
       if (presence === "leaving" || to === route || !isDetailRoute(to)) return;
       const y: number = window.history.state?.packY ?? 0;
       returnY.current = y;
+      holdHeight();
       if (e.hasUAVisualTransition) leaving.current = null;
       else leave(to, "press", y < 80);
     };
@@ -309,14 +323,7 @@ export function UnfoldedPage({
     shownRoute.current = route;
     const y = returnY.current ?? 0;
     returnY.current = null;
-    // Safari's own bar grows back at the foot of a page and moves the next one
-    // down with it, a frame or two late: held in place until that is over.
-    let frames = 6;
-    const hold = () => {
-      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
-      if (frames-- > 0) requestAnimationFrame(hold);
-    };
-    hold();
+    window.scrollTo({ top: y, behavior: "instant" });
     // The link in the text if that is where the window stands, else the bar's.
     const links = [...document.querySelectorAll<HTMLElement>(`.pack-page a[href="${pressed}"]`)];
     const link = links.reverse().find((el) => {
