@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { cards, type Card } from "@/lib/cards";
+import { giveFocus } from "@/lib/give-focus";
 import {
   educationEntries,
   projects,
@@ -61,8 +62,6 @@ interface UnfoldedPageProps {
   onReturn: () => void;
   /** Opens another page in this one's place (Write to me, from /work). */
   onSwap: (route: DetailRoute, leftAt: number) => void;
-  /** Moves the focus; its ring shows for a keyboard only. */
-  giveFocus: (el: HTMLElement | null | undefined) => void;
   /** The stage's sound switch, beside Back (sounds play on the pages too). */
   soundToggle?: ReactNode;
 }
@@ -207,7 +206,6 @@ export function UnfoldedPage({
   backTo,
   onReturn,
   onSwap,
-  giveFocus,
   soundToggle,
 }: UnfoldedPageProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -216,7 +214,7 @@ export function UnfoldedPage({
   // would be pulled back to the top. The stage says which it was: this code
   // loads on demand, so a page from its card can mount already present.
   useEffect(() => {
-    if (presence === "present" && !direct) heading.current?.focus({ preventScroll: true });
+    if (presence === "present" && !direct) giveFocus(heading.current);
   }, [presence, direct]);
 
   // The strokes that may draw the other page's picture over this one.
@@ -307,7 +305,7 @@ export function UnfoldedPage({
     giveFocus((y > 0 && link) || heading.current);
     if (leaving.current && words.current) enterPage(words.current, leaving.current);
     leaving.current = null;
-  }, [route, giveFocus]);
+  }, [route]);
 
   return (
     <div
@@ -419,7 +417,7 @@ export function UnfoldedPage({
                           // Section shortcuts do not add a history entry between the page and its card.
                           event.preventDefault();
                           const section = document.getElementById(`work-${label.toLowerCase()}`);
-                          section?.querySelector("h2")?.focus({ preventScroll: true });
+                          giveFocus(section?.querySelector("h2"));
                           section?.scrollIntoView({ block: "start" });
                         }}
                       >

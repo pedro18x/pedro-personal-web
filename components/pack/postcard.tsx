@@ -21,6 +21,7 @@ import {
   type Flight,
   type Point,
 } from "@/lib/pack/flight";
+import { giveFocus } from "@/lib/give-focus";
 import type { Rig } from "@/lib/pack/rig";
 import { Sky, movePrint, rest } from "./sky";
 import type { KiteRow } from "./kite-link";
@@ -79,10 +80,8 @@ export function Postcard({ inline }: { inline?: Inline }) {
     const surface = print.current!;
     const focusPaper = () => {
       if (draft.current.length === MAX_STROKES) {
-        surface.parentElement
-          ?.querySelector<HTMLButtonElement>("button")
-          ?.focus({ preventScroll: true });
-      } else paper.current?.focus({ preventScroll: true });
+        giveFocus(surface.parentElement?.querySelector("button"));
+      } else giveFocus(paper.current);
     };
     if (!rig) {
       focusPaper();
@@ -202,7 +201,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
     setReceived(false);
     setPlaying(false);
     setNotice("");
-    requestAnimationFrame(() => paper.current?.focus({ preventScroll: true }));
+    requestAnimationFrame(() => giveFocus(paper.current));
   }
 
   const editor = (

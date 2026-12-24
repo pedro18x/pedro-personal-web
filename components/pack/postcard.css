@@ -45,7 +45,7 @@
   pointer-events: none;
   user-select: none;
 }
-.flight-paper:focus-visible + .flight-invitation,
+.flight-paper:focus-visible:not([data-quiet-focus]) + .flight-invitation,
 .flight-paper[data-drawing] + .flight-invitation {
   visibility: hidden;
 }
@@ -62,23 +62,23 @@
   color: #6e3266;
   font-size: 0.875rem;
 }
-.flight-paper:focus:not(:focus-visible) {
+.flight-paper:focus {
   outline: none;
 }
-.flight-paper:focus-visible {
+.flight-paper:focus-visible:not([data-quiet-focus]) {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
 }
 .flight-paper [data-cursor] {
   display: none;
 }
-.flight-paper:focus-visible [data-cursor] {
+.flight-paper:focus-visible:not([data-quiet-focus]) [data-cursor] {
   display: block;
 }
 .flight-paper[data-drawing="keyboard"] [data-cursor] circle:last-child {
   r: 15px;
 }
-.flight-table:has(.flight-paper:focus-visible) .flight-keys {
+.flight-table:has(.flight-paper:focus-visible:not([data-quiet-focus])) .flight-keys {
   display: flex;
 }
 .flight-notice {

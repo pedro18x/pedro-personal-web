@@ -16,6 +16,7 @@ import {
   SOUND,
 } from "@/lib/pack/sound";
 import { Wind } from "./wind";
+import { giveFocus } from "@/lib/give-focus";
 import { MIX } from "@/lib/pack/sound-levels";
 import { GESTURE } from "@/lib/pack/tunables";
 
@@ -41,7 +42,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
     }
   }, [notice]);
   useEffect(() => {
-    if (whole) action.current?.querySelector("button")?.focus({ preventScroll: true });
+    if (whole) giveFocus(action.current?.querySelector("button"));
   }, [whole]);
   /**
    * The second press of a double click or tap lands on whatever took the
@@ -153,7 +154,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
               setNotice(copied);
               setWhole(false);
               history.replaceState(history.state, "", "/kite?side=left");
-              requestAnimationFrame(() => action.current?.querySelector("button")?.focus());
+              requestAnimationFrame(() => giveFocus(action.current?.querySelector("button")));
             }}
           >
             Share the right card

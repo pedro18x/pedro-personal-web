@@ -46,6 +46,7 @@ import {
   type PackState,
 } from "@/lib/pack/state";
 import { useMorphedValue } from "@/components/use-morphing-text";
+import { giveFocus, onKeyboard } from "@/lib/give-focus";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import {
   CSS_EASE_STRONG,
@@ -1162,17 +1163,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** Where the last press was, on the screen, and whether a mouse made it (see restMouse). */
   const lastPress = useRef({ mouse: false, x: 0, y: 0 });
   useLayoutEffect(() => {
-    if (wasKeyed()) lastInput.current = "keyboard";
+    if (wasKeyed()) {
+      lastInput.current = "keyboard";
+      onKeyboard();
+    }
     const leave = () => noteKeyed(lastInput.current === "keyboard");
     window.addEventListener("pagehide", leave);
     return () => window.removeEventListener("pagehide", leave);
-  }, []);
-  // After a press the focus still moves (screen readers follow it), but its
-  // ring waits for the first key: a click or a tap never draws one.
-  const giveFocus = useCallback((el: HTMLElement | null | undefined) => {
-    if (!el) return;
-    if (lastInput.current === "pointer") el.dataset.quietFocus = "1";
-    el.focus({ preventScroll: true });
   }, []);
   // Browser history can restore the list over a direct card link.
   const listOrigin = inspectedIndex >= 0 ? flipButton : listButton;
@@ -1202,7 +1199,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       listSection.current?.style.removeProperty("animation");
       giveFocus(listOrigin.current);
     }
-  }, [listOpen, listOrigin, listPick, giveFocus]);
+  }, [listOpen, listOrigin, listPick]);
   useEffect(() => {
     if (screen.phase === "unfolded") setListOpen(false);
   }, [screen.phase]);
@@ -1221,7 +1218,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (state.phase === "inspecting" && presence === "gone" && broughtBack.current !== state) {
       giveFocus(flipButton.current);
     }
-  }, [state, presence, giveFocus]);
+  }, [state, presence]);
 
   const previousFlight = useRef<number | null>(null);
   // The hand deals into the list. Reduced motion uses the short fade.
@@ -1298,8 +1295,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     }
     if (state.phase === "sealed" && (from === "hand" || from === "inspecting"))
       giveFocus(openButton.current);
-    if (state.phase === "fallback" && from === "unfolded")
-      listHeading.current?.focus({ preventScroll: true });
+    if (state.phase === "fallback" && from === "unfolded") giveFocus(listHeading.current);
     // Into the joined picture and out of it, from the one control to the other.
     if (state.phase === "joined") giveFocus(partButton.current);
     if (state.phase === "hand" && from === "joined") giveFocus(joinButton.current);
@@ -1386,9 +1382,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       const ringShown =
         lastInput.current === "keyboard" || focusRing.current?.el === document.activeElement;
       lastInput.current = "keyboard";
-      document.querySelectorAll<HTMLElement>("[data-quiet-focus]").forEach((el) => {
-        delete el.dataset.quietFocus;
-      });
       // A card in the hand draws its ring in the scene.
       if (cardButtons.current.some((el) => el && el === document.activeElement))
         setKeyFocused(true);
@@ -1445,7 +1438,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const link = stage.current?.querySelector<HTMLElement>(`[data-visit="${route}"]`);
     giveFocus(link);
     broughtBack.current = screen;
-  }, [fromBar, unfoldedRoute, screen, presence, giveFocus]);
+  }, [fromBar, unfoldedRoute, screen, presence]);
   // The page's handlers keep their identity across renders (see UnfoldedPage).
   const underAt = useRef(-Infinity);
   const onPageReturn = useCallback(() => {
@@ -1547,7 +1540,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       restoreDrawFocus.current = false;
       giveFocus(drawButton.current);
     }
-  }, [editing, giveFocus]);
+  }, [editing]);
   const closeDrawing = useCallback(() => {
     const paper = rig.kite.paper;
     const done = () => {
@@ -2470,7 +2463,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           }
           onReturn={onPageReturn}
           onSwap={onPageSwap}
-          giveFocus={giveFocus}
           soundToggle={soundToggle}
         />
       )}
