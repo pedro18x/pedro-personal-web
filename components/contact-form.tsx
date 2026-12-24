@@ -591,7 +591,7 @@ export function ContactForm() {
           aria-describedby="contact-send-help"
           // The receipt's label is a drawn check (aria-hidden): name it.
           aria-label={phase === "sent" ? "Sent" : undefined}
-          className="relative min-h-11 min-w-[9rem] rounded-full text-[0.9375rem] transition-[scale,transform,background-color] duration-[272ms] [transition-timing-function:var(--spring)] active:duration-100 active:ease-strong data-disabled:pointer-events-none"
+          className="relative min-h-11 min-w-[9rem] rounded-full shadow-[0_1px_2px_#18211717,0_5px_14px_-7px_#18211730] transition-[scale,transform,background-color,box-shadow] duration-[272ms] [transition-timing-function:var(--spring)] hover:shadow-[0_1px_2px_#18211726,0_7px_16px_-5px_#18211766] active:duration-100 active:ease-strong data-disabled:pointer-events-none"
         >
           {/* The icons follow the label, so every swap happens under its blur.
               Under reduced motion the spinner stands still; the label's blur

@@ -2817,6 +2817,10 @@ form[data-busy] .letter-pad {
 .letter-row[data-invalid]::after {
   background: var(--destructive);
 }
+/* Of several wrong ones, the one being written in. */
+.letter-row[data-invalid]:focus-within::after {
+  height: 2px;
+}
 .letter-label {
   align-self: start;
   line-height: 64px;
