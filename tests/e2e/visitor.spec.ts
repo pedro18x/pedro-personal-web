@@ -184,7 +184,7 @@ test("a paper visit loads no hidden scene and returns to its own card", async ({
   await expect(page.getByRole("region", { name: "Projects" })).toBeInViewport();
   await expect(page.locator("canvas")).toHaveCount(0);
   expect(art).toEqual([]);
-  await page.getByRole("button", { name: /^Back/ }).click();
+  await page.getByRole("link", { name: /^Back/ }).click();
   await expect(page).toHaveURL(/\?card=work$/);
   await expect(page.getByRole("button", { name: "Turn back" })).toBeVisible({ timeout: 30000 });
 });
@@ -196,7 +196,7 @@ test("Back from Work still opens the card if the wrapper never loads", async ({ 
     // Leave the request pending, with neither a load nor an error event.
   });
   await page.goto("/work");
-  await page.getByRole("button", { name: /^Back/ }).click();
+  await page.getByRole("link", { name: /^Back/ }).click();
   await expect(page).toHaveURL(/\?card=work$/);
   await expect(page.getByRole("button", { name: "Turn back", exact: true })).toBeVisible({
     timeout: 15000,
@@ -220,7 +220,7 @@ test("Back from Work still opens the card when a shader never reports ready", as
     };
   });
   await page.goto("/work");
-  await page.getByRole("button", { name: /^Back/ }).click();
+  await page.getByRole("link", { name: /^Back/ }).click();
   await expect(page).toHaveURL(/\/\?card=work$/);
   await expect(page.locator('main[data-phase="inspecting"][data-textures="ready"]')).toBeVisible({
     timeout: 15000,
@@ -436,7 +436,7 @@ test("a print lifts out of a scrolled list and returns to its place and focus", 
   await expect(work).toHaveCount(0);
   await page.goForward();
   await expect(work).toBeVisible();
-  await page.getByRole("button", { name: /^Back/ }).click();
+  await page.getByRole("link", { name: /^Back/ }).click();
   await expect(page).toHaveURL(/card=work$/);
   await expect(page.locator(".pack-page")).toHaveCount(0);
   await page.getByRole("button", { name: "Put back", exact: true }).click();
