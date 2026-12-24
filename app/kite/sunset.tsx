@@ -147,7 +147,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
           <ShareLink
             href="/kite"
             manualAction="See my half"
-            className="press pack-pill pack-pill-primary"
+            className="pack-pill pack-pill-primary"
             title="The other half of the sunset"
             onSent={(copied) => {
               setSender(true);
@@ -160,7 +160,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
             Share the right card
           </ShareLink>
         ) : (
-          <button type="button" className="press pack-pill pack-pill-primary" onClick={join}>
+          <button type="button" className="pack-pill pack-pill-primary" onClick={join}>
             <BookOpen aria-hidden="true" size={15} />
             Open both halves
           </button>
@@ -169,7 +169,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
           href="/?return=kite"
           prefetch={whole}
           onClick={towardCards}
-          className="press pack-pill plain"
+          className="pack-pill plain"
         >
           Put away
         </Link>

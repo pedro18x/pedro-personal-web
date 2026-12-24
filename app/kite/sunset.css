@@ -110,6 +110,11 @@
 .beacon::after {
   left: 0;
 }
+/* Together they fold on one line. */
+.bay[data-open="true"] .beacon::after {
+  opacity: 0;
+  transition: opacity 200ms linear 400ms;
+}
 .pencil {
   position: absolute;
   top: 5.3%;
@@ -124,7 +129,7 @@
   letter-spacing: 0.12em;
 }
 .pencil svg {
-  width: 8%;
+  width: max(18px, 8%);
   height: auto;
 }
 .thread {
@@ -168,8 +173,8 @@
   bottom: calc(100% + 9px);
   font-size: 0.8125rem;
 }
-/* The buttons stand where a card's do (.pack-hud), 26px or more under the
-   sheet: the words between them keep 10px clear of it. */
+/* The buttons stand where a card's do (.pack-hud), with room for the words
+   under them. */
 @media (min-width: 600px) and (min-height: 700px) {
   .bay {
     --room: max(212px, 2 * (clamp(28px, 4svh, 52px) + 70px));
@@ -179,10 +184,8 @@
   .bay-actions {
     bottom: clamp(28px, 4svh, 52px);
   }
-}
-@media (min-width: 600px) and (min-height: 700px) and (max-height: 1010px) {
   .bay-notice {
-    bottom: calc(100% + clamp(-1px, 35px - 4svh, 9px));
+    inset: calc(100% + 6px) auto auto;
   }
 }
 /* On a phone held sideways they stand beside the sheet, under the menu's own

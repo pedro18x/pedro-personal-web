@@ -81,6 +81,14 @@ html:has(.flight-table) {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
 }
+/* A printed picture keeps its inks and its paper in forced colours. */
+@media (forced-colors: active) {
+  .flight-print,
+  .flight-invitation {
+    forced-color-adjust: none;
+    --ring: Highlight;
+  }
+}
 .flight-paper [data-cursor] {
   display: none;
 }
@@ -287,6 +295,19 @@ html:has(.flight-table) {
     linear-gradient(black, black 55%, transparent 79%),
     linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
   mask-composite: intersect;
+}
+/* The keyboard's ring goes round the card, not round the part of it drawn on. */
+.flight-card .flight-paper:focus-visible:not([data-quiet-focus]) {
+  outline: none;
+}
+.flight-card
+  .flight-print:has(.flight-paper:focus-visible:not([data-quiet-focus])):not(
+    [data-closing],
+    [data-closing] *
+  ) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4.76% / 3.41%;
 }
 /* The card's own words above the paper: a stroke may begin there and come down. */
 .flight-above {
