@@ -2,6 +2,7 @@ import { useEffect, useRef, type CSSProperties } from "react";
 import type { ProjectItem } from "@/lib/content";
 import { useLean } from "@/lib/pack/lean";
 import { useScrub } from "@/lib/pack/scrub";
+import { PackAtRest } from "./pack-at-rest";
 
 /**
  * The projects, shown at work instead of described: each picture is moved by
@@ -257,11 +258,8 @@ function OwnPack() {
           decoding="async"
         />
       ))}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
+      <PackAtRest
         className="figure-pouch"
-        src="/pack-rest.webp"
-        alt=""
         width={780}
         height={780}
         loading="lazy"

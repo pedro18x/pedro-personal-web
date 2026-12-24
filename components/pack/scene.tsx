@@ -106,6 +106,7 @@ import {
   TEAR,
   TILT,
   TIMING,
+  WALL,
 } from "@/lib/pack/tunables";
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
@@ -974,8 +975,8 @@ function Wall({ rig }: { rig: Rig }) {
   const material = useMemo(() => {
     const m = new THREE.ShadowMaterial({
       transparent: true,
-      opacity: 0.13,
-      color: "#2b332a",
+      opacity: WALL.shade,
+      color: WALL.ink,
       depthWrite: false,
     });
     m.onBeforeCompile = (shader) => castOnStage(shader, uniforms, cards.length);
@@ -1015,7 +1016,12 @@ function Wall({ rig }: { rig: Rig }) {
     };
   }, [rig, uniforms, invalidate]);
   return (
-    <mesh receiveShadow position={[0, 0, -1.05 * s]} material={material} onBeforeRender={cast}>
+    <mesh
+      receiveShadow
+      position={[0, 0, -WALL.behind * s]}
+      material={material}
+      onBeforeRender={cast}
+    >
       <planeGeometry args={[120, 90]} />
     </mesh>
   );

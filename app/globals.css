@@ -793,13 +793,36 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 /* Into the opening shot: a cut, not a fade (see cutToScene). */
 .pack-poster[data-cut="1"] {
-  transition: none;
+  transition: opacity 0s linear 120ms;
+}
+/* The still is as good as flat and has the first frame's light in it: seen
+   from further round, its middle is a few pixels off the live pack's and a
+   gleam is missing. It goes over a moment on top of the live pack, on the
+   same clock, so neither jumps. Its shadow is the live one's double: it goes
+   at once. */
+@media (prefers-reduced-motion: no-preference) {
+  .pack-poster[data-cut="1"] {
+    z-index: 1;
+  }
+  .pack-poster[data-cut="1"] .pack-poster-motion img {
+    opacity: 0;
+    transition: opacity 110ms linear;
+  }
+  .pack-poster[data-cut="1"] .pack-poster-shade {
+    opacity: 0;
+  }
 }
 /* The still's own box, so it can carry its arrival (the focus pull, in PREROLL_CSS). */
 .pack-poster-motion {
   position: absolute;
   inset: 0;
   display: block;
+}
+/* The pack's shadow, laid on the wall by a matrix of its own (preroll.ts). */
+.pack-poster-shade {
+  position: absolute;
+  opacity: 0.13;
+  will-change: transform;
 }
 .pack-poster-motion img {
   /* The print has no need for a full screen of transparent pixels. The
@@ -895,10 +918,9 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   }
 }
 /* A slow load (slowLoad): once the opening still's own move has run out with
-   no scene, the settled pack comes in over it (blurred to sharp), and the
-   opening one blurs out once the new one is half in: blurred, the two read
-   as one change; sharp, the opening pack showed through as a second object,
-   and leaving sooner the studio would show through between them. The settled pack then
+   no scene, it goes on round to the settled pack's pose (settleKeyframes), and
+   the settled pack's picture comes in over it as it lands there, so the two
+   are one pack all the way. The settled pack then
    floats and turns as the sealed pack sways (IDLE's float and turn, same
    periods and reach), on the compositor so loading cannot stall it, and
    hands over to the live pack as under reduced motion. */
@@ -912,18 +934,20 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   .pack-poster[data-slow] .pack-poster-rest {
     opacity: 1;
     animation:
-      pack-wait-in 400ms var(--ease-strong) both,
-      pack-wait-float 4.6s linear infinite;
+      pack-wait-in calc(var(--settle) * 0.34) linear calc(var(--settle) * 0.63) both,
+      pack-wait-float 4.6s linear var(--settle) infinite;
   }
   .pack-poster[data-slow] .pack-poster-turn {
-    animation: pack-wait-turn 7.4s linear infinite;
+    animation: pack-wait-turn 7.4s linear var(--settle) infinite;
   }
-  .pack-poster[data-slow] .pack-poster-motion img {
+  .pack-poster[data-slow] .pack-poster-motion {
+    visibility: hidden;
+    transition: visibility 0s var(--settle);
+  }
+  /* The settled picture has its own shadow in it. */
+  .pack-poster[data-slow] .pack-poster-shade {
     opacity: 0;
-    filter: blur(4px);
-    transition:
-      opacity 250ms var(--ease-strong) 80ms,
-      filter 250ms var(--ease-strong) 80ms;
+    transition: opacity calc(var(--settle) * 0.34) linear calc(var(--settle) * 0.63);
   }
   .pack-poster[data-slow][data-shown="0"] {
     transition: opacity 0s linear 300ms;
@@ -941,11 +965,6 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 @keyframes pack-wait-in {
   from {
     opacity: 0;
-    filter: blur(6px);
-  }
-  to {
-    opacity: 1;
-    filter: none;
   }
 }
 /* A sine in four arcs: out from rest, over the crest, back, into rest. */
@@ -2218,7 +2237,7 @@ html[data-arriving] .project-figure img {
   background: var(--grain), #f4c83f;
   background-blend-mode: overlay;
 }
-.figure-pack > img {
+.figure-pack img {
   position: absolute;
   height: auto;
 }

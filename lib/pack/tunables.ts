@@ -86,6 +86,9 @@ export const CAMERA = {
   distance: 34, // cm from the z = 0 plane
 };
 
+/** The wall behind the stage, which only shows shadows: how dark, and how far behind the middle (cm, per scale of the pack). */
+export const WALL = { ink: "#2b332a", shade: 0.13, behind: 1.05 };
+
 /** The sealed pack at rest: its turn (degrees) and its height above the stage's middle (cm). */
 export const PACK_REST = { y: 0.4, rx: -6, ry: -14, rz: -4 };
 
@@ -189,6 +192,8 @@ export const ENTRANCE = {
     duration: 8,
     pace: 1.5,
     knots: [0, 0.25, 0.5, 0.75, 1, 1.4, 1.8, 2.3, 3, 4, 5.5, 8],
+    /** Still no scene when it has come to rest: the way round to the settled pack (seconds, slowLoad). */
+    settle: 1,
     desktop: { turn: 24, zoom: { from: 1, to: 1.08 } },
     // (A phone's pack began at a third of the screen's width.)
     mobile: { turn: 19, zoom: { from: 1.15, to: 1.4 } },

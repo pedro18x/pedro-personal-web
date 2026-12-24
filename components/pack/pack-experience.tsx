@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   memo,
   type ComponentProps,
+  type CSSProperties,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -57,7 +58,7 @@ import {
   STILL_READY_JS,
   TIMING,
 } from "@/lib/pack/tunables";
-import { PREROLL_CSS } from "@/lib/pack/preroll";
+import { PREROLL_CSS, settleKeyframes } from "@/lib/pack/preroll";
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { EntranceScrubber } from "@/components/pack/entrance-scrubber";
 import { SoundLab } from "@/components/pack/sound-lab";
@@ -81,6 +82,7 @@ import { addressedCard, stageEntry, useStageHistory, type Step } from "./stage-h
 import { SceneBoundary } from "./scene-boundary";
 import { readKiteLink, type KiteRow } from "./kite-link";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
+import { PackAtRest } from "./pack-at-rest";
 
 /**
  * Client boundary for the whole experience. Owns the discrete state machine
@@ -2140,6 +2142,23 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       img.addEventListener("error", go, { once: true });
     }
   }, []);
+  // A slow load: the opening still goes round to where the settled pack is,
+  // and the settled pack's picture takes over once they agree (see the CSS).
+  useLayoutEffect(() => {
+    const el = poster.current;
+    if (!slowLoad || !el) return;
+    const frames = settleKeyframes({
+      width: window.innerWidth,
+      height: el.clientHeight,
+    });
+    const timing: KeyframeAnimationOptions = {
+      duration: ENTRANCE.preroll.settle * 1000,
+      easing: "cubic-bezier(0.45, 0, 0.15, 1)",
+      fill: "forwards",
+    };
+    el.querySelector(".pack-poster-motion img")?.animate(frames.still, timing);
+    el.querySelector(".pack-poster-shade")?.animate(frames.shade, timing);
+  }, [slowLoad]);
   // At the hand-over the floating still eases back to the settled pose over
   // the cross-fade, so the live pack (which starts there) lands on it.
   useEffect(() => {
@@ -2172,9 +2191,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [showPoster, posterGone, rig]);
   // The pictures of the first cards leave under the ones that take them over.
   const dealt = !listOpen && !initialRoute && webgl === "yes";
-  // Into the opening shot the still and the live frame are the same pixels,
-  // so the hand-over is a cut: a cross-fade would show the still frozen over
-  // a pack that has already started to turn.
+  // Into the opening shot the still and the live frame are as good as the
+  // same pixels, so the hand-over is a cut, softened over 110 ms (see the
+  // CSS): longer would show the still over a pack that has started to turn.
   const cutToScene = state.phase === "arriving";
   // So is it from the first cards' pictures to the cards, two frames late: the
   // scene has them in the pictures' places by then. At rest there the light
@@ -2243,6 +2262,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           data-shown={showPoster ? "1" : "0"}
           data-cut={cutToScene ? "1" : undefined}
           data-slow={slowLoad ? "" : undefined}
+          style={{ "--settle": `${ENTRANCE.preroll.settle}s` } as CSSProperties}
           aria-hidden="true"
         >
           {!posterGone && (
@@ -2254,23 +2274,26 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   (PREROLL_CSS, in the HTML so it runs before any script), and the
                   scene's lens follows the same clock, so the cut lands mid-move. */}
               <style>{PREROLL_CSS}</style>
-              <picture className="pack-poster-motion">
-                <source
-                  type="image/avif"
-                  media="(max-width: 599px)"
-                  srcSet="/pack-shot-m@2x.avif"
-                />
-                <source media="(max-width: 599px)" srcSet="/pack-shot-m@2x.webp" />
-                <source type="image/avif" srcSet="/pack-shot.avif 1x, /pack-shot@2x.avif 2x" />
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img
-                  src="/pack-shot.webp"
-                  srcSet="/pack-shot.webp 1x, /pack-shot@2x.webp 2x"
-                  alt=""
-                  decoding="async"
-                  fetchPriority="high"
-                />
-              </picture>
+              <div className="pack-poster-motion">
+                <span className="pack-poster-shade" />
+                <picture>
+                  <source
+                    type="image/avif"
+                    media="(max-width: 599px)"
+                    srcSet="/pack-first-m@2x.avif"
+                  />
+                  <source media="(max-width: 599px)" srcSet="/pack-first-m@2x.webp" />
+                  <source type="image/avif" srcSet="/pack-first.avif 1x, /pack-first@2x.avif 2x" />
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img
+                    src="/pack-first.webp"
+                    srcSet="/pack-first.webp 1x, /pack-first@2x.webp 2x"
+                    alt=""
+                    decoding="async"
+                    fetchPriority="high"
+                  />
+                </picture>
+              </div>
               {/* Releases the arrival once the image is in (see STILL_READY_JS). */}
               <script dangerouslySetInnerHTML={{ __html: STILL_READY_JS }} />
               {/* The settled pack: the still under reduced motion, and on a slow
@@ -2278,13 +2301,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   and turns slowly, one wrapper per motion. */}
               <div className="pack-poster-rest">
                 <div className="pack-poster-turn">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <PackAtRest
                     ref={restStill}
                     className="pack-poster-still"
-                    src="/pack-rest.webp"
                     loading="lazy"
-                    alt=""
                     decoding="async"
                     // Low: React would otherwise preload it at the head's
                     // priority on every visit, though it shows only on a slow
@@ -2293,12 +2313,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   />
                   {/* The same still without its shadow, held while the live pack
                       fades in (see the CSS). */}
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
+                  <PackAtRest
                     className="pack-poster-still pack-poster-solid"
-                    src="/pack-rest.webp"
                     loading="lazy"
-                    alt=""
                     decoding="async"
                     fetchPriority="low"
                   />

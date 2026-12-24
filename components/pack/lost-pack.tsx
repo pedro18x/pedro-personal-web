@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { cards } from "@/lib/cards";
 import { towardCards, useCardsAhead } from "./cards-ahead";
+import { PackAtRest } from "./pack-at-rest";
 
 /** The 404's way back, in its bar. */
 export function LostBack() {
@@ -67,8 +68,7 @@ export function LostPack() {
           );
         })}
       </div>
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="lost-pouch" src="/pack-rest.webp" alt="" width={780} height={780} />
+      <PackAtRest className="lost-pouch" width={780} height={780} />
       {/* The pack is one more way back, over its drawn body only. */}
       <Link
         href="/"
