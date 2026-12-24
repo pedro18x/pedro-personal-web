@@ -22,7 +22,7 @@ import {
   type Point,
 } from "@/lib/pack/flight";
 import type { Rig } from "@/lib/pack/rig";
-import { Sky, movePrint } from "./sky";
+import { Sky, movePrint, rest } from "./sky";
 import type { KiteRow } from "./kite-link";
 import { openKiteRow } from "./kite-row";
 import "./postcard.css";
@@ -34,6 +34,8 @@ type Inline = {
   /** Set where it opens in the list. */
   row?: KiteRow;
   onClose: () => void;
+  /** Called as the sheet starts to open, and to close. The same function on every render. */
+  onMove: (opens: boolean) => void;
 };
 
 /** The print near the size it is shown at: a screen of one dot a pixel would thin it out. */
@@ -52,6 +54,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
   const rig = inline?.rig;
   const row = inline?.row;
   const draft = inline?.draft;
+  const onMove = inline?.onMove;
   const print = useRef<HTMLDivElement>(null);
   const [strokes, setStrokes] = useState<Flight>(() => draft?.current ?? []);
   const [received, setReceived] = useState(false);
@@ -84,12 +87,17 @@ export function Postcard({ inline }: { inline?: Inline }) {
     if (!rig) {
       focusPaper();
       if (!row) return;
+      // A drawing that was kept has its kite in the air already.
+      rest(paper.current!, printFlight(draft.current));
       const opened = openKiteRow(surface.parentElement!, row.link, () => !draft.current.length);
+      const cue = requestAnimationFrame(() => onMove?.(true));
       row.close = (done) => {
+        if (!surface.dataset.closing) onMove?.(false);
         surface.dataset.closing = "true";
         opened.close(done);
       };
       return () => {
+        cancelAnimationFrame(cue);
         row.close = null;
         opened.leave();
       };
@@ -104,6 +112,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
       reveal(print) {
         if (print) surface.querySelector(".flight-shore")!.replaceChildren(fit(print, surface));
         focusPaper();
+        onMove?.(true);
         const { flight } = rig.kite;
         if (flight) stop = movePrint(surface, printFlight(draft.current), flight, seat);
         requestAnimationFrame(() => {
@@ -116,6 +125,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
         if (!surface.dataset.ready || !flight) return done();
         if (surface.dataset.closing) return;
         surface.dataset.closing = "true";
+        onMove?.(false);
         stop?.();
         const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
         // The card's own kite is up before the paper goes.
@@ -151,7 +161,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
       rig.kite.paper = null;
       delete surface.dataset.ready;
     };
-  }, [draft, rig, row]);
+  }, [draft, rig, row, onMove]);
 
   useLayoutEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -186,7 +196,8 @@ export function Postcard({ inline }: { inline?: Inline }) {
   }
 
   function fresh() {
-    if (received) history.replaceState(history.state, "", "/postcard");
+    // A step of its own: the browser's Back brings the friend's drawing again.
+    if (received) history.pushState(history.state, "", "/postcard");
     setStrokes([]);
     setReceived(false);
     setPlaying(false);

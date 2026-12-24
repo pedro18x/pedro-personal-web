@@ -6,6 +6,7 @@ import {
   type PointerEvent,
   type RefObject,
 } from "react";
+import { flushSync } from "react-dom";
 import { distance, inkPath, openSky, type Flight, type Point } from "@/lib/pack/flight";
 
 import { BOWS, SAIL, type Kite, type Seat } from "@/lib/pack/kite";
@@ -17,25 +18,69 @@ const hand = `M${HANDS.x} ${HANDS.y}`;
 const breezy = hand + "C224 820 559 527 433 415C294 291 273 595 515 490Q641 435 724 240";
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
+/** The pen keeps this far inside the paper's edge: half a line, and a little. */
+const EDGE = 6;
+const onEdge = (p: Point): Point => ({
+  x: Math.round(clamp(p.x, EDGE, 1008 - EDGE)),
+  y: Math.round(clamp(p.y, EDGE, 1100 - EDGE)),
+});
+
+/** The part of a move that is over the paper, and whether it `left` it. */
+function overPaper(a: Point, b: Point) {
+  let from = 0,
+    to = 1;
+  for (const [at, by, size] of [
+    [a.x, b.x - a.x || 1e-9, 1008],
+    [a.y, b.y - a.y || 1e-9, 1100],
+  ]) {
+    const [low, high] = [(EDGE - at) / by, (size - EDGE - at) / by];
+    from = Math.max(from, Math.min(low, high));
+    to = Math.min(to, Math.max(low, high));
+  }
+  if (from > to) return null;
+  const at = (t: number) => onEdge({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t });
+  return { from: at(from), to: at(to), left: to < 1 };
+}
+
 const leadPath = (p: Point, dx: number, dy: number, lift = 1) =>
   `M${p.x} ${p.y}q${dx * 0.67} ${dy * 0.14 + 22 * lift} ${dx} ${dy}`;
 
+/** How far the sail is from where it was sent: it flies there, it never jumps. */
+type Behind = { x: number; y: number; a: number; s: number; start: number };
+const level: Behind = { x: 0, y: 0, a: 0, s: 0, start: -Infinity };
+const lateness = ({ start }: Behind) => 1 - glide((performance.now() - start) / 240);
+
+/** Sends the sail to the pen at `p`, from wherever it is. */
+function callSail(svg: SVGSVGElement, p: Point, bank: number): Behind {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return level;
+  const was = poseOf(svg);
+  sailAt(svg, p, 0, bank);
+  const now = poseOf(svg);
+  const a = ((was.a - now.a) * 180) / Math.PI;
+  return { x: was.x - now.x, y: was.y - now.y, a, s: was.sx - now.sx, start: performance.now() };
+}
+
 // The end of the line moves with the pen. Once released, let out enough
 // string to lift the kite clear of the last mark.
-function sailAt(svg: SVGSVGElement, p: Point, lift: number, bank = 0, landing = p) {
+function sailAt(svg: SVGSVGElement, p: Point, lift: number, bank = 0, landing = p, behind = level) {
   const side = landing.x >= p.x ? 1 : -1;
   const x = p.x + (landing.x - p.x) * lift;
   const y = p.y + (landing.y - p.y) * lift;
   const dx = clamp(x, 52, 956) - p.x,
     dy = clamp(y, 64, 1016) - p.y;
-  svg.querySelector("[data-lead]")!.setAttribute("d", leadPath(p, dx, dy, lift));
+  const late = lateness(behind);
+  const near = 1 - late;
+  svg.querySelector("[data-lead]")!.setAttribute("d", leadPath(p, dx * near, dy * near, lift));
   svg
     .querySelector("[data-sail]")!
     .setAttribute(
       "transform",
-      `translate(${p.x + dx} ${p.y + dy}) rotate(${16 + side * lift * 11 + bank}) scale(${0.72 + lift * 0.39})`,
+      `translate(${p.x + dx + behind.x * late} ${p.y + dy + behind.y * late}) rotate(${16 + side * lift * 11 + bank + behind.a * late}) scale(${0.72 + lift * 0.39 + behind.s * late})`,
     );
 }
+
+/** Between two strokes nothing runs from the kite to the paper. */
+const unhook = (svg: SVGSVGElement) => svg.querySelector("[data-lead]")!.setAttribute("d", "");
 
 function showPrint(svg: SVGSVGElement, lines: Flight) {
   svg.querySelector("[data-ink]")!.setAttribute("d", lines.map(inkPath).join(""));
@@ -74,16 +119,17 @@ const ribbon = [
   [150, 245],
 ].map(([x, y]) => ({ x, y }));
 
-function bowAt(points: Point[], at: number) {
+export function bowAt(points: Point[], at: number, size = 1.06 - at * 0.02) {
   const a = points[at - 1],
     p = points[at],
     b = points[at + 1] ?? p;
-  const angle = (Math.atan2(a.x - b.x, b.y - a.y) * 180) / Math.PI;
-  return `translate(${p.x} ${p.y}) rotate(${angle}) scale(${1.06 - at * 0.02})`;
+  // Rounded, so the server and the browser write the same.
+  const angle = Math.round((Math.atan2(a.x - b.x, b.y - a.y) * 18000) / Math.PI) / 100;
+  return `translate(${p.x} ${p.y}) rotate(${angle}) scale(${size})`;
 }
 
 // A curve through every knot, so the bows stay on it.
-function tailPath(points: Point[]) {
+export function tailPath(points: Point[]) {
   let d = `M${points[0].x} ${points[0].y}`;
   for (let i = 1; i < points.length; i++) {
     const [a, b] = [points[i - 1], points[i]];
@@ -96,6 +142,18 @@ function tailPath(points: Point[]) {
 
 /** The sail on the paper: its middle's place there, its turn (radians) and its size each way. */
 type Pose = { x: number; y: number; a: number; sx: number; sy: number };
+
+function poseOf(svg: SVGSVGElement): Pose {
+  const sail = svg.querySelector<SVGGElement>("[data-sail]")!;
+  const m = sail.transform.baseVal.consolidate()!.matrix;
+  return {
+    x: m.e,
+    y: m.f,
+    a: Math.atan2(m.b, m.a),
+    sx: Math.hypot(m.a, m.b),
+    sy: Math.hypot(m.c, m.d),
+  };
+}
 
 /**
  * The tail between the paper's own and the one the wind had blown out on the
@@ -241,7 +299,7 @@ function look(surface: HTMLElement, view: View) {
 }
 
 /** The drawing as it stands: its ink, the string to it, and the sail at the end of it. */
-function rest(svg: SVGSVGElement, lines: Flight) {
+export function rest(svg: SVGSVGElement, lines: Flight) {
   showPrint(svg, lines);
   const tip = lines.at(-1)?.at(-1);
   if (tip) sailAt(svg, tip, 1, 0, openSky(lines, tip));
@@ -268,16 +326,6 @@ export function movePrint(
   const lead = svg.querySelector<SVGPathElement>("[data-lead]")!;
   const tip = lines.at(-1)?.at(-1);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
-  const pose = (): Pose => {
-    const m = sail.transform.baseVal.consolidate()!.matrix;
-    return {
-      x: m.e,
-      y: m.f,
-      a: Math.atan2(m.b, m.a),
-      sx: Math.hypot(m.a, m.b),
-      sy: Math.hypot(m.c, m.d),
-    };
-  };
   if (!onReturn) {
     rest(svg, lines);
     if (motion.matches) {
@@ -287,7 +335,7 @@ export function movePrint(
   }
   // Closing can cut the way in, a replay or a pen lift short: it picks up
   // whatever the last frame left.
-  const paper = { sail: pose(), string: readString(line) };
+  const paper = { sail: poseOf(svg), string: readString(line) };
   const seen = seat();
   const card = cardPose(kite, seen);
   const taut = kite.line.map((p) => ({ x: p.x * 2, y: p.y * 2 - 308 }));
@@ -341,7 +389,7 @@ export function movePrint(
   };
   function cancel() {
     cancelAnimationFrame(id);
-    svg.removeEventListener("pointerdown", settle);
+    surface.removeEventListener("pointerdown", settle);
     svg.removeEventListener("keydown", steer);
     delete svg.dataset.bare;
   }
@@ -359,7 +407,7 @@ export function movePrint(
   svg.dataset.lifting = "";
   if (!onReturn) {
     svg.dataset.bare = "";
-    svg.addEventListener("pointerdown", settle);
+    surface.addEventListener("pointerdown", settle);
     svg.addEventListener("keydown", steer);
   }
   frame(start);
@@ -452,6 +500,7 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
         y: part.from.y + (part.to.y - part.from.y) * glide - Math.min(54, part.gap * 0.17) * arc,
       };
       sailAt(svg, tip, 0, clamp(dx * 0.12, -18, 18) * arc);
+      unhook(svg);
     } else {
       if (!measure.hasAttribute("d")) measure.setAttribute("d", part.d);
       const progress = part.length * strokeProgress(clamp(elapsed / part.write, 0, 1));
@@ -468,7 +517,11 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
   return () => cancelAnimationFrame(id);
 }
 
-type Pen = { points: Point[] } & ({ id: "keyboard" } | { id: number; rect: DOMRect });
+/** `crossed`: the hand came in over the paper's edge, or has been out since the press. */
+type Pen = { points: Point[]; crossed?: boolean } & (
+  | { id: "keyboard" }
+  | { id: number; rect: DOMRect; at: Point }
+);
 const directions: Record<string, Point> = {
   ArrowLeft: { x: -1, y: 0 },
   ArrowRight: { x: 1, y: 0 },
@@ -505,6 +558,9 @@ export function Sky({
   const [cursor, setCursor] = useState({ x: 504, y: 350 });
   const pen = useRef<Pen | null>(null);
   const bank = useRef(0);
+  /** The pen the sail goes with, from the first move of it. */
+  const called = useRef<{ p: Point; behind: Behind } | null>(null);
+  const [released, release] = useState(0);
   useLayoutEffect(() => {
     const svg = paper.current!;
     if (readOnly && pen.current) {
@@ -514,7 +570,8 @@ export function Sky({
     const tilt = bank.current;
     bank.current = 0;
     showPrint(svg, lines);
-    if (!lines.length) return;
+    // A hand off the paper has ended a stroke and still holds the kite.
+    if (!lines.length || pen.current) return;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
     if (playing && !motion.matches) {
       const stop = replay(svg, lines, onEnd);
@@ -530,8 +587,11 @@ export function Sky({
       tip = last[last.length - 1];
     const landing = openSky(lines, tip);
     if (motion.matches) return sailAt(svg, tip, 1, 0, landing);
+    const behind = callSail(svg, tip, tilt);
+    sailAt(svg, tip, 0, tilt, landing, behind);
     let id = 0;
-    const start = performance.now();
+    // It takes off once it is nearly at the last mark.
+    const start = performance.now() + Math.min(140, Math.hypot(behind.x, behind.y) * 0.35);
     const duration = clamp(360 + distance(tip, landing) * 0.86, 480, 790);
     const lift = (now: number) => {
       if (pen.current || svg.parentElement?.dataset.closing || "lifting" in svg.dataset) return;
@@ -542,17 +602,18 @@ export function Sky({
         (1 - Math.cos(Math.PI * (1 - (1 - t) ** 2))) / 2,
         tilt * (1 - t) ** 4 + 14 * Math.sin(Math.PI * t) ** 2,
         landing,
+        behind,
       );
       if (t < 1) id = requestAnimationFrame(lift);
     };
     id = requestAnimationFrame(lift);
     return () => cancelAnimationFrame(id);
-  }, [lines, playing, onEnd, paper, readOnly]);
+  }, [lines, playing, onEnd, paper, readOnly, released]);
 
   function point(e: PointerEvent, rect: DOMRect) {
     return {
-      x: Math.round(clamp(((e.clientX - rect.left) * 1008) / rect.width, 6, 1002)),
-      y: Math.round(clamp(((e.clientY - rect.top) * 1100) / rect.height, 6, 1094)),
+      x: ((e.clientX - rect.left) * 1008) / rect.width,
+      y: ((e.clientY - rect.top) * 1100) / rect.height,
     };
   }
 
@@ -561,7 +622,24 @@ export function Sky({
     // Touch browsers can clear :active as soon as the finger moves.
     paper.current!.dataset.drawing = String(drag.id);
     bank.current = 0;
+    called.current = null;
     pen.current = drag;
+  }
+
+  function carry(p: Point, prev: Point) {
+    const svg = paper.current!;
+    bank.current = clamp((p.x - prev.x) * 0.9, -22, 22);
+    const first = !called.current;
+    called.current = { p, behind: called.current?.behind ?? callSail(svg, p, bank.current) };
+    const follow = () => {
+      if (!pen.current || !called.current) return;
+      const at = called.current;
+      sailAt(svg, at.p, 0, bank.current, at.p, at.behind);
+      if (!pen.current.points.length) unhook(svg);
+      // It closes in on a hand that holds still, too.
+      if (first && lateness(at.behind)) requestAnimationFrame(follow);
+    };
+    follow();
   }
 
   function extend(drag: Pen, p: Point) {
@@ -570,8 +648,7 @@ export function Sky({
     drag.points.push(p);
     if (drag.points.length > 1000) drag.points = drag.points.filter((_, i) => i % 2 === 0);
     showPrint(paper.current!, [...lines, drag.points]);
-    bank.current = clamp((p.x - prev.x) * 0.9, -22, 22);
-    sailAt(paper.current!, p, 0, bank.current);
+    carry(p, prev);
   }
 
   function end(commit: boolean) {
@@ -580,24 +657,43 @@ export function Sky({
     pen.current = null;
     const svg = paper.current!;
     delete svg.dataset.drawing;
-    if (commit) return onStroke(drag.points);
-    bank.current = 0;
-    showPrint(svg, lines);
-    const tip = lines.at(-1)?.at(-1);
-    if (tip) sailAt(svg, tip, 1, 0, openSky(lines, tip));
+    // An edge only grazed leaves no dot.
+    if (commit && drag.points.length > (drag.crossed ? 1 : 0)) return onStroke(drag.points);
+    release((n) => n + 1);
   }
 
-  function begin(e: PointerEvent<SVGSVGElement>) {
+  function begin(e: PointerEvent) {
     if (readOnly || e.button !== 0 || !e.isPrimary) return;
     if (pen.current?.id === "keyboard") end(false);
     if (pen.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    const rect = e.currentTarget.getBoundingClientRect();
-    start({ id: e.pointerId, points: [point(e, rect)], rect });
+    const svg = paper.current!;
+    svg.setPointerCapture(e.pointerId);
+    const rect = svg.getBoundingClientRect();
+    const at = point(e, rect);
+    const crossed = e.currentTarget !== svg;
+    start({ id: e.pointerId, points: crossed ? [] : [onEdge(at)], crossed, rect, at });
   }
-  function move(e: PointerEvent<SVGSVGElement>) {
+  /** The stroke ends where the hand leaves the paper, and a new one starts where it comes back. */
+  function move(e: PointerEvent) {
     const drag = pen.current;
-    if (drag?.id === e.pointerId) extend(drag, point(e, drag.rect));
+    if (drag?.id !== e.pointerId) return;
+    const was = drag.at,
+      at = point(e, drag.rect);
+    // Still a tap.
+    if (drag.points.length === 1 && distance(at, was) < 10) return;
+    drag.at = at;
+    const part = overPaper(was, at);
+    if (part) {
+      if (!drag.points.length) drag.points = [part.from];
+      extend(drag, part.to);
+      if (!part.left) return;
+    }
+    const stroke = drag.points;
+    drag.points = [];
+    drag.crossed = true;
+    if (stroke.length > 1) flushSync(() => onStroke(stroke));
+    // Before the first mark the string still holds the kite in the air.
+    if (pen.current && (lines.length || stroke.length > 1)) carry(onEdge(at), onEdge(was));
   }
   function finish(e: PointerEvent<SVGSVGElement>) {
     if (pen.current?.id !== e.pointerId) return;
@@ -628,7 +724,7 @@ export function Sky({
     }
   }
 
-  return (
+  const sheet = (
     <svg
       ref={paper}
       viewBox="0 0 1008 1100"
@@ -718,5 +814,11 @@ export function Sky({
         </g>
       )}
     </svg>
+  );
+  return (
+    <>
+      {onCard && !readOnly && <div className="flight-above" onPointerDown={begin} />}
+      {sheet}
+    </>
   );
 }

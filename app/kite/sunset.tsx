@@ -17,6 +17,7 @@ import {
 } from "@/lib/pack/sound";
 import { Wind } from "./wind";
 import { MIX } from "@/lib/pack/sound-levels";
+import { GESTURE } from "@/lib/pack/tunables";
 
 export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   const [whole, setWhole] = useState(false);
@@ -26,6 +27,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   const scene = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; time: number; offset: number } | null>(null);
   const action = useRef<HTMLDivElement>(null);
+  const swapPress = useRef({ t: -Infinity, x: 0, y: 0 });
   useEffect(() => {
     setSound(soundEnabled());
     // Left to the press, the first sound holds the halves back a fifth of a second.
@@ -41,6 +43,24 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   useEffect(() => {
     if (whole) action.current?.querySelector("button")?.focus({ preventScroll: true });
   }, [whole]);
+  /**
+   * The second press of a double click or tap lands on whatever took the
+   * button's spot: it does nothing, as over the cards (pack-experience.tsx).
+   * A key press always acts.
+   */
+  function eatSecondPress(e: React.MouseEvent) {
+    if (e.detail === 0) return;
+    const { t, x, y } = swapPress.current;
+    if (
+      e.timeStamp - t < GESTURE.clickSuppressMs &&
+      Math.abs(e.clientX - x) < 24 &&
+      Math.abs(e.clientY - y) < 24
+    ) {
+      e.preventDefault();
+      e.stopPropagation();
+    } else if ((e.target as Element).closest("button"))
+      swapPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+  }
   function join() {
     unlockSound();
     playHit(MIX.loop);
@@ -118,7 +138,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
           ))}
         </div>
       </div>
-      <div className="bay-actions" ref={action}>
+      <div className="bay-actions" ref={action} onClickCapture={eatSecondPress}>
         <span role="status" className="bay-notice">
           {notice ? "Link copied." : ""}
         </span>

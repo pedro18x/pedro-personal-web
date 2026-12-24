@@ -249,6 +249,13 @@
     linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
   mask-composite: intersect;
 }
+/* The card's paper above the sheet: a stroke may begin there and come down. */
+.flight-above {
+  position: absolute;
+  inset: 0 0 78.125%;
+  touch-action: none;
+  cursor: crosshair;
+}
 .flight-card .flight-paper {
   position: absolute;
   bottom: 0;

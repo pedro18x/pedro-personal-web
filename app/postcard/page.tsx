@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     title,
     new URL("/postcard", site.url).href,
     description,
-    "/kite/flight.jpg",
+    "/kite/flight-2.jpg",
     "A flight for you. A yellow kite loops above Pedro and the lighthouse.",
   ),
 };

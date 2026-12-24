@@ -116,6 +116,8 @@ const UnfoldedPage = memo(function UnfoldedPage(props: ComponentProps<UnfoldedPa
 });
 
 const loadPostcard = () => import("./postcard").then((m) => m.Postcard);
+/** The drawing sheet opens and closes on the cues a page does. */
+const scoreSheet = (opens: boolean) => playHit(opens ? MIX.expand : MIX.collapse);
 
 /** The poster's CSS animation by name (PREROLL_CSS), or null when it is not running. */
 function posterAnimation(name: string): CSSAnimation | null {
@@ -1545,6 +1547,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     else if (kiteRow.current?.close) kiteRow.current.close(done);
     else done();
   }, [rig]);
+  const drawSheet = { draft, onClose: closeDrawing, onMove: scoreSheet };
   useEffect(() => {
     if (editing && !drawing && !keepDrawing) setEditing(null);
   }, [drawing, editing, keepDrawing]);
@@ -2418,7 +2421,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         </div>
       )}
 
-      {inCard && Postcard && <Postcard inline={{ rig, draft, onClose: closeDrawing }} />}
+      {inCard && Postcard && <Postcard inline={{ rig, ...drawSheet }} />}
 
       {/* A day on the printed calendar: the scene keeps this anchored to its cell. */}
       {showScene && (
@@ -3076,7 +3079,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   {(listAccessible || listLeaving) &&
                     card.id === "interests" &&
                     (keepDrawing && Postcard ? (
-                      <Postcard inline={{ draft, row: kiteRow.current, onClose: closeDrawing }} />
+                      <Postcard inline={{ row: kiteRow.current, ...drawSheet }} />
                     ) : webgl === "unknown" ? (
                       <a className="plain postcard-link" href="/postcard">
                         <KiteMark /> <span>Draw with the kite</span>
