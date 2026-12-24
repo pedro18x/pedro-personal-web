@@ -14,6 +14,8 @@ export interface PageLeave {
   /** Where the old header's picture and rule stood, if they were on screen. */
   head: { bottom: number; left: number; width: number; tall: number } | null;
   frame: HTMLElement;
+  /** Where the bar stood: a page being read holds it a little higher than one at its start. */
+  bar: number | null;
   view: HTMLElement | null;
   /** The words that go, by where they stood. */
   gone: { top: number; bottom: number; going: Animation; clear: number }[];
@@ -46,6 +48,9 @@ const parts = (words: HTMLElement) => {
   ] as HTMLElement[];
   return { header, view, text };
 };
+
+const barOf = (el: HTMLElement) =>
+  el.closest(".pack-page")?.querySelector<HTMLElement>(".page-bar") ?? null;
 
 /** The words' parts: a column goes entry by entry, and a section's rule with its title. */
 const pieces = (text: HTMLElement[]): HTMLElement[] =>
@@ -125,12 +130,12 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
   }
   if (ghost.header) ghost.header.style.borderColor = "transparent";
   const seen = top && line && view && line.bottom > 80;
-  const bar = page.closest(".pack-page")?.querySelector<HTMLElement>(".page-bar");
-  if (!seen && bar) {
+  const bar = barOf(page);
+  const at = bar?.getBoundingClientRect();
+  if (!seen && bar && at) {
     // The window is about to jump to the top. Safari has the bar and a long
     // page's words a frame late after that: a bar of the copy's own holds the
     // place, and the words go as one sheet the size of the window.
-    const at = bar.getBoundingClientRect();
     const spare = bar.cloneNode(true) as HTMLElement;
     Object.assign(spare.style, {
       position: "absolute",
@@ -163,6 +168,7 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
       ? { bottom: line.bottom, left: line.left, width: line.width, tall: view.offsetHeight }
       : null,
     frame,
+    bar: at?.top ?? null,
     view: ghost.view,
     gone,
     dir,
@@ -175,6 +181,13 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
   const { frame, head, gone, dir, pace } = leave;
   const { in: duration, picture, shift } = PACE[pace];
   const { header, view, text } = parts(words);
+  const bar = barOf(words);
+  const rode = bar && leave.bar !== null ? leave.bar - bar.getBoundingClientRect().top : 0;
+  if (Math.abs(rode) > 0.5)
+    bar!.animate([{ transform: `translateY(${rode}px)` }, { transform: "none" }], {
+      duration,
+      easing: EASE,
+    });
   const crosses = header && view && leave.view && head;
   // A header that was out of sight comes in whole, with its rule and its picture.
   const all = pieces(

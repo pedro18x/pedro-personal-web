@@ -1887,6 +1887,11 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .page-ghost > div:first-child {
   position: absolute;
 }
+/* The bar it holds is there already: it does not come in again. */
+.page-ghost :is(.pack-page-bar, .pack-back),
+.page-ghost .pack-page-bar::after {
+  animation: none !important;
+}
 .pack-page-bar::after {
   content: "";
   position: absolute;
@@ -2798,6 +2803,13 @@ form[data-due] [type="submit"] {
 @media (min-width: 640px) {
   .lost-pack {
     --spread: 18deg;
+  }
+}
+/* Between the window that cuts the pack in its picture and the one that holds
+   all of it, the cut would graze its lower seal: there the whole pack fits. */
+@media (min-width: 900px) and (min-height: 1050px) {
+  .lost-pack {
+    --w: min(820px, (100svh - 291px) / 1.066);
   }
 }
 @keyframes lost-pouch {

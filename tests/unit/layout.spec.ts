@@ -10,14 +10,14 @@ const focusedPx = (width: number, height: number) => {
 
 test.describe("phone hand", () => {
   test("a short phone screen keeps the focused card clear of the status line and the row", () => {
-    expect(focusedPx(375, 500)).toBeLessThanOrEqual(500 - 62 - 104 - 22 + 0.5);
+    expect(focusedPx(375, 500)).toBeLessThanOrEqual(500 - 62 - 104 - 32 + 0.5);
   });
 
   test("a regular phone gives the focused card the room between the status line and the controls", () => {
-    // A small phone's page: 62 px above the card, 104 + 22 below.
-    expect(focusedPx(390, 600)).toBeCloseTo(600 - 62 - 104 - 22, 0);
-    // A short page (an in-app browser): 70 px above the card, 120 + 22 below.
-    expect(focusedPx(390, 620)).toBeCloseTo(620 - 70 - 120 - 22, 0);
+    // A small phone's page: 62 px above the card, 104 + 32 below.
+    expect(focusedPx(390, 600)).toBeCloseTo(600 - 62 - 104 - 32, 0);
+    // A short page (an in-app browser): 70 px above the card, 120 + 32 below.
+    expect(focusedPx(390, 620)).toBeCloseTo(620 - 70 - 120 - 32, 0);
     // A tall page is bound by the width: 82% of it, so the fan shows either side.
     expect(focusedPx(390, 844)).toBeCloseTo(390 * 0.82 * (CARD.height / CARD.width), 0);
   });

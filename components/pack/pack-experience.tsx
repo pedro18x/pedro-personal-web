@@ -148,6 +148,10 @@ function posterAnimation(name: string): CSSAnimation | null {
   return run ?? null;
 }
 
+/** What the still is in the middle of, by name: the live pack takes over once it has come to rest. */
+const posterMoving = (...names: string[]) =>
+  names.map(posterAnimation).find((run) => run && run.playState !== "finished");
+
 // Pages opened directly are plain paper: they come first, and what the
 // scene needs is fetched behind them (fetchCardsAhead).
 if (
@@ -620,6 +624,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       let sent = false;
       const send = () => {
         if (sent) return;
+        // Pressed just now, it gives in the hand first (globals.css).
+        const give = posterMoving("pack-give-1", "pack-give-2");
+        if (give) {
+          give.finished.then(send, send);
+          return;
+        }
         sent = true;
         dispatch({ type: "SCENE_READY", arrive: arrivePlanRef.current });
       };
@@ -631,9 +641,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // keep the still up until the cards can actually show their print.
     const enter = () => {
       // After a slow load the still is on its way round to the settled pack
-      // for a second (slowLoad): the live one takes over when it is there.
-      const round = posterAnimation("pack-wait-in");
-      if (round && round.playState !== "finished") {
+      // for a second (slowLoad): the live one takes over when it is there. So
+      // it does when the still was pressed just now and gives in the hand.
+      const round = posterMoving("pack-wait-in", "pack-give-1", "pack-give-2");
+      if (round) {
         round.finished.then(enter, enter);
         return;
       }

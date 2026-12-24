@@ -251,6 +251,27 @@ export function ContactForm() {
     keepInSight(field);
   }
 
+  // The sheet under the one that was sent is a fresh one: with the answer read
+  // it goes back to a sheet's own height, Send and the answer with it.
+  function freshSheet(field: HTMLTextAreaElement) {
+    if (!heldHeight.current) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pad = field.closest<HTMLElement>(".letter-pad")!;
+    const tall = field.offsetHeight;
+    heldHeight.current = false;
+    // Measured with the pad held, or the page would be short for a moment and
+    // lose its place.
+    pad.style.minHeight = `${pad.offsetHeight}px`;
+    field.style.height = "";
+    growField(field);
+    const rest = field.offsetHeight;
+    pad.style.minHeight = "";
+    field.animate([{ height: `${tall}px` }, { height: `${rest}px` }], {
+      duration: 480,
+      easing: "cubic-bezier(0.45, 0, 0.15, 1)",
+    });
+  }
+
   useEffect(
     () => () => {
       if (resetTimer.current) clearTimeout(resetTimer.current);
@@ -418,7 +439,7 @@ export function ContactForm() {
     setNextStatus({ text: SENT, failure: false });
     // The field grows with its text (field-sizing), so emptying a long
     // message would shrink it in one frame and lift the Send row under the
-    // pointer as the check draws. It keeps its height until the next input.
+    // pointer as the check draws. It keeps its height until that is over.
     const message = fieldOf(form, "message");
     if (message) {
       message.style.height = `${message.offsetHeight}px`;
@@ -434,6 +455,7 @@ export function ContactForm() {
       resetTimer.current = null;
       morph("Send message");
       setPhase("idle");
+      if (message) freshSheet(message as HTMLTextAreaElement);
     }, 2600);
   }
 
