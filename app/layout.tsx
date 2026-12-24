@@ -114,9 +114,11 @@ const PAGE_TURN = `(function(){
   addEventListener("pageshow",function(){delete root.dataset.leaving});
   addEventListener("popstate",function(e){if(e.hasUAVisualTransition)root.dataset.swiped="1";else delete root.dataset.swiped});
   addEventListener("pageswap",function(e){
-    var off=e.viewTransition;
-    if(window.GestureEvent&&!root.dataset.leaving&&off){off.ready.catch(function(){});off.skipTransition();return}
+    if(window.GestureEvent&&!root.dataset.leaving&&e.viewTransition){e.viewTransition.skipTransition();return}
     try{sessionStorage.setItem(key,location.pathname)}catch(e){}
+  });
+  addEventListener("unhandledrejection",function(e){
+    if(/view transition/i.test(e.reason&&e.reason.message)){e.preventDefault();e.stopImmediatePropagation()}
   });
   addEventListener("pagereveal",function(e){
     var from="",turn=e.viewTransition;

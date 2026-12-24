@@ -52,6 +52,7 @@ import {
 } from "@/lib/pack/state";
 import { useMorphedValue } from "@/components/use-morphing-text";
 import { giveFocus, onKeyboard } from "@/lib/give-focus";
+import { toTop } from "@/lib/page-top";
 import { requestFirstImages } from "@/lib/pack/first-images";
 import {
   CSS_EASE_STRONG,
@@ -195,9 +196,16 @@ const UNDER = "pack-under";
 function leaveUnder(e: React.MouseEvent) {
   // A new tab or window has nothing under it.
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  noteList();
   try {
     sessionStorage.setItem(UNDER, "1");
   } catch {}
+}
+/** Where the list stands goes on its entry, and a step before it may have left the scroll to the site. */
+function noteList() {
+  if (!stageEntry().packList) return;
+  window.history.scrollRestoration = "auto";
+  window.history.replaceState({ ...stageEntry(), packListY: window.scrollY }, "");
 }
 function takeUnder() {
   try {
@@ -710,6 +718,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   useEffect(() => {
     const left = () => {
       if (isDetailRoute(window.location.pathname)) window.history.scrollRestoration = "auto";
+      else noteList();
     };
     const kept = (e: PageTransitionEvent) => {
       if (e.persisted && window.history.state?.packY !== undefined)
@@ -793,7 +802,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // Restore the stage before the first refold frame, even from a page's foot.
       const y = window.scrollY;
       readTo.current[shownRoute.current] = y;
-      window.scrollTo({ top: 0, behavior: "instant" });
+      toTop();
       // Hold the leaving page where the visitor left it while it goes. Only
       // what was in the window is the sheet.
       if (page) {
@@ -1093,7 +1102,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           setListOpen(false);
           if (picked >= 0) dispatch({ type: "PICK", index: picked, via: "browser" });
         });
-        window.scrollTo({ top: 0, behavior: "instant" });
+        toTop();
       } else if (onList && !listOpen) {
         land(() => {
           listTracking.current = true;
@@ -1162,7 +1171,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (!listLeaving) return;
     const list = listSection.current;
     const { y, width } = listScroll.current;
-    window.scrollTo({ top: 0, behavior: "instant" });
+    toTop();
     // Out of the flow the list no longer gives the page a scrollbar. Where a
     // scrollbar takes room, the list keeps that room, so its column does not
     // shift sideways as the fade starts.
@@ -3073,8 +3082,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           }
           // A link here opens another page: Back from it finds the list where
           // it was left (see the mount effect).
-          if (link && stageEntry().packList)
-            window.history.replaceState({ ...stageEntry(), packListY: window.scrollY }, "");
+          if (link) noteList();
         }}
         className={
           listDrawn
