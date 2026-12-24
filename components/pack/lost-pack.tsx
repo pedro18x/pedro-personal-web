@@ -7,13 +7,21 @@ import { cards } from "@/lib/cards";
 import { towardCards, useCardsAhead } from "./cards-ahead";
 import { PackAtRest } from "./pack-at-rest";
 
-/** The 404's way back, in its bar. */
+/**
+ * The 404's way back, in its bar. It leads to the hand once the pack has been
+ * opened (the layout marks that before the first paint), to the pack until then.
+ */
 export function LostBack() {
   return (
     <Link href="/" onClick={towardCards} className="plain press pack-tool text-[#272a29]">
       <ArrowLeft size={15} aria-hidden="true" />
       <span>
-        Back<span className="max-sm:sr-only"> to the cards</span>
+        Back
+        <span className="max-sm:sr-only">
+          {" to the "}
+          <span className="hidden [html[data-pack-skip]_&]:inline">cards</span>
+          <span className="[html[data-pack-skip]_&]:hidden">pack</span>
+        </span>
       </span>
     </Link>
   );
