@@ -804,7 +804,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 }
 /* Into the opening shot: a cut, not a fade (see cutToScene). */
 .pack-poster[data-cut="1"] {
-  transition: opacity 0s linear 120ms;
+  transition: opacity 0s linear 90ms;
 }
 /* The still is as good as flat and has the first frame's light in it: seen
    from further round, its middle is a few pixels off the live pack's and a
@@ -817,7 +817,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   }
   .pack-poster[data-cut="1"] .pack-poster-motion img {
     opacity: 0;
-    transition: opacity 110ms linear;
+    transition: opacity 80ms linear;
   }
   .pack-poster[data-cut="1"] .pack-poster-shade {
     opacity: 0;

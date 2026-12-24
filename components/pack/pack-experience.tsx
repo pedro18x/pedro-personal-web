@@ -2225,8 +2225,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // The pictures of the first cards leave under the ones that take them over.
   const dealt = !listOpen && !initialRoute && webgl === "yes";
   // Into the opening shot the still and the live frame are as good as the
-  // same pixels, so the hand-over is a cut, softened over 110 ms (see the
-  // CSS): longer would show the still over a pack that has started to turn.
+  // same pixels, so the hand-over is a cut, softened over 80 ms (see the
+  // CSS), before the pack starts to turn (ENTRANCE.beats).
   const cutToScene = state.phase === "arriving";
   // So is it from the first cards' pictures to the cards, once the scene has
   // drawn them in the pictures' places (data-pack-due). At rest there the

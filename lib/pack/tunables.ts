@@ -100,9 +100,20 @@ export const PACK_REST = { y: 0.4, rx: -6, ry: -14, rz: -4 };
 export const ENTRANCE = {
   /**
    * Seconds from the first live frame. The weight and light settle during
-   * the turn so there is no separate wait for the invitation.
+   * the turn so there is no separate wait for the invitation. The turn starts
+   * as the still's last trace goes (80 ms, .pack-poster[data-cut]): any sooner
+   * and the pack is seen twice, a little apart. Until then both keep the
+   * still's own move.
    */
-  beats: { material: 0, light: 0, reveal: 0, sway: 0.5, weight: 0.21, invite: 0.61, ready: 0.94 },
+  beats: {
+    material: 0.08,
+    light: 0.08,
+    reveal: 0.08,
+    sway: 0.58,
+    weight: 0.29,
+    invite: 0.69,
+    ready: 1.02,
+  },
   /** How long the pull-back (reveal) and the settle (weight) take, from their beats. */
   revealDuration: 0.92,
   weightDuration: 0.61,
