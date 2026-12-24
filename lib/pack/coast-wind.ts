@@ -80,7 +80,8 @@ const skyOf = (home: Point, from: Point, to: Point, top: number): Sky => ({
 });
 /** The whole sky of each cut, in the middle card's units. */
 const SKY = {
-  wide: skyOf(toKite(676, 128), toKite(-1060, 85), toKite(1620, 345), toKite(0, 70).y),
+  // Clear of the boat: the tail streams to the right of the kite and hangs to the mast's height.
+  wide: skyOf(toKite(630, 128), toKite(-1060, 85), toKite(1620, 345), toKite(0, 70).y),
   tall: skyOf(toKite(538, -176), toKite(-215, -310), toKite(775, 335), toKite(0, -320).y),
 };
 export const coastKite = (tall: boolean): Kite => createKite(false, tall ? SKY.tall : SKY.wide);
@@ -109,7 +110,7 @@ export function coastFlight(
   const wind = span(t, 0.26, 0.525) * (1 - span(t, 0.526, 0.765));
   const drift = Math.sin((t - 0.38) * 16 + breeze.time * 2.65) * wind;
   out.wind = wind;
-  out.x = 396 + (tall ? 142 : 280) * wind + drift * 51 + 171 * breeze.x;
+  out.x = 396 + (tall ? 142 : 234) * wind + drift * 51 + 171 * breeze.x;
   out.y = 206 - (tall ? 382 : 78) * wind - 15 * drift + (tall ? 96 : 31) * breeze.y;
   out.a = 0.27 + 0.19 * wind + 0.16 * drift + 0.39 * breeze.x;
   return out;
