@@ -30,7 +30,7 @@ export default function KitePage({
       <link
         rel="preload"
         as="image"
-        href={left ? "/kite/coast-lit.webp" : "/kite/beacon-joined-lit.webp"}
+        href={left ? "/kite/bay-left.webp" : "/kite/bay-right.webp"}
         fetchPriority="high"
       />
       <Sunset left={left} copied={left && searchParams.copied === "1"} />

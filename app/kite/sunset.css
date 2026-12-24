@@ -87,10 +87,10 @@
   border-radius: inherit;
 }
 .coast {
-  background-image: url(/kite/coast-lit.webp);
+  background-image: url(/kite/bay-left.webp);
 }
 .beacon {
-  background-image: url(/kite/beacon-joined-lit.webp);
+  background-image: url(/kite/bay-right.webp);
   border-radius: 0 4.8% 4.8% 0 / 0 3.44% 3.44% 0;
 }
 .bay[data-side="left"] .beacon,

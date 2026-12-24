@@ -296,9 +296,14 @@ function look(surface: HTMLElement, view: View) {
   const find = (what: string) => surface.querySelector<SVGElement>(what)!;
   find("[data-shore]").setAttribute("transform", `scale(${x} ${y})`);
   // The birds are not on the card. The far shore begins where its print ends,
-  // and runs further into it the more of it there is.
+  // and comes further into it the more of it there is, up to its own edge.
   find("[data-gulls]").style.opacity = `${soft((0.44 - close) / 0.38)}`;
-  find("#sea-fade stop").setAttribute("offset", `${Math.max(0, 0.17 - (1008 / x - 552) / 276)}`);
+  const out = clamp((1008 / x - 552) / 180, 0, 1);
+  const [from, to] = surface.querySelectorAll("#sea-fade stop");
+  to.setAttribute("offset", `${0.17 * (1 - out)}`);
+  from.setAttribute("offset", `${Math.max(0, 0.17 * (1 - 2 * out))}`);
+  if (out < 1) find("[data-far]").setAttribute("mask", "url(#shore)");
+  else find("[data-far]").removeAttribute("mask");
   find("[data-edge]").style.opacity = `${close}`;
   surface.style.setProperty("--close-x", `${x / CLOSE.x}`);
   surface.style.setProperty("--close-y", `${y / CLOSE.y}`);
@@ -839,13 +844,17 @@ export function Sky({
       onPointerCancel={finish}
     >
       <defs>
-        <linearGradient id="sea-fade">
-          <stop offset="0" stopColor="white" stopOpacity="0" />
-          <stop offset="0.17" stopColor="white" />
-        </linearGradient>
-        <mask id="shore">
-          <rect x="456" y="396" width="552" height="704" fill="url(#sea-fade)" />
-        </mask>
+        {onCard && (
+          <>
+            <linearGradient id="sea-fade">
+              <stop offset="0.17" stopColor="white" stopOpacity="0" />
+              <stop offset="0.17" stopColor="white" />
+            </linearGradient>
+            <mask id="shore">
+              <rect x="456" y="396" width="552" height="704" fill="url(#sea-fade)" />
+            </mask>
+          </>
+        )}
         <path id="flight-ink" data-ink="" />
         <path data-measure="" />
         <clipPath id="flight-crop">
@@ -857,19 +866,19 @@ export function Sky({
           <image
             data-gulls=""
             y="396"
-            href={onCard ? "/kite/gulls.webp" : "/kite/coast-lit.webp"}
+            href={onCard ? "/kite/gulls.webp" : "/kite/bay-left.webp"}
             width="552"
             height={onCard ? (704 * 544) / 1090 : 704}
             preserveAspectRatio="none"
           />
           <image
+            data-far=""
             x="456"
             y="396"
-            href="/kite/beacon-lit.webp"
+            href="/kite/bay-over.webp"
             width="552"
             height="704"
             preserveAspectRatio="none"
-            mask="url(#shore)"
           />
         </g>
       </g>

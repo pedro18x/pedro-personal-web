@@ -25,8 +25,8 @@ const SENT = `if(location.hash.length>1)document.documentElement.dataset.sent="1
 export default function PostcardPage() {
   return (
     <>
-      <link rel="preload" as="image" href="/kite/coast-lit.webp" fetchPriority="high" />
-      <link rel="preload" as="image" href="/kite/beacon-lit.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href="/kite/bay-left.webp" fetchPriority="high" />
+      <link rel="preload" as="image" href="/kite/bay-over.webp" fetchPriority="high" />
       <script dangerouslySetInnerHTML={{ __html: SENT }} />
       <Postcard />
     </>

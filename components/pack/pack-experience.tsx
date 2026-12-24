@@ -1646,7 +1646,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   useEffect(() => {
     if (!canDraw || fromList || Postcard) return;
     preparePostcard();
-    for (const file of ["kite/gulls", "kite/beacon-lit", "backs/kite-lit"]) {
+    for (const file of ["kite/gulls", "kite/bay-over", "backs/kite-lit"]) {
       const image = new Image();
       image.src = `/${file}.webp`;
     }
@@ -1659,7 +1659,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       if (!entry.isIntersecting) return;
       seen.disconnect();
       preparePostcard();
-      for (const file of ["kite/coast-lit", "kite/beacon-lit", "backs/kite-lit"]) {
+      for (const file of ["kite/bay-left", "kite/bay-over", "backs/kite-lit"]) {
         const image = new Image();
         image.src = `/${file}.webp`;
       }
