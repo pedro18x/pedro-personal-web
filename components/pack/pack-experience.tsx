@@ -2842,7 +2842,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             <button
               type="button"
               ref={openButton}
-              aria-label="Open the pack"
+              // The words on the screen are in it, for whoever says them aloud.
+              aria-label={`Open the pack. Drag the seal or ${coarse ? "tap" : "click"} to open.`}
               className={`pack-invitation press${!invitedNow || tabbed ? "" : " pack-fade-in"}`}
               data-waits={invitedNow ? undefined : ""}
               onFocus={() => {
