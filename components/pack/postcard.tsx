@@ -1,14 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import {
-  useCallback,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  type MutableRefObject,
-} from "react";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, PenLine, Play, RotateCcw, SkipForward, Undo2 } from "lucide-react";
 import { PageLinks } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
@@ -17,6 +10,7 @@ import {
   printFlight,
   decodeFlight,
   encodeFlight,
+  isTall,
   MAX_STROKES,
   type Flight,
   type Point,
@@ -28,10 +22,38 @@ import type { KiteRow } from "./kite-link";
 import { openKiteRow } from "./kite-row";
 import "./postcard.css";
 
+/** A drawing in the making: the lines of each press, which Undo takes back together. */
+type Drawing = Flight[];
+
+/**
+ * A visitor's own drawing stays for the visit: put down and picked up again,
+ * or over a refresh. Only a share ever puts it in a link.
+ */
+function kept(key: string) {
+  const own = {
+    drawing: [] as Drawing,
+    keep(drawing: Drawing) {
+      own.drawing = drawing;
+      try {
+        if (drawing.length) sessionStorage.setItem(key, JSON.stringify(drawing));
+        else sessionStorage.removeItem(key);
+      } catch {
+        /* no storage: it stays until the page goes */
+      }
+    },
+  };
+  try {
+    own.drawing = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+  } catch {}
+  return own;
+}
+const onCard = kept("kite-card");
+/** The drawing on a page of its own (SENT in app/postcard/page.tsx reads it too). */
+const onPage = kept("kite-page");
+
 type Inline = {
   /** Set where the drawing is on the card itself: its paper is laid over the reverse. */
   rig?: Rig;
-  draft: MutableRefObject<Flight>;
   /** Set where it opens in the list. */
   row?: KiteRow;
   onClose: () => void;
@@ -67,14 +89,13 @@ function fadeButtons(row: HTMLElement) {
 export function Postcard({ inline }: { inline?: Inline }) {
   const rig = inline?.rig;
   const row = inline?.row;
-  const draft = inline?.draft;
   const onMove = inline?.onMove;
   const print = useRef<HTMLDivElement>(null);
-  const [strokes, setStrokes] = useState<Flight>(() => draft?.current ?? []);
-  const [received, setReceived] = useState(false);
-  const [still, setStill] = useState(false);
   // The cards are one tap away from a drawing opened on its own.
   const alone = !inline;
+  const [strokes, setStrokes] = useState<Drawing>(() => (alone ? [] : onCard.drawing));
+  const [received, setReceived] = useState(false);
+  const [still, setStill] = useState(false);
   useCardsAhead(alone ? "/?card=interests" : null);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState("");
@@ -83,19 +104,27 @@ export function Postcard({ inline }: { inline?: Inline }) {
   const actions = useRef<HTMLDivElement>(null);
   /** The paper has been cleared: its words wait for the kite to be back up. */
   const [cleared, setCleared] = useState(false);
-  const lines = useMemo(() => (received ? strokes : printFlight(strokes)), [received, strokes]);
+  const lines = useMemo(
+    () => (received ? strokes.flat() : printFlight(strokes.flat())),
+    [received, strokes],
+  );
+  // On the card there is paper up to its own words. A drawing that has used it
+  // brings it along, and the paper keeps its size as long as it is out.
+  const [tall, setTall] = useState(() => !!rig || isTall(strokes.flat()));
   const empty = !lines.length;
   const full = lines.length === MAX_STROKES;
 
-  useLayoutEffect(() => {
-    if (draft) draft.current = strokes;
-  }, [draft, strokes]);
+  /** What the visitor has drawn: on the paper, and kept. */
+  function own(drawing: Drawing) {
+    setStrokes(drawing);
+    (alone ? onPage : onCard).keep(drawing);
+  }
 
   useLayoutEffect(() => {
-    if (!draft) return;
+    if (alone) return;
     const surface = print.current!;
     const focusPaper = () => {
-      if (draft.current.length === MAX_STROKES) {
+      if (onCard.drawing.flat().length === MAX_STROKES) {
         giveFocus(surface.parentElement?.querySelector("button"));
       } else giveFocus(paper.current);
     };
@@ -103,8 +132,8 @@ export function Postcard({ inline }: { inline?: Inline }) {
       focusPaper();
       if (!row) return;
       // A drawing that was kept has its kite in the air already.
-      rest(paper.current!, printFlight(draft.current));
-      const opened = openKiteRow(surface.parentElement!, row.link, () => !draft.current.length);
+      rest(paper.current!, printFlight(onCard.drawing.flat()));
+      const opened = openKiteRow(surface.parentElement!, row.link, () => !onCard.drawing.length);
       const cue = requestAnimationFrame(() => onMove?.(true));
       row.close = (done) => {
         if (!surface.dataset.closing) onMove?.(false);
@@ -129,7 +158,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
         focusPaper();
         onMove?.(true);
         const { flight } = rig.kite;
-        if (flight) stop = movePrint(surface, printFlight(draft.current), flight, seat);
+        if (flight) stop = movePrint(surface, printFlight(onCard.drawing.flat()), flight, seat);
         requestAnimationFrame(() => {
           sheet.over = false;
           rig.kite.wake?.();
@@ -155,7 +184,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
           stop = () => end.cancel();
         };
         if (still) leave();
-        else stop = movePrint(surface, printFlight(draft.current), flight, seat, leave);
+        else stop = movePrint(surface, printFlight(onCard.drawing.flat()), flight, seat, leave);
       },
     };
     const seat = () => sheet.seat;
@@ -176,7 +205,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
       rig.kite.paper = null;
       delete surface.dataset.ready;
     };
-  }, [draft, rig, row, onMove]);
+  }, [alone, rig, row, onMove]);
 
   useLayoutEffect(() => {
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -192,7 +221,11 @@ export function Postcard({ inline }: { inline?: Inline }) {
       if (shown) paper.current!.dataset.landed = "";
       const code = location.hash.slice(1);
       const drawing = decodeFlight(code);
-      setStrokes(drawing || []);
+      const next = drawing ? [drawing] : onPage.drawing;
+      // The visitor's own is there as it was left, too.
+      if (!drawing && next.length) paper.current!.dataset.landed = "";
+      setStrokes(next);
+      if (isTall(next.flat())) setTall(true);
       setReceived(!!drawing);
       setPlaying(!!drawing && !motion.matches && !shown);
       setNotice(code && !drawing ? "Incomplete link." : "");
@@ -200,7 +233,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
     }
     readPreference();
     motion.addEventListener("change", readPreference);
-    if (!draft) {
+    if (alone) {
       readLink();
       window.addEventListener("hashchange", readLink);
     }
@@ -208,10 +241,10 @@ export function Postcard({ inline }: { inline?: Inline }) {
       motion.removeEventListener("change", readPreference);
       window.removeEventListener("hashchange", readLink);
     };
-  }, [draft]);
+  }, [alone]);
 
-  function draw(stroke: Point[]) {
-    setStrokes([...strokes, stroke]);
+  function draw(stroke: Point[], more?: boolean) {
+    own(more ? [...strokes.slice(0, -1), [...strokes.at(-1)!, stroke]] : [...strokes, [stroke]]);
     setNotice("");
     setPlaying(false);
   }
@@ -221,7 +254,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
     if (received) history.pushState(history.state, "", "/postcard");
     fadeButtons(actions.current!);
     setCleared(true);
-    setStrokes([]);
+    own([]);
     setReceived(false);
     setPlaying(false);
     setNotice("");
@@ -243,6 +276,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
           playing={playing}
           readOnly={received || full}
           onCard={!!rig}
+          tall={tall}
           onStroke={draw}
           onEnd={endReplay}
         />
@@ -281,10 +315,10 @@ export function Postcard({ inline }: { inline?: Inline }) {
                   type="button"
                   className="pack-pill"
                   onClick={() => {
-                    if (lines.length === 1) return fresh();
+                    if (strokes.length === 1) return fresh();
                     setPlaying(false);
                     setNotice("");
-                    setStrokes(strokes.slice(0, -1));
+                    own(strokes.slice(0, -1));
                   }}
                 >
                   <Undo2 size={16} aria-hidden /> <span>Undo</span>

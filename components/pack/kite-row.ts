@@ -52,7 +52,7 @@ export function openKiteRow(table: HTMLElement, link: KiteLink, empty: () => boo
   // The sail in the link, on the paper's own measure.
   const from = {
     x: (sail.left + sail.width / 2 - now.left) * unit,
-    y: (sail.top + sail.height / 2 - now.top) * unit,
+    y: 1100 - (now.bottom - sail.top - sail.height / 2) * unit,
     size: sail.height * unit,
   };
   // A drawing left on the paper stays there: only the row opens and closes.

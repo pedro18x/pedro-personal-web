@@ -10,6 +10,12 @@ html:has(.flight-table) {
   --ink: #5f1262;
   --bow: #5b105b;
   --yellow: #f9d855;
+  /* The sheet's height for 1008 across, and with the card's paper above it (RISE). */
+  --high: 1100;
+}
+.flight-table:has([data-tall]),
+[data-sent="tall"] .flight-table {
+  --high: 1230;
 }
 .postcard {
   position: relative;
@@ -36,7 +42,7 @@ html:has(.flight-table) {
   padding-block: 10px;
 }
 .flight-print {
-  width: min(100%, max(230px, (100dvh - 210px) * 1008/1100), 680px);
+  width: min(100%, max(230px, (100dvh - 210px) * 1008 / var(--high)), 680px);
   position: relative;
 }
 .flight-invitation {
@@ -98,7 +104,7 @@ html:has(.flight-table) {
 .flight-paper {
   display: block;
   width: 100%;
-  aspect-ratio: 1008/1100;
+  aspect-ratio: 1008 / var(--high);
   /* The paper of the shore's own picture, which begins part way down. */
   background: #f8f9f4;
   border-radius: 4.5% / 4.12%;
@@ -197,7 +203,7 @@ html:has(.flight-table) {
   }
   .postcard .flight-paper {
     grid-area: 1/1;
-    width: min(40vw, (100dvh - 100px) * 1008/1100);
+    width: min(40vw, (100dvh - 100px) * 1008 / var(--high));
   }
 
   .postcard .flight-actions {
@@ -271,12 +277,11 @@ html:has(.flight-table) {
     linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
   mask-composite: intersect;
 }
-/* The card's paper above the sheet: a stroke may begin there and come down. */
+/* The card's own words above the paper: a stroke may begin there and come down. */
 .flight-above {
   position: absolute;
-  inset: 0 0 78.125%;
+  inset: 0 0 calc(var(--high) / 1408 * 100%);
   touch-action: none;
-  cursor: crosshair;
 }
 .flight-card .flight-paper {
   position: absolute;
@@ -284,7 +289,7 @@ html:has(.flight-table) {
   width: 100%;
   background: transparent;
   box-shadow: none;
-  border-radius: 0 0 4.76% 4.76% / 0 0 4.36% 4.36%;
+  border-radius: 0 0 4.76% 4.76% / 0 0 3.9% 3.9%;
 }
 .flight-card .flight-paper[data-lifting] {
   overflow: visible;

@@ -19,8 +19,14 @@ export const metadata: Metadata = {
   ),
 };
 
-/** A friend's drawing is on its way: until it is read, the paper does not ask for one. */
-const SENT = `if(location.hash.length>1)document.documentElement.dataset.sent="1"`;
+/**
+ * A drawing is on its way, a friend's in the link or the visitor's own from
+ * before a refresh: until it is read, the paper does not ask for one. It is
+ * tall already if the drawing is (isTall).
+ */
+const SENT =
+  `try{var f=location.hash.slice(1)||sessionStorage.getItem("kite-page");` +
+  `if(f)document.documentElement.dataset.sent=/~|:-/.test(f)?"tall":"1"}catch(e){}`;
 
 export default function PostcardPage() {
   return (

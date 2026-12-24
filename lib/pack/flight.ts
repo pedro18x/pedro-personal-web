@@ -1,31 +1,39 @@
 // The paper is 1008 × 1100 on every screen. Encode two 9-bit coordinates in
 // three URL-safe characters. The fragment never goes to the server.
+// On the card the paper goes on for RISE more, up to the card's own words: a
+// stroke that reaches in there is marked with ~ and measured from that edge.
 export type Point = { x: number; y: number };
 export type Flight = Point[][];
 const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
 export const MAX_STROKES = 32;
+export const RISE = 130;
+const rises = (stroke: Point[]) => stroke.some(({ y }) => y < 0);
+/** Whether a drawing needs the taller paper. */
+export const isTall = (flight: Flight) => flight.some(rises);
 const budget = 480;
 
 export function encodeFlight(flight: Flight) {
   return flight
-    .map((stroke) =>
-      stroke
-        .map(({ x, y }) => {
-          const n = Math.round((x * 511) / 1008) * 512 + Math.round((y * 511) / 1100);
-          return alphabet[n >> 12] + alphabet[(n >> 6) & 63] + alphabet[n & 63];
-        })
-        .join(""),
-    )
+    .map((stroke) => {
+      const up = rises(stroke) ? RISE : 0;
+      const code = stroke.map(({ x, y }) => {
+        const n = Math.round((x * 511) / 1008) * 512 + Math.round(((y + up) * 511) / (1100 + up));
+        return alphabet[n >> 12] + alphabet[(n >> 6) & 63] + alphabet[n & 63];
+      });
+      return (up ? "~" : "") + code.join("");
+    })
     .join(".");
 }
 
 export function decodeFlight(code: string): Flight | null {
-  if (!code || code.length > budget * 3 + MAX_STROKES || /[^A-Za-z0-9_.-]/.test(code)) return null;
+  if (!code || code.length > budget * 3 + MAX_STROKES * 2) return null;
   const parts = code.split(".");
-  if (parts.length > MAX_STROKES || code.length - parts.length + 1 > budget * 3) return null;
+  if (parts.length > MAX_STROKES || code.replace(/[.~]/g, "").length > budget * 3) return null;
   const flight: Flight = [];
-  for (const part of parts) {
-    if (part.length < 6 || part.length % 3) return null;
+  for (const marked of parts) {
+    const up = marked[0] === "~" ? RISE : 0;
+    const part = up ? marked.slice(1) : marked;
+    if (part.length < 6 || part.length % 3 || /[^A-Za-z0-9_-]/.test(part)) return null;
     const stroke: Point[] = [];
     for (let i = 0; i < part.length; i += 3) {
       const n =
@@ -34,7 +42,7 @@ export function decodeFlight(code: string): Flight | null {
         alphabet.indexOf(part[i + 2]);
       stroke.push({
         x: Math.round(((n >> 9) * 1008) / 511),
-        y: Math.round(((n & 511) * 1100) / 511),
+        y: Math.round(((n & 511) * (1100 + up)) / 511) - up,
       });
     }
     flight.push(stroke);

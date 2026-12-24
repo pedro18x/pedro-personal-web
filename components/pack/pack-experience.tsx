@@ -7,7 +7,6 @@ import {
   showDealt,
   writeSessionOpened,
 } from "@/lib/pack/dealt";
-import type { Flight } from "@/lib/pack/flight";
 import { usePathname } from "next/navigation";
 import {
   memo,
@@ -136,6 +135,8 @@ const UnfoldedPage = memo(function UnfoldedPage(props: ComponentProps<UnfoldedPa
 });
 
 const loadPostcard = () => import("./postcard").then((m) => m.Postcard);
+/** How long the cards lie as they were dealt before a refresh opens what was open. */
+const REOPEN_MS = 800;
 /** The drawing sheet opens and closes on the cues a page does. */
 const scoreSheet = (opens: boolean) => playHit(opens ? MIX.expand : MIX.collapse);
 
@@ -1617,9 +1618,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** The scene's own way to put the card back: a finger that pulls it down. */
   const onPutDown = useCallback(() => putBackNow.current(undefined, "gesture"), []);
 
-  // A drawing belongs to this visit, even if the visitor puts the card
-  // down and comes back. Only an explicit share ever serializes it to a URL.
-  const draft = useRef<Flight>([]);
   const drawButton = useRef<HTMLButtonElement>(null);
   const [Postcard, setPostcard] = useState<Awaited<ReturnType<typeof loadPostcard>> | null>(null);
   const [editing, setEditing] = useState<"card" | "list" | null>(null);
@@ -1649,7 +1647,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     else if (kiteRow.current?.close) kiteRow.current.close(done);
     else done();
   }, [rig]);
-  const drawSheet = { draft, onClose: closeDrawing, onMove: scoreSheet };
+  const drawSheet = { onClose: closeDrawing, onMove: scoreSheet };
   useEffect(() => {
     if (editing && !drawing && !keepDrawing) setEditing(null);
   }, [drawing, editing, keepDrawing]);
@@ -1746,6 +1744,22 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       else if (at.includes("joined")) move(() => dispatch({ type: "JOIN", via }));
     } else if (at.length) giveBack(at.length);
   };
+  // A refresh in the joined picture or in a drawing opens it again once the
+  // cards are at rest, as the browser's Forward would.
+  const reloaded = useRef(true);
+  const uncovered = screen.phase !== "unfolded" && (state.phase === "hand" || canDraw || fromList);
+  useEffect(() => {
+    if (!reloaded.current || !uncovered) return;
+    const { packSteps: at = [] } = stageEntry();
+    if (at.includes("joined") || at.includes("drawing")) {
+      const reopen = setTimeout(() => {
+        reloaded.current = false;
+        steps.current.follow?.();
+      }, REOPEN_MS);
+      return () => clearTimeout(reopen);
+    }
+    reloaded.current = false;
+  }, [uncovered]);
   const invitation = (
     <button
       type="button"
