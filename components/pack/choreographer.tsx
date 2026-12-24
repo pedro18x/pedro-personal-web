@@ -50,7 +50,7 @@ import {
   sealGrip,
   sealRelease,
 } from "@/lib/pack/opening";
-import { DEALT_EASE } from "@/lib/pack/dealt";
+import { DEALT_EASE, takeOver } from "@/lib/pack/dealt";
 import { headerPicture } from "./page-stain";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
@@ -403,6 +403,37 @@ export function Choreographer({
         invalidate();
       };
     };
+    /**
+     * The same for what a page of its own carries here (towardCards): it goes on
+     * moving until the scene has drawn once, however long a phone takes. `go`
+     * then takes it over from where it is by now.
+     */
+    const onceCarried = (go: () => void) => {
+      timeline.pause();
+      rig.drawn = () => {
+        go();
+        layPage();
+        invalidate();
+        // The page gives way two frames from here, and the move starts with it.
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (tl.current !== timeline) return;
+            timeline.play().time(1e-3);
+            invalidate();
+          }),
+        );
+      };
+      setTimeout(() => takeOver(rig), 1500);
+    };
+    const layPage = () =>
+      document.querySelector<HTMLElement>(".page-carry")?.setAttribute("data-laid", "");
+    /** The five from the 404: their pictures fade as the cards under them gather pace. */
+    const fromFan = (fan: Pose[]) =>
+      onceCarried(() => {
+        (carriedFan(vpRef.current) ?? fan).forEach((stood, i) => set(rig.cards[i], stood));
+        const pace = { timeScale: 1, duration: DEALT.carried, ease: "power2.in" };
+        gsap.fromTo(timeline, { timeScale: 0.02 }, pace);
+      });
     if (state.phase === "sealed") rig.lastPick = null;
     if (state.phase === "hand") rig.lastPick ??= state.focus;
     if (state.phase === "inspecting" && cards[state.index].id !== "work")
@@ -788,6 +819,7 @@ export function Choreographer({
           run.cues.sort((a, b) => a.at - b.at);
           plan.begin();
           carry(run, plan.duration, plan.duration + wait);
+          return run;
         };
         if (rig.souvenir && from?.phase === "loading" && !reducedMotion) {
           // From the kite's page: the Interests card is held up there, on the
@@ -798,14 +830,20 @@ export function Choreographer({
           set(rig.pack, pack);
           const held = cards.findIndex((card) => card.id === "interests");
           rig.flip[held].v = 1;
-          putAwayFrom(
-            rig.cards.map((_, i) => {
-              if (i === held) return carriedPose(vp) ?? inspectPose(vp);
-              rig.opacity[i].v = 0;
-              return recededPose(vp, i, held);
-            }),
-            PUT_AWAY.handOver,
-          );
+          const start = () =>
+            putAwayFrom(
+              rig.cards.map((_, i) => {
+                if (i === held) return carriedPose(vp) ?? inspectPose(vp);
+                rig.opacity[i].v = 0;
+                return recededPose(vp, i, held);
+              }),
+              PUT_AWAY.handOver,
+            );
+          const first = start();
+          onceCarried(() => {
+            gsap.killTweensOf(first.clock);
+            start();
+          });
           break;
         }
         if (flying && from?.phase === "sealed") {
@@ -1502,7 +1540,7 @@ export function Choreographer({
           );
         // Back from the 404 page: its five cards come up out of its pack into the hand.
         const fan = from?.phase === "loading" && !reducedMotion ? carriedFan(vp) : null;
-        if (fan) timeline.delay(DEALT.carried);
+        if (fan) fromFan(fan);
         fan?.forEach((stood, i) => {
           set(rig.cards[i], stood);
           rig.opacity[i].v = 1;
@@ -1616,7 +1654,7 @@ export function Choreographer({
         if (alone) hidePouch();
         // Picked on the 404 page: a pick like one from the hand, from where they stood there.
         const fan = from?.phase === "loading" && !reducedMotion ? carriedFan(vp) : null;
-        if (fan) timeline.delay(DEALT.carried);
+        if (fan) fromFan(fan);
         fan?.forEach((stood, i) => {
           set(rig.cards[i], stood);
           rig.flip[i].v = 0;
@@ -2011,9 +2049,9 @@ export function Choreographer({
     // Make sure the first frame after a change renders even with zero-length tweens.
     invalidate();
     // The page left behind waits for that frame: until now the pack was set out.
-    if (from?.phase === "loading")
-      document.querySelector<HTMLElement>(".page-carry")?.setAttribute("data-laid", "");
+    if (from?.phase === "loading" && !rig.drawn) layPage();
     return () => {
+      gsap.killTweensOf(timeline);
       timeline.kill();
       score.kill();
       if (moving.current === timeline) moving.current = null;

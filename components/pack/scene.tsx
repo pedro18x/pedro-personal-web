@@ -1260,11 +1260,14 @@ function SceneContent({
   });
   // On a visit that starts on the cards, their pictures hold their places
   // until the cards themselves are drawn there (data-pack-due in globals.css).
-  // The last frame before it still has the pack in it.
+  // The last frame before it still has the pack in it. From the kite's page
+  // it is the deck on its way home that is waited for.
   const dealt = useRef(false);
   useFrame(() => {
-    if (dealt.current || rig.pouchOpacity > 0 || rig.cardsInPack) return;
-    if (state.phase !== "hand" && state.phase !== "inspecting") return;
+    if (dealt.current) return;
+    const out = state.phase === "hand" || state.phase === "inspecting";
+    const shown = out && rig.pouchOpacity === 0 && !rig.cardsInPack;
+    if (!shown && !(rig.souvenir && rig.drawn)) return;
     dealt.current = true;
     requestAnimationFrame(() => {
       whenDrawn(gl, () => takeOver(rig));

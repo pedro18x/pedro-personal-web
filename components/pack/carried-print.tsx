@@ -27,8 +27,9 @@ export function CarriedPrint({ rig }: { rig: Rig }) {
     if (!rig.souvenir || print.current === null) return;
     if (!print.current) {
       const page = document.querySelector<HTMLElement>(".page-carry.sunset");
-      // It is on its reverse once the put-away has it (choreographer).
-      if (!page || rig.flip[HELD].v < 0.5) return;
+      // It is on its reverse once the put-away has it (choreographer), and goes
+      // on by itself until the scene has drawn all that comes after it.
+      if (!page || rig.drawn || rig.flip[HELD].v < 0.5) return;
       const bay = page.querySelector<HTMLElement>(".bay");
       const el = page.querySelector<HTMLElement>(
         bay?.dataset.side === "left" ? ".coast" : ".beacon",

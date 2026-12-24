@@ -670,7 +670,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 }
 @media (prefers-reduced-motion: no-preference) {
   .page-carry :is(.bay, .flight-print) {
-    animation: page-carry-lift 1200ms cubic-bezier(0.14, 0.72, 0.2, 1) forwards;
+    animation: page-carry-lift 3000ms linear forwards;
   }
   /* Its shadow falls further off as it leaves the table. */
   .page-carry :is(.thread, .flight-print)::before {
@@ -687,7 +687,19 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 @media (prefers-reduced-motion: no-preference) {
   /* The kite's line is wound in while the cards are fetched. */
   .page-carry .thread::after {
+    transform-origin: 0 50%;
     animation: page-carry-reel 440ms cubic-bezier(0.4, 0, 0.3, 1) forwards;
+  }
+  .page-carry .beacon .thread::after {
+    transform-origin: 100% 50%;
+  }
+  /* From where both halves lay together (--was: how much larger or smaller). */
+  .page-carry .bay[data-parting] .diptych {
+    animation: page-carry-gather 600ms cubic-bezier(0.19, 0.83, 0.26, 1) backwards;
+  }
+  .page-carry .bay[data-parting][data-side="left"] .beacon,
+  .page-carry .bay[data-parting][data-side="right"] .coast {
+    animation: page-carry-leave 600ms cubic-bezier(0.19, 0.83, 0.26, 1) backwards;
   }
   /* Its half of the sunset is then the back of a real card, and turns over
      with it (CarriedPrint); the other half leaves the way it came. */
@@ -704,6 +716,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     transform: none;
     box-shadow: none;
     transition: none;
+    animation: none;
   }
   .page-carry.sunset[data-lifted] .thread::before {
     animation: page-carry-out 260ms linear forwards;
@@ -717,6 +730,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     left: 0;
     transform-origin: 0 0;
     box-shadow: none;
+    animation: none;
   }
   .page-carry.sunset[data-lifted] .shore:not([data-held]) {
     transform: none;
@@ -750,7 +764,20 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 }
 @keyframes page-carry-reel {
   to {
-    width: 0;
+    transform: scaleX(0);
+  }
+}
+@keyframes page-carry-gather {
+  from {
+    transform: translateX(calc(-1 * var(--aside))) scale(var(--was));
+  }
+  to {
+    transform: translateX(calc(var(--sign) * 25%)) scale(1);
+  }
+}
+@keyframes page-carry-leave {
+  from {
+    transform: translateX(0);
   }
 }
 @keyframes page-carry-part {
@@ -763,11 +790,21 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     opacity: 0;
   }
 }
-/* Picked up. Larger, never smaller: the kite's string runs off the window's edge. */
+/* Picked up, and then still on its way up for as long as the stage may take: it
+   never comes to rest before its card turns. Larger, never smaller: the kite's
+   string runs off the window's edge. */
 @keyframes page-carry-lift {
-  to {
-    translate: 0 -16px;
-    scale: 1.035;
+  0% {
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 0.85);
+  }
+  14% {
+    translate: 0 -11px;
+    scale: 1.022;
+    animation-timing-function: cubic-bezier(0.33, 0.4, 0.66, 0.85);
+  }
+  100% {
+    translate: 0 -46px;
+    scale: 1.075;
   }
 }
 @keyframes page-carry-shade {
@@ -783,7 +820,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   animation: page-carry-out 160ms ease-out forwards;
 }
 /* To the sealed pack instead (--rise and --grow, in towardCards): the cards
-   slide back into the 404's, the outer ones first, while it goes to where the
+   slide back into the 404's, the outer ones faster, while it goes to where the
    stage has its own. Both are the same picture there, paper and all. */
 @media (prefers-reduced-motion: no-preference) {
   .page-carry[data-home] .lost-pack {
@@ -791,7 +828,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     animation: page-carry-home 760ms cubic-bezier(0.35, 0.1, 0.12, 1) forwards;
   }
   .page-carry[data-home] .lost-card {
-    animation: page-carry-fold 440ms calc((2 - var(--late)) * 35ms) cubic-bezier(0.35, 0.1, 0.3, 1)
+    animation: page-carry-fold calc(510ms - var(--late) * 35ms) cubic-bezier(0.35, 0.1, 0.3, 1)
       forwards;
   }
 }
@@ -807,7 +844,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
 }
 @media (prefers-reduced-motion: no-preference) {
   .page-carry .lost-card[data-picked] {
-    animation: page-carry-pick 1300ms cubic-bezier(0.2, 0.7, 0.2, 1) forwards;
+    animation: page-carry-pick 3000ms linear forwards;
   }
   .page-carry.lost[data-over]:not([data-home]) {
     opacity: 1;
@@ -821,17 +858,25 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   }
   .page-carry.lost[data-over]:not([data-home]) .lost-cards {
     opacity: 0;
-    transition: opacity 80ms linear 34ms;
+    transition: opacity 60ms linear;
   }
   .page-carry.lost[data-over]:not([data-home]) .lost-pouch {
     translate: 0 100%;
     transition: translate 460ms cubic-bezier(0.55, 0, 0.85, 0.4);
   }
 }
-/* Out along its own length, a little straighter as it clears the others. */
+/* Out along its own length, a little straighter as it clears the others: quick
+   at first, and still on its way when the scene takes it over. */
 @keyframes page-carry-pick {
-  to {
-    transform: rotate(calc(var(--turn) * 0.84)) translateY(calc(var(--lift) * 1.36));
+  0% {
+    animation-timing-function: cubic-bezier(0.2, 0.7, 0.5, 0.88);
+  }
+  13% {
+    transform: rotate(calc(var(--turn) * 0.92)) translateY(calc(var(--lift) * 1.2));
+    animation-timing-function: cubic-bezier(0.33, 0.4, 0.66, 0.85);
+  }
+  100% {
+    transform: rotate(calc(var(--turn) * 0.8)) translateY(calc(var(--lift) * 1.5));
   }
 }
 /* Cards set out behind a page: on screen once, too faint to see. */
@@ -846,6 +891,12 @@ body:has(.page-carry) .pack-canvas {
 }
 body:has(.page-carry) .pack-status {
   animation-duration: 1ms;
+}
+/* The room round the 404's cards is its own sheet, which goes at once: the
+   stage's light and dim come up from that tone, not from under it. */
+body:has(.page-carry.lost:not([data-over], [data-home])) :is(.pack-backdrop, .pack-dim) {
+  opacity: 0 !important;
+  transition: none;
 }
 /* The same words are not there twice (handOverLinks in cards-ahead.ts). */
 body:has(.page-carry.postcard .pack-links) .pack-status .pack-links {

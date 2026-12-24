@@ -220,7 +220,19 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   // Into the hand all five start out of the pack.
   else if (href === "/")
     copy.querySelectorAll<HTMLElement>(".lost-card").forEach((el) => (el.dataset.picked = ""));
+  // Two halves held together part again: one card goes back in the pack. The
+  // copy is laid out parted, and its move is transforms only: on a phone the
+  // stage starts under it and holds up everything else.
+  const whole = copy.querySelector<HTMLElement>('.bay[data-open="true"]');
+  if (whole) {
+    whole.dataset.open = "false";
+    whole.dataset.parting = "";
+  }
   document.body.append(copy);
+  if (whole) {
+    const [was, is] = [page, copy].map((el) => el.querySelector<HTMLElement>(".diptych")!);
+    whole.style.setProperty("--was", `${was.offsetWidth / is.offsetWidth}`);
+  }
   // The kite goes on from where it is.
   const twins = copy.getAnimations({ subtree: true });
   const place = (a: Animation, all: Element[]) => {
@@ -236,9 +248,6 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
     // An entrance that is over does not play again.
     else if (!(a as CSSAnimation).animationName.startsWith("page-carry")) a.finish();
   }
-  // Two halves held together part again: one card goes back in the pack.
-  const whole = copy.querySelector<HTMLElement>('.bay[data-open="true"]');
-  if (whole?.offsetWidth) whole.dataset.open = "false";
   const move = twins.find((a) => (a as CSSAnimation).animationName === "page-carry-home");
   const until = performance.now() + CARRY_MS;
   const wait = () => {
