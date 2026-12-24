@@ -19,7 +19,7 @@ export default function NotFound() {
       <div className="page-bar">
         <LostBack />
       </div>
-      <div className="mx-auto w-full max-w-[48rem] px-5 sm:px-6">
+      <div className="mx-auto w-full max-w-[48rem] px-(--column-side)">
         <header>
           <h1 className="paper-title">Page not found.</h1>
           <p className="lost-links">

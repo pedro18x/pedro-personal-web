@@ -11,7 +11,7 @@
   min-height: 100dvh;
   background: #f7f8f3;
   color: #272a29;
-  --side: clamp(16px, 3vw, 44px);
+  --side: max(clamp(16px, 3vw, 44px), var(--inset-x));
   padding: 0 var(--side) max(env(safe-area-inset-bottom), 20px);
   display: flex;
   flex-direction: column;

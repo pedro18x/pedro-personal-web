@@ -2953,7 +2953,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             : "sr-only"
         }
       >
-        <div className="mx-auto max-w-[48rem] px-5 pb-20 sm:px-6">
+        <div className="mx-auto max-w-[48rem] px-(--column-side) pb-20">
           <header className="paper-head">
             {/* The page's heading when the list is what is on screen (or the
                 server's page at /); a section heading under a page's own h1. */}
@@ -2996,7 +2996,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   )}
                   {card.reverseRows?.map((row) => (
                     <div key={row.title}>
-                      <p className="font-medium text-[#272a29]">
+                      <p className="entry-name font-medium text-[#272a29]">
                         {row.href ? (
                           <a
                             href={row.href}

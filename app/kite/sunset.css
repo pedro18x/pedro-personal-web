@@ -169,7 +169,7 @@
     --aside: calc(var(--beside) / 2);
   }
   .bay-actions {
-    inset: auto max(var(--bar-side), env(safe-area-inset-right)) 14px auto;
+    inset: auto var(--bar-side) max(14px, env(safe-area-inset-bottom)) auto;
     flex-direction: column;
     align-items: flex-end;
   }

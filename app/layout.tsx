@@ -49,9 +49,15 @@ export const metadata: Metadata = {
   ...shareMetadata(title, site.url),
 };
 
-/** The browser's own chrome (address bar, status bar) in the pages' paper. */
+/**
+ * The browser's own chrome (address bar, status bar) in the pages' paper. The
+ * page reaches the glass on every side: on its side, a phone kept the stage out
+ * of the notch's strip, and it stood on the page as a grey box. Bars, buttons
+ * and text keep clear of it by themselves (--inset-x in globals.css).
+ */
 export const viewport: Viewport = {
   themeColor: "#f7f8f3",
+  viewportFit: "cover",
 };
 
 /**

@@ -31,7 +31,11 @@
   /* The bar at the top of every screen: the ways around, on the right, in the
      same place on the stage and on each page. */
   --bar-top: max(14px, env(safe-area-inset-top));
-  --bar-side: clamp(20px, 3vw, 44px);
+  --bar-side: max(clamp(20px, 3vw, 44px), var(--inset-x));
+  /* The strip a phone's notch takes when it lies on its side. */
+  --inset-x: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  /* Beside a page's column of text, which stands in the middle. */
+  --column-side: max(20px, var(--inset-x) - max(0px, (100vw - 48rem) / 2));
   /* Beside each of its words. */
   --tool-pad: 12px;
   /* Where a scrolled bar rides up to. */
@@ -87,11 +91,16 @@
     --tool-pad: 8px;
   }
 }
+@media (min-width: 640px) {
+  :root {
+    --column-side: max(24px, var(--inset-x) - max(0px, (100vw - 48rem) / 2));
+  }
+}
 /* A tablet held upright is hardly wider than a page's column: the bar stands
    on the column's edges there instead of just outside them. */
 @media (min-width: 640px) and (max-width: 900px) {
   :root {
-    --bar-side: max(24px, (100vw - 720px) / 2);
+    --bar-side: max(24px, (100vw - 720px) / 2, var(--inset-x));
   }
 }
 
@@ -1889,7 +1898,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-reading {
   position: absolute;
   z-index: 10;
-  inset: 58px max(5vw, env(safe-area-inset-right)) 68px 48%;
+  inset: 58px max(5vw, var(--inset-x)) 68px 48%;
   display: flex;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1900,8 +1909,14 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   user-select: text;
   touch-action: pan-y;
 }
+/* Where it is longer than its place the next line fades: it scrolls. */
+.pack-reading {
+  --fade: 16px;
+  mask-image: linear-gradient(transparent, black var(--fade) calc(100% - var(--fade)), transparent);
+}
 .pack-reading > div {
   margin-block: auto;
+  padding-block: var(--fade);
   max-width: 26rem;
 }
 .pack-reading h2 {
@@ -1993,6 +2008,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
    at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print. */
 .project-entry {
   position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
@@ -2001,6 +2017,12 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .project-entry + .project-entry {
   margin-top: 44px;
 }
+/* The name and its arrow are one box, so the ring round them is one too. */
+.project-link {
+  display: inline-block;
+}
+/* The link covers the whole entry. Its picture lies under everything else in
+   it, so a press on the picture is a press on the link. */
 .project-link::after {
   content: "";
   position: absolute;
@@ -2020,7 +2042,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   --my: 0;
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.72'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
   position: relative;
-  width: min(100vw - 48px, 64rem);
+  z-index: -1;
+  width: min(100vw - 2 * max(24px, var(--inset-x)), 64rem);
   left: 50%;
   translate: -50%;
   aspect-ratio: 16 / 9;
@@ -2361,16 +2384,24 @@ html[data-arriving] .project-figure img {
 }
 /* The message takes the height the window has left (672px is the rest of the
    page), so Send and the last line stand in sight without a scroll. It grows
-   with its text. */
+   with its text; where the browser cannot do that the form does (growField in
+   contact-form.tsx). */
 .letter textarea.field-input {
   min-height: clamp(120px, 100svh - 672px, 232px);
   padding: 19px 0 34px;
   resize: none;
 }
-/* Without it the field cannot grow with its text, so it can be dragged. */
-@supports not (field-sizing: content) {
+/* In a short window the air round the sheet gives way as well. */
+@media (min-width: 600px) and (max-height: 800px) {
+  .letter-page {
+    gap: 20px;
+    margin-top: 24px;
+  }
+  .letter-page > form {
+    gap: 20px;
+  }
   .letter textarea.field-input {
-    resize: vertical;
+    min-height: clamp(96px, 100svh - 612px, 176px);
   }
 }
 .letter-error {
@@ -2432,14 +2463,21 @@ html[data-arriving] .project-figure img {
    with nothing to say a button follows. The rows and the message's own space
    give way first (the field grows with its text), so Send stands in sight. */
 @media (max-width: 599px) and (max-height: 760px) {
+  .letter-page {
+    gap: 12px;
+    margin-top: 12px;
+  }
+  .letter-page > form {
+    gap: 16px;
+  }
   .letter-label {
-    line-height: 54px;
+    line-height: 52px;
   }
   .letter .field-input {
-    min-height: 54px;
+    min-height: 52px;
   }
   .letter textarea.field-input {
-    min-height: clamp(88px, 100svh - 576px, 128px);
+    min-height: clamp(72px, 100svh - 602px, 128px);
   }
 }
 /* The browser's own tint would lie on the paper as a block. */
@@ -2846,6 +2884,11 @@ html[data-arriving] .project-figure img {
 /* Two or three lines each: of like length, no line left with its last words. */
 .collection-copy p {
   text-wrap: balance;
+}
+/* A name with its date: beside the floated print Safari balances by the
+   narrower width, and dropped some of the dates to a line of their own. */
+.collection-copy .entry-name {
+  text-wrap: wrap;
 }
 .collection-link {
   display: inline-block;

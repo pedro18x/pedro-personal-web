@@ -100,6 +100,50 @@ function clearDraft() {
   } catch {}
 }
 
+/**
+ * The message is as tall as its text (field-sizing in ui/textarea.tsx). An older
+ * Safari cannot do that, so there the height is set from the text here. Its
+ * row holds its own height meanwhile: the page never gets shorter in between,
+ * so it does not jump.
+ */
+function growField(field: HTMLElement) {
+  const row = field.closest<HTMLElement>(".letter-row");
+  if (!row || CSS.supports("field-sizing", "content")) return;
+  row.style.minHeight = `${row.offsetHeight}px`;
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight}px`;
+  row.style.minHeight = "";
+}
+
+/**
+ * An iPhone lays its keyboard over the page and scrolls to the words before
+ * the field has grown, so the line being written ended up underneath. This
+ * brings it up, with room under the page for as long as the field is written in.
+ */
+function keepInSight(field: HTMLTextAreaElement, again = true) {
+  const view = window.visualViewport;
+  const keys = view ? window.innerHeight - view.height : 0;
+  if (!view || keys < 120 || field.selectionEnd < field.value.length) return;
+  const { bottom } = field.getBoundingClientRect();
+  const words = bottom - parseFloat(getComputedStyle(field).paddingBottom);
+  const hidden = Math.ceil(words + 14 - view.offsetTop - view.height);
+  if (hidden <= 0) return;
+  document.body.style.paddingBottom ||= `${keys}px`;
+  window.scrollBy({ top: hidden, behavior: "instant" });
+  // The new room counts from the next frame on.
+  if (again) requestAnimationFrame(() => keepInSight(field, false));
+}
+
+/** The room goes again with the keyboard, the page first where it would end up. */
+function giveRoomBack() {
+  const { body, documentElement: page } = document;
+  const room = parseFloat(body.style.paddingBottom) || 0;
+  if (!room) return;
+  const end = page.scrollHeight - room - window.innerHeight;
+  if (window.scrollY > end) window.scrollTo({ top: Math.max(0, end) });
+  setTimeout(() => (body.style.paddingBottom = ""), 500);
+}
+
 /** The paper plane a message leaves as; it comes in once someone writes. */
 type PlaneModule = typeof import("@/lib/pack/message-plane");
 let planeModule: PlaneModule | null = null;
@@ -193,15 +237,15 @@ export function ContactForm() {
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const request = useRef<AbortController | null>(null);
   const plane = useRef<MessagePlane | null>(null);
-  // The message field's height held through the receipt (see handleSubmit).
-  const heldHeight = useRef<string | null>(null);
+  // The message field's height is held through the receipt (see handleSubmit).
+  const heldHeight = useRef(false);
 
-  // The held height goes on the field's next input, so it follows its text
-  // again. A height the visitor dragged it to since then is theirs and stays.
-  function releaseHeight(field: HTMLTextAreaElement) {
-    if (heldHeight.current === null) return;
-    if (field.style.height === heldHeight.current) field.style.height = "";
-    heldHeight.current = null;
+  // The height goes on the field's next input, so it follows its text again.
+  function followText(field: HTMLTextAreaElement) {
+    if (heldHeight.current) field.style.height = "";
+    heldHeight.current = false;
+    growField(field);
+    keepInSight(field);
   }
 
   useEffect(
@@ -218,6 +262,21 @@ export function ContactForm() {
     if (!formRef.current || !restoreDraft(formRef.current)) return;
     setDirty(true);
     loadPlane();
+    const message = fieldOf(formRef.current, "message");
+    if (message) growField(message);
+  }, []);
+
+  // Turned on its side, a phone gives the same text fewer lines.
+  useEffect(() => {
+    let width = window.innerWidth;
+    const turned = () => {
+      if (window.innerWidth === width || !formRef.current) return;
+      width = window.innerWidth;
+      const message = fieldOf(formRef.current, "message");
+      if (message?.value) growField(message);
+    };
+    window.addEventListener("resize", turned);
+    return () => window.removeEventListener("resize", turned);
   }, []);
 
   // Reward early, punish late: leaving an EMPTY field shows no error (a
@@ -334,11 +393,10 @@ export function ContactForm() {
       // The field grows with its text (field-sizing), so emptying a long
       // message would shrink it in one frame and lift the Send row under the
       // pointer as the check draws. It keeps its height until the next input.
-      // A height the visitor set by dragging the corner is left alone.
-      const message = form.elements.namedItem("message");
-      if (message instanceof HTMLTextAreaElement && !message.style.height) {
+      const message = fieldOf(form, "message");
+      if (message) {
         message.style.height = `${message.offsetHeight}px`;
-        heldHeight.current = message.style.height;
+        heldHeight.current = true;
       }
       form.reset();
       clearDraft();
@@ -448,9 +506,12 @@ export function ContactForm() {
                 touched.message && errors.message ? "contact-message-error" : undefined
               }
               className={inputClasses}
-              onBlur={(e) => handleBlur("message", e.currentTarget.value)}
+              onBlur={(e) => {
+                giveRoomBack();
+                handleBlur("message", e.currentTarget.value);
+              }}
               onChange={(e) => {
-                releaseHeight(e.currentTarget);
+                followText(e.currentTarget);
                 handleChange("message", e.currentTarget.value);
               }}
             />

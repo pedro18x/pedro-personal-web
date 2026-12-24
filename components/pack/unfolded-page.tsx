@@ -332,7 +332,7 @@ export function UnfoldedPage({
         <div className="page-body">
           <span className="pack-page-lip" aria-hidden="true" />
           <div
-            className={`mx-auto max-w-[48rem] px-5 sm:px-6 ${route === "/contact" ? "pb-8" : "pb-16"}`}
+            className={`mx-auto max-w-[48rem] px-(--column-side) ${route === "/contact" ? "pb-8" : "pb-16"}`}
           >
             <div className="pack-page-words">
               <div ref={words}>
@@ -457,7 +457,7 @@ export function UnfoldedPage({
                 )}
 
                 {route === "/contact" && (
-                  <div className="mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
+                  <div className="letter-page mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
                     <ContactForm />
                     <p className="text-[15px] leading-[1.55] text-[#5f635e]">
                       I’m also on{" "}

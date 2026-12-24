@@ -219,7 +219,8 @@ export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspe
  *
  * A press on the still is kept from here too (`html[data-pack-eager]`, the
  * count of them), also before the app has run: the pack gives at once
- * (globals.css), and opens as soon as it has landed.
+ * (globals.css), and opens as soon as it has landed. Heard on the way down:
+ * while React takes the page over it stops a click before it comes back up.
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
@@ -232,7 +233,7 @@ export const STILL_READY_JS =
   "addEventListener('click',function(e){" +
   "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip||e.target.closest('a,button'))return;" +
   "var h=innerHeight;if(Math.abs(e.clientX-innerWidth/2)<h*.25&&Math.abs(e.clientY-h*.472)<h*.33)" +
-  "d.dataset.packEager=1+(+d.dataset.packEager||0)%2});" +
+  "d.dataset.packEager=1+(+d.dataset.packEager||0)%2},true);" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**
