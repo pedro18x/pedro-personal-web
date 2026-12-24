@@ -2426,8 +2426,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           className="pack-canvas fixed inset-x-0 top-0 h-[100svh] transition-opacity duration-300 [transition-timing-function:var(--ease-strong)]"
           style={{
             opacity: sceneHidden ? 0 : 1,
-            // Moving cards pass over the emerging copy or the leaving page, under the status line.
-            zIndex: (dealing && listDrawn) || sceneOver ? 21 : undefined,
+            // Moving cards pass over the hint, and over the emerging copy or the
+            // leaving page, under the status line.
+            zIndex: (dealing && listDrawn) || sceneOver ? 21 : 1,
             pointerEvents: sceneHidden || inCard || (listLeaving && dealing) ? "none" : "auto",
             ...(cutToCards
               ? { transitionDelay: "0ms", transitionDuration: "var(--dealt-over)" }
@@ -2445,6 +2446,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 }),
           }}
           aria-hidden="true"
+          // The other buttons, and Ctrl on a Mac, open the browser's own menu.
+          onPointerDownCapture={(e) => {
+            const menu = e.ctrlKey && navigator.platform.startsWith("Mac");
+            if (e.button !== 0 || menu) e.stopPropagation();
+          }}
           onPointerDown={settleEarly}
         >
           {SceneView && (
@@ -2580,7 +2586,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
 
       {/* Bottom: one quiet line and the controls, outside the card. */}
       <div
-        className="pack-hud pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center"
+        className="pack-hud pointer-events-none absolute inset-x-0 bottom-0 flex flex-col items-center gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] text-center"
         hidden={hudHidden}
       >
         {/* One hint for every phase, so it changes in place. On the GitHub

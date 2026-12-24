@@ -1556,11 +1556,16 @@ function SceneContent({
     );
   };
   const activateAction = useCallback(
-    (i: number) => {
+    (i: number, aside: boolean) => {
       const action = cards[i].primaryAction;
       if (!action) return;
-      if (action.kind === "unfold") dispatch({ type: "UNFOLD", route: action.route });
-      else window.open(action.href, "_blank", "noopener,noreferrer");
+      if (action.kind === "external" || aside)
+        window.open(
+          action.kind === "external" ? action.href : action.route,
+          "_blank",
+          "noopener,noreferrer",
+        );
+      else dispatch({ type: "UNFOLD", route: action.route });
     },
     [dispatch],
   );
@@ -2855,7 +2860,7 @@ function SceneContent({
           invalidate();
         } else if (e.pointerType === "touch" && lastPointerCell.current) pointCalendar(null);
         else if (detailUnder(i, e)) onDetailPress(e.uv?.x);
-        else if (overReverseAction(i, e)) activateAction(i);
+        else if (overReverseAction(i, e)) activateAction(i, e.metaKey || e.ctrlKey || e.shiftKey);
         else {
           const href = rowUnder(i, e)?.href;
           if (href) window.open(href, "_blank", "noopener,noreferrer");

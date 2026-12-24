@@ -832,7 +832,7 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
    at once. */
 @media (prefers-reduced-motion: no-preference) {
   .pack-poster[data-cut="1"] {
-    z-index: 1;
+    z-index: 2;
   }
   .pack-poster[data-cut="1"] .pack-poster-motion img {
     opacity: 0;
@@ -1621,6 +1621,14 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 }
 .pack-copy .check-draw {
   color: #272a29;
+}
+/* Each row on its own: the cards on their way pass over the hint and under the
+   controls (the canvas is at 1). */
+.pack-hud > * {
+  z-index: 10;
+}
+.pack-hud > .pack-hint {
+  z-index: 0;
 }
 .pack-hint {
   display: grid;

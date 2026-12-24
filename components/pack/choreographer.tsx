@@ -124,6 +124,14 @@ declare global {
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
 
+const depthAt = (z: number) => (CAMERA.distance - z) / CAMERA.distance;
+
+/** The same card nearer to the window (or further), looking just as it does now. */
+function atDepth(from: Pose, z: number): Pose {
+  const k = depthAt(z) / depthAt(from.z);
+  return { ...from, x: from.x * k, y: from.y * k, s: from.s * k, z };
+}
+
 /**
  * The ease of one coordinate of a card that also comes nearer, so that what the
  * window shows of the move is `ease` and nothing else. Nearer is further from
@@ -137,12 +145,11 @@ function asSeen(
   near: (t: number) => number,
   share: number,
 ) {
-  const depth = (z: number) => (CAMERA.distance - z) / CAMERA.distance;
-  const [a, b] = [from / depth(zFrom), to / depth(zTo)];
+  const [a, b] = [from / depthAt(zFrom), to / depthAt(zTo)];
   return (t: number) => {
     if (t >= 1 || Math.abs(to - from) < 1e-4) return t;
     const z = zFrom + (zTo - zFrom) * near(Math.min(1, t / share));
-    return ((a + (b - a) * ease(t)) * depth(z) - from) / (to - from);
+    return ((a + (b - a) * ease(t)) * depthAt(z) - from) / (to - from);
   };
 }
 
@@ -629,7 +636,8 @@ export function Choreographer({
         const to = home(i);
         const flown = away?.index === i ? away : null;
         const gone = out && i !== (state.phase === "inspecting" ? state.index : i);
-        const unseen = away?.unseen || gone || rig.opacity[i].v === 0;
+        // With no picture to fly home the page was read past it: they are all below.
+        const unseen = !away || away.unseen || gone || rig.opacity[i].v === 0;
         rig.cardTilt[i].tx = 0;
         rig.cardTilt[i].ty = 0;
         timeline.to(rig.lift[i], { v: 0, duration: d(0.2) }, 0);
@@ -1576,6 +1584,11 @@ export function Choreographer({
             } else if (!sameCard) {
               // A corner lifts clear before the card travels across the
               // fan. Level it on the way down, still moving into place.
+              // From the tray it is over the one it replaces before it moves: the
+              // two swap along one line, and would meet half way otherwise.
+              const left = from?.phase === "inspecting" && !oneCard ? from.index : null;
+              if (left !== null && c.z - recededPose(vp, i, left).z < 1)
+                set(c, atDepth(c, rig.cards[left].z + 0.4));
               const rise = dur * 0.46;
               const weight = reducedMotion ? 0 : dur / pace;
               const { z, rx, ...targetPose } = heldCard(vp, state);
