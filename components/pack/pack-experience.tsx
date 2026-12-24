@@ -77,6 +77,7 @@ import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { holdPicture } from "./page-stain";
+import { addressedCard, stageEntry, useStageHistory, type Step } from "./stage-history";
 import { SceneBoundary } from "./scene-boundary";
 import { readKiteLink, type KiteRow } from "./kite-link";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
@@ -137,25 +138,6 @@ if (
 // Sound gets ready while the pack loads, so the first touch of the pack (the
 // gesture that unlocks it) does not pay for it mid-tear.
 if (typeof window !== "undefined") warmAudio();
-
-/**
- * The list's marks on a history entry: View as a list adds an entry on the
- * same URL, so Back (a phone's back gesture too) closes the list instead of
- * leaving the site, and the scroll the list was left at when a link in it
- * opened another page.
- */
-interface ListEntry {
-  packList?: boolean;
-  packPick?: boolean;
-  packListY?: number;
-}
-const listEntry = (): ListEntry => (window.history.state as ListEntry | null) ?? {};
-/** The marks to keep when the entry's URL is rewritten (Next adds its own keys back). */
-const keptListMarks = (): ListEntry | null => {
-  const { packList, packListY, packPick } = listEntry();
-  if (packPick) return { packPick, packListY };
-  return packList ? { packList, packListY } : null;
-};
 
 /** The move under way is a swipe the browser has shown (see data-swiped in the layout). */
 const swiped = () => document.documentElement.dataset.swiped === "1";
@@ -521,7 +503,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const root = document.documentElement;
     root.toggleAttribute("data-pack-skip", returning || carried);
     // As the layout's script had it, or for a link that did not load the page again.
-    if (!returning || rig.souvenir || listEntry().packList) delete root.dataset.packDeal;
+    if (!returning || rig.souvenir || stageEntry().packList) delete root.dataset.packDeal;
     else root.dataset.packDeal = wantedIndex >= 0 ? cards[wantedIndex].id : "hand";
     showDealt();
     const webgl2 = hasWebGL();
@@ -542,7 +524,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     }
     // Back onto the list's entry from a page opened in the list loads this
     // page again: the list comes back where it was left.
-    const entry = listEntry();
+    const entry = stageEntry();
     if (webgl2 && entry.packPick && wantedIndex >= 0) {
       setListPick(wantedIndex);
       listScroll.current = { y: entry.packListY ?? 0, width: document.documentElement.clientWidth };
@@ -656,23 +638,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [state.phase]);
 
   const router = useRouter();
-  // Keep ?card=<id> in the URL while a card is open, so the link is shareable.
-  // A page's URL is the State → URL effect's below; this one catches up once
-  // the stage's own URL is back (after Write to me swapped /work for
-  // /contact, the entry under it still names the Work card).
-  useEffect(() => {
-    if (typeof window === "undefined" || state.phase === "unfolded" || state.phase === "loading")
-      return;
-    if (isDetailRoute(window.location.pathname)) return;
-    const url = new URL(window.location.href);
-    const wanted = state.phase === "inspecting" ? cards[state.index].id : null;
-    const returning = url.searchParams.get("return") === "kite";
-    if (url.searchParams.get("card") === wanted && !returning) return;
-    if (returning) url.searchParams.delete("return");
-    if (wanted) url.searchParams.set("card", wanted);
-    else url.searchParams.delete("card");
-    window.history.replaceState(keptListMarks(), "", url.pathname + url.search);
-  }, [state, pathname]);
   const onSceneFailed = useCallback(() => dispatch({ type: "SCENE_FAILED" }), []);
 
   // Any change of card, side or phase dismisses the calendar day; a card left
@@ -921,7 +886,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     setListPick(null);
     showList();
     // Its own history entry on the same URL: Back closes the list.
-    if (!listEntry().packList) {
+    if (!stageEntry().packList) {
       window.history.pushState({ packList: true }, "");
       listPushed.current = true;
     }
@@ -970,15 +935,17 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** Back to the cards and Escape: back through the list's entry when this page added it. */
   const leaveList = () => {
     if (listBackPending.current) return;
-    if (listPushed.current && listEntry().packList) {
+    if (listPushed.current && stageEntry().packList) {
       listBackPending.current = true;
-      window.history.back();
+      // (Past the drawing's entry, when one is open.)
+      window.history.go(stageEntry().packSteps?.includes("drawing") ? -2 : -1);
       return;
     }
     // An entry this page did not add (the list came back with the page):
     // going back through it would load the page again, so it is unmarked.
     setListPick(null);
-    if (listEntry().packList) window.history.replaceState({ ...listEntry(), packList: false }, "");
+    if (stageEntry().packList)
+      window.history.replaceState({ ...stageEntry(), packList: false }, "");
     closeList();
   };
   useEffect(() => {
@@ -999,6 +966,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     window.addEventListener("scroll", note, { passive: true });
     return () => window.removeEventListener("scroll", note);
   }, [listOpen]);
+  /** The browser's Back and Forward over what lies on the hand (set below, with the drawing). */
+  const steps = useRef<{
+    wasOurs?: () => boolean;
+    follow?: (land?: (move: () => void) => void) => void;
+  }>({});
   /** The scene's own way to take a state at once (see its props). */
   const takeState = useRef<((move?: () => void) => void) | null>(null);
   // Back and Forward through the list's entry close and open it again.
@@ -1019,7 +991,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       page?.removeAttribute("data-still");
     };
     const onSwipe = () => {
-      const { packList: onList, packPick } = listEntry();
+      const { packList: onList, packPick } = stageEntry();
       const route = window.location.pathname;
       const id = new URLSearchParams(window.location.search).get("card");
       const picked = packPick ? cards.findIndex((c) => c.id === id) : -1;
@@ -1045,7 +1017,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       } else if (onList && !listOpen) {
         land(() => {
           listTracking.current = true;
-          listReturnY.current = listEntry().packListY ?? listScroll.current.y;
+          listReturnY.current = stageEntry().packListY ?? listScroll.current.y;
           setListPick(null);
           setListFromHand(false);
           setListLeaving(false);
@@ -1054,15 +1026,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           if (state.phase === "inspecting") dispatch({ type: "PUT_BACK", via: "browser" });
           else listPushed.current = true;
         });
-      }
+      } else steps.current.follow?.(land);
     };
     const onPop = () => {
+      if (steps.current.wasOurs?.()) return;
       if (swiped() && webgl === "yes") {
         delete document.documentElement.dataset.swiped;
         onSwipe();
         return;
       }
-      const { packList: onList, packPick } = listEntry();
+      const { packList: onList, packPick } = stageEntry();
       if (listOpen && packPick) {
         const id = new URLSearchParams(window.location.search).get("card");
         const index = cards.findIndex((c) => c.id === id);
@@ -1075,16 +1048,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         closeList(listScroll.current.y);
       } else if (onList && !listOpen && webgl === "yes" && screen.phase !== "unfolded") {
         listBackPending.current = false;
-        if (state.phase === "inspecting" && listEntry().packListY !== undefined) {
+        if (state.phase === "inspecting" && stageEntry().packListY !== undefined) {
           setListPick(state.index);
           dispatch({ type: "PUT_BACK", via: keyed() });
         } else {
           setListPick(null);
           listPushed.current = true;
         }
-        listReturnY.current = listEntry().packListY ?? listScroll.current.y;
+        listReturnY.current = stageEntry().packListY ?? listScroll.current.y;
         showList();
-      }
+      } else steps.current.follow?.();
     };
     window.addEventListener("popstate", onPop);
     return () => window.removeEventListener("popstate", onPop);
@@ -1516,7 +1489,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       if (onSwapSpot(e)) return;
       stampSwap(e);
     }
-    if (listPick !== null && listEntry().packPick) {
+    if (listPick !== null && stageEntry().packPick) {
       if (!listBackPending.current) window.history.back();
       listBackPending.current = true;
       return;
@@ -1601,6 +1574,61 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (fromList && drawButton.current)
       kiteRow.current = { link: readKiteLink(drawButton.current), close: null };
     setEditing(fromList ? "list" : "card");
+  };
+
+  /* ---------- The browser's Back: one step for each thing on the hand ---------- */
+  const lifted = state.phase === "inspecting" && listPick === null;
+  const inPicture = state.phase === "joined" && !state.parting;
+  const onHand = useMemo(
+    () =>
+      [lifted && "card", inPicture && "joined", drawing && "drawing"].filter(
+        (step): step is Step => !!step,
+      ),
+    [lifted, inPicture, drawing],
+  );
+  const { giveBack, wasOurs } = useStageHistory(
+    {
+      steps: onHand,
+      card: state.phase === "inspecting" ? cards[state.index].id : null,
+      up: screen.phase !== "unfolded" && state.phase !== "loading",
+    },
+    pathname,
+  );
+  steps.current.wasOurs = wasOurs;
+  // `land` for a swipe the browser has shown already.
+  steps.current.follow = (land) => {
+    if (screen.phase === "unfolded" || isDetailRoute(window.location.pathname)) return;
+    window.history.scrollRestoration = "auto";
+    const { packSteps: at = [] } = stageEntry();
+    if (drawing) {
+      if (at.includes("drawing")) return;
+      if (land) land(() => setEditing(null));
+      else closeDrawing();
+      return;
+    }
+    if (at.includes("drawing")) return canDraw || fromList ? startDrawing() : giveBack(1);
+    if (listOpen || listLeaving) return;
+    const move = land ?? ((now: () => void) => now());
+    const via = land ? "browser" : keyed();
+    const index = cards.findIndex((card) => card.id === addressedCard());
+    if (state.phase === "inspecting") {
+      if (index === state.index) return;
+      if (index < 0) lastPutBack.current = state.index;
+      move(() =>
+        dispatch(
+          index < 0 ? { type: "PUT_BACK", via } : { type: "PICK", index, side: state.side, via },
+        ),
+      );
+    } else if (state.phase === "joined") {
+      if (at.includes("joined") || state.parting) return;
+      move(() => {
+        dispatch({ type: "PART" });
+        if (land) dispatch({ type: "PARTED", via });
+      });
+    } else if (state.phase === "hand") {
+      if (index >= 0) move(() => dispatch({ type: "PICK", index, side: pickSide(narrow), via }));
+      else if (at.includes("joined")) move(() => dispatch({ type: "JOIN", via }));
+    } else if (at.length) giveBack(at.length);
   };
   const invitation = (
     <button
@@ -2916,8 +2944,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           }
           // A link here opens another page: Back from it finds the list where
           // it was left (see the mount effect).
-          if (link && listEntry().packList)
-            window.history.replaceState({ ...listEntry(), packListY: window.scrollY }, "");
+          if (link && stageEntry().packList)
+            window.history.replaceState({ ...stageEntry(), packListY: window.scrollY }, "");
         }}
         className={
           listDrawn

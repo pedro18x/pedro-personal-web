@@ -85,10 +85,10 @@ export type PackEvent =
   | { type: "STEP"; delta: 1 | -1; via?: EventVia }
   | { type: "PUT_BACK"; via?: EventVia }
   /** From the hand into the picture the five cards make, and out of it. */
-  | { type: "JOIN" }
+  | { type: "JOIN"; via?: EventVia }
   | { type: "PART" }
   /** The cards are back in the hand. */
-  | { type: "PARTED" }
+  | { type: "PARTED"; via?: EventVia }
   /** `over`: laid over the stage, wherever the cards are. */
   | { type: "UNFOLD"; route: DetailRoute; via?: EventVia; over?: true }
   /** Page folds back into the card, landing on its reverse, or uncovers the stage it lies over. */
@@ -217,7 +217,7 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
         : state;
 
     case "JOIN":
-      return state.phase === "hand" ? { phase: "joined" } : state;
+      return state.phase === "hand" ? { phase: "joined", via: event.via } : state;
 
     case "PART":
       return state.phase === "joined" && !state.parting
@@ -225,7 +225,9 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
         : state;
 
     case "PARTED":
-      return state.phase === "joined" && state.parting ? { phase: "hand", focus: 2 } : state;
+      return state.phase === "joined" && state.parting
+        ? { phase: "hand", focus: 2, via: event.via }
+        : state;
 
     case "UNFOLD": {
       if (state.phase === "fallback") return state;
