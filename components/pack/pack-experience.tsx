@@ -314,6 +314,25 @@ function holdFade(
   }
 }
 
+/**
+ * Runs an animation by the frames drawn, not by the clock: where the first of
+ * them is late on screen, it still starts from its first.
+ */
+function byFrames(animation: Animation) {
+  const end = Number(animation.effect!.getComputedTiming().endTime);
+  let at = 0;
+  let last: number | null = null;
+  animation.pause();
+  const step = (now: number) => {
+    if (last !== null) at += Math.min(now - last, 34);
+    last = now;
+    if (at >= end) return animation.finish();
+    animation.currentTime = at;
+    requestAnimationFrame(step);
+  };
+  requestAnimationFrame(step);
+}
+
 /** How long the hand's rows wait for the cards coming up out of the tray. */
 const RISEN_MS = TIMING.putBack * 1000 * 0.68;
 /** And for those that come up around the card that was a page. */
@@ -2277,6 +2296,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           fill: "forwards",
         },
       );
+      // The list and the pages take a phone longer to put on screen than the
+      // whole fade lasts.
+      if (hudHidden) byFrames(fade);
       fade.finished.then(
         () => ghost.remove(),
         () => ghost.remove(),
