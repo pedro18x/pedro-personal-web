@@ -126,10 +126,27 @@ export function artWindow(card: Card): { x: number; y: number; w: number; h: num
 interface TextStyle {
   font: string;
   color: string;
-  align?: CanvasTextAlign;
-  baseline?: CanvasTextBaseline;
+  align?: "left" | "center" | "right";
+  baseline?: keyof typeof RISE;
   spacing?: number; // px in design units
   upper?: boolean;
+}
+
+/**
+ * How far a line's baseline is under its "top" and its "middle", in sizes.
+ * Canvas leaves both to the browser, and Safari's lie a few pixels lower than
+ * Chrome's, so every line is drawn from the baseline. The same in both faces.
+ */
+const RISE = { top: 0.7731, middle: 0.2731, alphabetic: 0 };
+
+/** Safari on phones in use today has no `letterSpacing` on a canvas. */
+const SPACES =
+  typeof CanvasRenderingContext2D !== "undefined" &&
+  "letterSpacing" in CanvasRenderingContext2D.prototype;
+
+/** A line's width in the current font, its last letter's spacing too. */
+function widthOf(ctx: CanvasRenderingContext2D, str: string, spacing: number): number {
+  return ctx.measureText(str).width + spacing * str.length;
 }
 
 function text(
@@ -142,12 +159,26 @@ function text(
   ctx.font = st.font;
   ctx.fillStyle = st.color;
   ctx.textAlign = st.align ?? "left";
-  ctx.textBaseline = st.baseline ?? "alphabetic";
-  ctx.letterSpacing = `${st.spacing ?? 0}px`;
+  ctx.textBaseline = "alphabetic";
+  const size = parseFloat(st.font.split(" ")[1]);
+  const line = y + size * RISE[st.baseline ?? "alphabetic"];
+  const spacing = st.spacing ?? 0;
   const out = st.upper ? str.toUpperCase() : str;
-  ctx.fillText(out, x, y);
-  const w = ctx.measureText(out).width;
-  ctx.letterSpacing = "0px";
+  const w = widthOf(ctx, out, spacing);
+  if (!spacing) ctx.fillText(out, x, line);
+  else if (SPACES) {
+    ctx.letterSpacing = `${spacing}px`;
+    ctx.fillText(out, x, line);
+    ctx.letterSpacing = "0px";
+  } else {
+    // Letter by letter, each where the ones before it (and their kerning) put it.
+    const from = x - { left: 0, center: w / 2, right: w }[st.align ?? "left"];
+    ctx.textAlign = "left";
+    for (let i = 0; i < out.length; i++) {
+      const before = ctx.measureText(out.slice(0, i + 1)).width - ctx.measureText(out[i]).width;
+      ctx.fillText(out[i], from + before + i * spacing, line);
+    }
+  }
   return w;
 }
 
@@ -341,9 +372,7 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
     cutout(ctx, a);
     // Subject in a tagged box.
     ctx.font = mono(fonts, 17, 500);
-    ctx.letterSpacing = "0.7px";
-    const tw = ctx.measureText(card.subject.toUpperCase()).width;
-    ctx.letterSpacing = "0px";
+    const tw = widthOf(ctx, card.subject.toUpperCase(), 0.7);
     ctx.strokeStyle = SAGE_RULE;
     ctx.lineWidth = 1;
     rrect(ctx, 36.5, 511.5, tw + 20, 31, 3);
@@ -757,11 +786,7 @@ export function drawCardBack(
   const lines = wrapLines(withFont(ctx, title), card.reverseHeading, inner);
   if (lines.length === 1) {
     const { size } = heading;
-    const rise = () => ctx.measureText(lines[0]).actualBoundingBoxAscent;
-    ctx.textBaseline = "alphabetic";
-    const above = rise();
-    ctx.textBaseline = "top";
-    const baseline = y + above - rise();
+    const baseline = y + size * RISE.top;
     headings.set(cards.indexOf(card), {
       x: x0,
       y: baseline,
@@ -1077,7 +1102,7 @@ export function drawPouch(
     x: number,
     y: number,
     f: Finish = TYPE,
-    align: CanvasTextAlign = "left",
+    align: TextStyle["align"] = "left",
     size = 12.5,
   ) =>
     words(f, str, x, y, {
