@@ -252,9 +252,13 @@ export function Postcard({ inline }: { inline?: Inline }) {
   function fresh() {
     // A step of its own: the browser's Back brings the friend's drawing again.
     if (received) history.pushState(history.state, "", "/postcard");
+    // What the visitor drew before looking at the friend's is there as it was left.
+    const mine = received ? onPage.drawing : [];
+    if (mine.length) paper.current!.dataset.landed = "";
+    if (isTall(mine.flat())) setTall(true);
     fadeButtons(actions.current!);
-    setCleared(true);
-    own([]);
+    setCleared(!mine.length);
+    own(mine);
     setReceived(false);
     setPlaying(false);
     setNotice("");

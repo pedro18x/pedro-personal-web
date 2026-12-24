@@ -280,6 +280,9 @@ export function ContactForm() {
       if (resetTimer.current) clearTimeout(resetTimer.current);
       visit.current++;
       plane.current?.destroy();
+      // A field that goes with its page does not say it lost the focus: the
+      // room made for the keyboard goes here (giveRoomBack).
+      document.body.style.paddingBottom = "";
     },
     [],
   );
@@ -313,7 +316,8 @@ export function ContactForm() {
     form.dataset.ready = "";
     if (form.dataset.due === undefined) return;
     delete form.dataset.due;
-    form.requestSubmit();
+    if (form.requestSubmit) form.requestSubmit();
+    else form.querySelector<HTMLButtonElement>("[type=submit]")?.click();
   }, []);
 
   // Turned on its side, a phone gives the same text fewer lines.

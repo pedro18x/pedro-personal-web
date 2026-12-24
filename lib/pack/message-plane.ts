@@ -557,7 +557,9 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
       g.rotate(heading - heading0);
       g.translate(-shownW / 2, -shownH / 2);
       g.beginPath();
-      g.roundRect(0, 0, shownW, shownH, mix(3, 2, open));
+      // (Safari has round corners only since 16.)
+      if (g.roundRect) g.roundRect(0, 0, shownW, shownH, mix(3, 2, open));
+      else g.rect(0, 0, shownW, shownH);
       shade(g, height, dpr);
       g.fillStyle = "#ffffff";
       g.fill();
@@ -774,6 +776,8 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
     },
     unfold() {
       if (gone || flight) return;
+      // Turned back before its first frame, a timeline never says it has ended.
+      if (!fold.time()) return destroy();
       fold.timeScale(1.5).reverse();
     },
     destroy,
