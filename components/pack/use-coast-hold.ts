@@ -1,7 +1,6 @@
 "use client";
 
 import { useFrame, useThree } from "@react-three/fiber";
-import type { gsap } from "gsap";
 import { useEffect, useRef, type RefObject } from "react";
 import type { Rig } from "@/lib/pack/rig";
 

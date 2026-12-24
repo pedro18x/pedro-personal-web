@@ -1253,14 +1253,6 @@ html:not([data-pack-still]) .pack-poster-shade {
   color: #6a6e69;
 }
 
-/* Text actions: underlined, quiet until hovered. Anything you press reads in
-   the sans at 13 px; the mono is kept for labels and numbers. */
-.pack-action-type {
-  font-family: var(--font-sans);
-  font-size: 0.8125rem;
-  letter-spacing: 0;
-  text-transform: none;
-}
 /* Focus moved by a pointer pick stays quiet until a key is pressed. */
 [data-quiet-focus]:focus-visible {
   outline: none;
@@ -3370,21 +3362,6 @@ form[data-busy] .letter-pad {
     -1px 2px 3px #25362c10,
     -4px 9px 14px -6px #25362c30;
 }
-.mini-print img {
-  display: block;
-  width: 100%;
-  height: auto;
-  aspect-ratio: 4 / 5;
-  border-radius: 3px;
-}
-.mini-print span {
-  display: block;
-  padding: 5px 2px 0;
-  font: 9px/1.2 var(--font-mono);
-  text-align: right;
-  color: #626963;
-  letter-spacing: 0.1em;
-}
 /* Behind the pack it is not there: Tab would walk through links nobody sees. */
 @media (scripting: enabled) {
   .sr-only:where([data-pack-list]) {
@@ -3490,10 +3467,6 @@ form[data-busy] .letter-pad {
   .collection-entry .collection-still {
     float: right;
     margin: 0 3px 10px 20px;
-  }
-  .mini-print span {
-    padding-top: 2px;
-    font-size: 7px;
   }
 }
 .collection-entry .collection-still {

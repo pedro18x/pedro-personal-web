@@ -4,7 +4,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { CheckDraw } from "@/components/check-draw";
 import { site } from "@/lib/content";
-import { artSrc, collectorString, type Card } from "@/lib/cards";
+import { type Card } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
 import { CARD } from "@/lib/pack/tunables";
 
@@ -55,26 +55,6 @@ export function CopyButton() {
         {result}
       </span>
     </button>
-  );
-}
-
-/** The matching small print from the wrapper, already loaded on a phone visit
- * through the pack. Its white margin carries the card's collector number. */
-export function MiniPrint({ card }: { card: Card }) {
-  return (
-    <span className="mini-print" aria-hidden="true">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img
-        src={artSrc(card.artAsset).small}
-        loading="lazy"
-        fetchPriority="low"
-        alt=""
-        width={96}
-        height={120}
-        decoding="async"
-      />
-      <span>{collectorString(card)}</span>
-    </span>
   );
 }
 

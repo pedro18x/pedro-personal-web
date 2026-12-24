@@ -88,7 +88,7 @@ export function useStageHistory(
     const added = opened.filter((step) => !have.includes(step) && !(step === "card" && same));
     // (A drawing scrolls the list to itself, and puts it back in its own time.)
     if (added.length) window.history.scrollRestoration = "manual";
-    added.forEach((step, i) => {
+    added.forEach((_, i) => {
       const packSteps = [...have, ...added.slice(0, i + 1)];
       window.history.pushState({ ...keptMarks(), packSteps }, "", address);
     });

@@ -282,11 +282,3 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
       return state.phase === "hand" || state.phase === "inspecting" ? { phase: "sealed" } : state;
   }
 }
-
-/** True while cards are still hidden inside the pack (nothing selectable). */
-export const cardsHidden = (s: PackState): boolean =>
-  s.phase === "loading" ||
-  s.phase === "arriving" ||
-  s.phase === "sealed" ||
-  s.phase === "tearing" ||
-  s.phase === "opening";
