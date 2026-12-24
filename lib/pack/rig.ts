@@ -148,6 +148,8 @@ export interface Rig {
   pouchOpacity: number;
   /** 0..1 strength of the sealed pack's resting sway (see IDLE). Boxed so GSAP can tween it. */
   idle: { v: number };
+  /** True while the pack keeps time with the picture that floated in its place on a slow load (floatedFor). */
+  floating: boolean;
   cards: Pose[];
   /**
    * A phone's hand: its place in cards (a fraction mid-step), its speed in
@@ -288,6 +290,7 @@ export function createRig(count: number): Rig {
     shadowSoft: 0,
     pouchOpacity: 1,
     idle: { v: 0 },
+    floating: false,
     cards: Array.from({ length: count }, () => pose()),
     fan: { at: 2, v: 0, left: 0, off: [] },
     listFlight: null,

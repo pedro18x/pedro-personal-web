@@ -825,11 +825,10 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
 .pack-poster[data-cut="1"] {
   transition: opacity 0s linear 90ms;
 }
-/* The still is as good as flat and has the first frame's light in it: seen
-   from further round, its middle is a few pixels off the live pack's and a
-   gleam is missing. It goes over a moment on top of the live pack, on the
-   same clock, so neither jumps. Its shadow is the live one's double: it goes
-   at once. */
+/* The live pack starts out drawn as the still is (drawAsStill), so the print
+   does not move; only the still's light is the first frame's, a gleam short.
+   It goes over a moment on top of the live pack, on the same clock, so
+   neither jumps. Its shadow is the live one's double: it goes at once. */
 @media (prefers-reduced-motion: no-preference) {
   .pack-poster[data-cut="1"] {
     z-index: 2;
@@ -957,7 +956,8 @@ html:not([data-pack-still]) .pack-poster-shade {
    are one pack all the way. The settled pack then
    floats and turns as the sealed pack sways (IDLE's float and turn, same
    periods and reach), on the compositor so loading cannot stall it, and
-   hands over to the live pack as under reduced motion. */
+   hands over to the live pack, which takes the float up where it is
+   (floatedFor). */
 @media (prefers-reduced-motion: no-preference) {
   .pack-poster-rest {
     opacity: 0;
@@ -1008,11 +1008,11 @@ html:not([data-pack-still]) .pack-poster-shade {
     animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1);
   }
   25% {
-    transform: translateY(calc(var(--pack-px) * -0.018));
+    transform: translateY(calc(var(--pack-px) * 0.018));
     animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   75% {
-    transform: translateY(calc(var(--pack-px) * 0.018));
+    transform: translateY(calc(var(--pack-px) * -0.018));
     animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0);
   }
   100% {
@@ -1021,19 +1021,19 @@ html:not([data-pack-still]) .pack-poster-shade {
 }
 @keyframes pack-wait-turn {
   0% {
-    transform: perspective(1400px) rotateY(0deg);
+    transform: perspective(235svh) rotateY(0deg);
     animation-timing-function: cubic-bezier(0.61, 1, 0.88, 1);
   }
   25% {
-    transform: perspective(1400px) rotateY(2.2deg);
+    transform: perspective(235svh) rotateY(2.2deg);
     animation-timing-function: cubic-bezier(0.37, 0, 0.63, 1);
   }
   75% {
-    transform: perspective(1400px) rotateY(-2.2deg);
+    transform: perspective(235svh) rotateY(-2.2deg);
     animation-timing-function: cubic-bezier(0.12, 0, 0.39, 0);
   }
   100% {
-    transform: perspective(1400px) rotateY(0deg);
+    transform: perspective(235svh) rotateY(0deg);
   }
 }
 

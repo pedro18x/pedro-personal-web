@@ -20,7 +20,7 @@
  */
 import * as THREE from "three";
 import { isMobile, packPose, stackPose, type Viewport } from "./layout";
-import { prerollAt } from "./preroll";
+import { prerollAt, stillView } from "./preroll";
 import type { Rig } from "./rig";
 import { CAMERA, ENTRANCE, IDLE, PACK } from "./tunables";
 
@@ -224,6 +224,47 @@ function preroll(rig: Rig, vp: Viewport): ReturnType<typeof prerollAt> | null {
 export function entranceZoom(rig: Rig, vp: Viewport): number {
   const zoom = preroll(rig, vp)?.zoom ?? 1;
   return 1 + (zoom - 1) * (1 - smooth(rig.entrance.u));
+}
+
+const bend = new THREE.Matrix4();
+const toPack = new THREE.Matrix4();
+
+/**
+ * The still is flat and the pack is not. Once the still has come some way
+ * round, what is printed on the pouch's full middle would be up to 7 px (on a
+ * laptop) from where the still has it: two kites, for as long as the cut takes.
+ * So the scene takes over drawn as the still draws it, each point brought to
+ * the still's sheet along its line to the eye the still was taken from, and
+ * the pack gets its depth back as the reveal turns it. Only where things land
+ * in the picture: the light is worked out on the pack's true shape.
+ *
+ * `camera.projectionMatrix` is changed in place, for the pack at `pack`. False
+ * when there is nothing to do.
+ */
+export function drawAsStill(
+  rig: Rig,
+  vp: Viewport,
+  pack: THREE.Object3D,
+  camera: THREE.Camera,
+): boolean {
+  if (!preroll(rig, vp)) return false;
+  // (Not quite all of it: what is in front has to stay in front, and closer
+  // than this the pouch and its lining show through one another at the edges.)
+  const flat = 0.94 * (1 - clamp01(rig.entrance.u)) ** 2;
+  if (flat <= 0) return false;
+  const { eye: e, sheet } = stillView(isMobile(vp));
+  const k = flat / (e[2] - sheet);
+  const o = k * sheet;
+  bend.set(1, 0, -k * e[0], o * e[0], 0, 1, -k * e[1], o * e[1], 0, 0, 1 - k * e[2], o * e[2], 0, 0, -k, 1 + o); // prettier-ignore
+  camera.updateMatrixWorld();
+  pack.updateWorldMatrix(true, false);
+  toPack.copy(pack.matrixWorld).invert().multiply(camera.matrixWorld);
+  camera.projectionMatrix
+    .multiply(camera.matrixWorldInverse)
+    .multiply(pack.matrixWorld)
+    .multiply(bend)
+    .multiply(toPack);
+  return true;
 }
 
 /**

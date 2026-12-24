@@ -44,8 +44,9 @@ import {
   moveGesture,
   type Gesture,
 } from "@/lib/pack/gesture";
-import { entranceZoom } from "@/lib/pack/entrance";
+import { drawAsStill, entranceZoom } from "@/lib/pack/entrance";
 import { buildStudioEnvironment } from "@/lib/pack/environment";
+import { floatedFor } from "@/lib/pack/preroll";
 import {
   bendOf,
   flexGain,
@@ -498,6 +499,10 @@ function FrameDriver({
   );
   /** The resting sway's own clock, and how free the pack is of a hand (1 = untouched). */
   const idleClock = useRef(0);
+  /** Where that clock stood when the pack took over a float already under way (rig.floating). */
+  const floatedAt = useRef(0);
+  /** The last frame was drawn the way the opening still is (drawAsStill). */
+  const asStill = useRef(false);
   const idleFree = useRef(1);
   /** The resting pack's lean toward the mouse: where it is wanted, where it is, how fast it goes. */
   const toward = useRef({ tx: 0, ty: 0, x: 0, y: 0, vx: 0, vy: 0 });
@@ -623,8 +628,14 @@ function FrameDriver({
     let swayYaw = 0;
     let swayZ = 0;
     if (sway > 0.0005) {
-      idleClock.current += dt;
-      const wave = (period: number) => Math.sin((2 * Math.PI * idleClock.current) / period);
+      // The still that waited for a slow load floats on these waves already:
+      // while it fades the pack keeps its time, to the frame.
+      const floated = rig.floating ? floatedFor() : null;
+      if (rig.floating && idleClock.current === 0) floatedAt.current = floated ?? 0;
+      rig.floating = floated !== null;
+      idleClock.current = floated ?? idleClock.current + dt;
+      const wave = (period: number, from = 0) =>
+        Math.sin((2 * Math.PI * (idleClock.current - from)) / period);
       const P = IDLE.periods;
       const near = toward.current;
       const { spring, damping } = IDLE.toward;
@@ -633,12 +644,12 @@ function FrameDriver({
       near.x += near.vx * dt;
       near.y += near.vy * dt;
       swayYaw = sway * (deg(IDLE.turn) * wave(P.turn) + HOLD.pack * hold.y + near.y);
-      swayX = sway * (deg(IDLE.nod) * wave(P.nod) + HOLD.pack * hold.x + near.x);
-      swayZ = sway * deg(IDLE.lean) * wave(P.lean);
+      swayX = sway * (deg(IDLE.nod) * wave(P.nod, floatedAt.current) + HOLD.pack * hold.x + near.x);
+      swayZ = sway * deg(IDLE.lean) * wave(P.lean, floatedAt.current);
       swayY = -sway * IDLE.float * PACK.height * rig.pack.s * wave(P.float);
       if (!hidden) moving = true;
     } else if (rig.idle.v === 0) {
-      idleClock.current = 0;
+      idleClock.current = floatedAt.current = 0;
     }
     // The pack gives under the stack landing back inside it (a put-away): it
     // sinks a little and nods, the stack with it, and comes back.
@@ -669,6 +680,9 @@ function FrameDriver({
       pack.scale.setScalar(rig.pack.s);
       pack.quaternion.copy(rig.packSpin).multiply(baseQuat);
     }
+    if (asStill.current) (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
+    camera.projectionMatrix.toArray(cardsCast.uLens.value);
+    asStill.current = pack !== null && drawAsStill(rig, size, pack, camera);
     const flight = rig.listFlight;
     const deal = flight?.progress() ?? 0;
     const scroll = flight?.scrollY() ?? 0;

@@ -626,6 +626,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // The foil is often ready first. For a deep link or an open hand,
     // keep the still up until the cards can actually show their print.
     const enter = () => {
+      // After a slow load the still is on its way round to the settled pack
+      // for a second (slowLoad): the live one takes over when it is there.
+      const round = posterAnimation("pack-wait-in");
+      if (round && round.playState !== "finished") {
+        round.finished.then(enter, enter);
+        return;
+      }
       const root = document.documentElement.dataset;
       if (root.packDeal && !initialRoute && !document.querySelector(".page-carry")) {
         root.packDue = "1";
@@ -2272,22 +2279,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     el.querySelector(".pack-poster-motion img")?.animate(frames.still, timing);
     el.querySelector(".pack-poster-shade")?.animate(frames.shade, timing);
   }, [slowLoad]);
-  // At the hand-over the floating still eases back to the settled pose over
-  // the cross-fade, so the live pack (which starts there) lands on it.
-  useEffect(() => {
-    if (!slowLoad || showPoster) return;
-    poster.current
-      ?.querySelectorAll<HTMLElement>(".pack-poster-rest, .pack-poster-turn")
-      .forEach((el) => {
-        const from = getComputedStyle(el).transform;
-        el.style.animation = "none";
-        el.animate([{ transform: from }, { transform: "none" }], {
-          duration: 300, // the cross-fade's own length (see the CSS)
-          easing: CSS_EASE_STRONG,
-          fill: "forwards",
-        });
-      });
-  }, [slowLoad, showPoster]);
   // The poster never shows again once it has gone (nothing returns to
   // "loading"): once it has hidden its stills are dropped, and with them its
   // layer and the decoded images. The element itself stays, hidden, as it was. Not

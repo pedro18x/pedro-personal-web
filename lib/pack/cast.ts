@@ -31,6 +31,12 @@ export interface CastUniforms {
   uCastMix: { value: number };
   /** 1 while the cards lie edge to edge: their shares add up instead of overlapping. */
   uCastAbut: { value: number };
+  /**
+   * The camera's own lens (column-major 4 × 4). The stage is always seen
+   * through this one: the camera's changes for the pack as it takes over from
+   * its still (drawAsStill), and the stage is not on the still's sheet.
+   */
+  uLens: { value: Float32Array };
 }
 
 export const castUniforms = (count: number): CastUniforms => ({
@@ -38,6 +44,7 @@ export const castUniforms = (count: number): CastUniforms => ({
   uCastSolid: { value: new Float32Array(count) },
   uCastMix: { value: 0 },
   uCastAbut: { value: 0 },
+  uLens: { value: new Float32Array(16) },
 });
 
 interface Shader {
@@ -114,10 +121,12 @@ export const overShader = (): string => /* glsl */ `
 export function castOnStage(shader: Shader, uniforms: CastUniforms, count: number): void {
   Object.assign(shader.uniforms, uniforms);
   shader.vertexShader = shader.vertexShader
-    .replace("void main() {", "varying vec3 vStage;\nvoid main() {")
+    .replace("void main() {", "uniform mat4 uLens;\nvarying vec3 vStage;\nvoid main() {")
     .replace(
       "#include <project_vertex>",
-      "#include <project_vertex>\nvStage = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;",
+      `#include <project_vertex>
+      gl_Position = uLens * mvPosition;
+      vStage = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(

@@ -38,6 +38,7 @@ import {
   settleEntrance,
   type EntranceBeat,
 } from "@/lib/pack/entrance";
+import { floatedFor } from "@/lib/pack/preroll";
 import {
   COAST,
   coastClock,
@@ -616,7 +617,12 @@ export function Choreographer({
     if (state.phase !== "arriving") {
       const idle = state.phase === "sealed" && !reducedMotion;
       if (state.phase === "loading") rig.idle.v = 0;
-      else
+      else if (idle && from?.phase === "loading" && floatedFor() !== null) {
+        // After a slow load its picture floats already: the pack is on the
+        // same wave from its first frame (scene.tsx).
+        rig.idle.v = 1;
+        rig.floating = true;
+      } else
         timeline.to(
           rig.idle,
           { v: idle ? 1 : 0, duration: idle ? IDLE.fadeIn : IDLE.fadeOut, ease: "sine.inOut" },

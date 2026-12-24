@@ -186,10 +186,30 @@ const LAID: Vec[] = [
 const shadeFrom = (camera: Camera, plane: Plane): string =>
   asCss(times(toScreen(plane, camera), inverse(LAID)));
 
+/** What the still was taken from, in the pack's own space: the eye, and the sheet it is a picture of. */
+export const stillView = (mobile: boolean): { eye: Vec; sheet: number } => ({
+  eye: shotCamera(mobile, 1, 0).eye,
+  sheet: SHEET.o[2],
+});
+
 const cameraAt = (t: number, mobile: boolean): Camera => {
   const { zoom, turn } = prerollAt(t, mobile);
   return shotCamera(mobile, zoom, turn);
 };
+
+/**
+ * How far the settled pack's picture is into its float (seconds), on a load
+ * so slow that it stands in for the scene; null without one. The live pack
+ * takes the float over from here (the sway in scene.tsx, on the same waves).
+ */
+export function floatedFor(): number | null {
+  const run = document
+    .querySelector(".pack-poster-rest")
+    ?.getAnimations()
+    .find((a) => a instanceof CSSAnimation && a.animationName === "pack-wait-float");
+  const now = Number(run?.currentTime ?? NaN) / 1000 - P.settle;
+  return Number.isNaN(now) ? null : Math.max(0, now);
+}
 
 /**
  * From the end of the still's move to the settled pack, as keyframes for the
