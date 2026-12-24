@@ -835,6 +835,10 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
   opacity: 0.13;
   will-change: transform;
 }
+/* Not before the pack that throws it (STILL_READY_JS). */
+html:not([data-pack-still]) .pack-poster-shade {
+  opacity: 0;
+}
 .pack-poster-motion img {
   /* The print has no need for a full screen of transparent pixels. The
      1920 by 1728 crop starts at (720,72) in a 4320 by 1800 render. Keep

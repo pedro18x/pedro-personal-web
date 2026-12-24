@@ -32,6 +32,9 @@ const GIVE_UP_MS = 5000;
  */
 const WRAPPER_MS = 60_000;
 
+/** The fronts wait this long for the open picture's print. */
+const COAST_MS = 2500;
+
 /** `older` is the same picture for a browser that cannot read `src` (AVIF, before iOS 16). */
 const image = (src: string, priority: "high" | "low" | "auto", older?: string) =>
   new Promise<Picture>((resolve) => {
@@ -135,7 +138,18 @@ export function requestFirstImages(): Promise<FirstImages> {
     const [front, back] = prints("high");
     const wrapper = Promise.all([front, back]);
     const both = Promise.all([within(patience, front), within(patience, back)]);
-    const posters = cards.map((c) => (dealt ? cover(c) : both.then(() => cover(c))));
+    // Out of a torn pack the cards come as one picture, before any of them is
+    // looked at: that print is next, on its own, and the five fronts follow.
+    const coast = async () => {
+      await both;
+      const name = coastPicture(portraitCoast({ width: innerWidth, height: innerHeight }));
+      await within(COAST_MS, fetchAhead(`${name}.webp`, "high"));
+    };
+    const turn = dealt ? null : coast();
+    const posters = cards.map(async (c) => {
+      await turn;
+      return cover(c);
+    });
     return both.then(([print, backPrint]) => ({ print, backPrint, wrapper, posters, linked: -1 }));
   })();
   return pending;

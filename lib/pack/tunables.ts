@@ -235,10 +235,15 @@ export const STILL_READY_JS =
   "print('front'+m+'.webp');print('back'+m+'.avif')}" +
   "function go(){d.dataset.packStill='1';if(!d.dataset.packSkip)prints()}" +
   "function ok(){i.decode?i.decode().then(go,go):go()}" +
-  "addEventListener('click',function(e){" +
-  "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip||e.target.closest('a,button'))return;" +
-  "var h=innerHeight;if(Math.abs(e.clientX-innerWidth/2)<h*.25&&Math.abs(e.clientY-h*.472)<h*.33)" +
-  "d.dataset.packEager=1+(+d.dataset.packEager||0)%2},true);" +
+  "function keep(o,p){" +
+  "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip||o.closest('a,button'))return;" +
+  "var h=innerHeight;if(Math.abs(p.clientX-innerWidth/2)<h*.25&&Math.abs(p.clientY-h*.472)<h*.33)" +
+  "d.dataset.packEager=1+(+d.dataset.packEager||0)%2}" +
+  "addEventListener('click',function(e){keep(e.target,e)},true);" +
+  // A finger that pulls at the seal ends in no click.
+  "var t;addEventListener('touchstart',function(e){t=e.touches[0]},{capture:true,passive:true});" +
+  "addEventListener('touchend',function(e){var p=e.changedTouches[0];" +
+  "if(t&&Math.abs(p.clientX-t.clientX)>24)keep(e.target,t)},true);" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**

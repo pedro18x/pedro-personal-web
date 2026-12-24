@@ -252,6 +252,8 @@ const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are th
 const DRAWN_BY_MS = 6000;
 /** How long a pack pressed before it was there waits for the opening's picture, once it has landed. */
 const EAGER_WAIT_MS = 1600;
+/** This far into the loading picture's move, a scene that is not there is late. */
+const LATE_SCENE_MS = 2000;
 
 interface PackExperienceProps {
   /** Render already unfolded into this route (direct load of /work or /contact). */
@@ -626,6 +628,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [initialRoute, rig]);
   /** The opening scene reached its invitation: the affordance may show while it settles. */
   const [invited, setInvited] = useState(false);
+  /** The still has been up a while without it (LATE_SCENE_MS). */
+  const [lateScene, setLateScene] = useState(false);
   const onBeat = useCallback((beat: EntranceBeat) => {
     if (beat === "invite") setInvited(true);
   }, []);
@@ -1839,8 +1843,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     state.phase === "inspecting" && state.side === "back"
       ? (current?.reverseRows?.filter((row) => row.href) ?? [])
       : [];
-  // The invitation: functional, quiet, once the composition is ready.
+  // The invitation: functional, quiet, once the composition is ready. Where
+  // the scene is late it comes with the pack's picture: a press on that counts.
   const invitedNow =
+    (lateScene && (state.phase === "loading" || state.phase === "arriving")) ||
     state.phase === "sealed" ||
     state.phase === "tearing" ||
     (state.phase === "arriving" && invited);
@@ -2128,6 +2134,28 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       img?.removeEventListener("load", decoded);
     };
   }, [arrivePlan, state.phase]);
+  // Two seconds into the still's move and still no scene: the line under the
+  // pack comes up now, or a slow phone has a pack and no word of what to do.
+  useEffect(() => {
+    if (!arrivePlan || state.phase !== "loading" || lateScene) return;
+    if (process.env.NODE_ENV !== "production" && entryParams.current?.get("state")) return;
+    const run = posterAnimation("pack-preroll");
+    if (!run) return;
+    let id = 0;
+    let gone = false;
+    void run.ready.then(
+      () => {
+        if (gone) return;
+        const left = LATE_SCENE_MS - Number(run.currentTime ?? 0);
+        id = window.setTimeout(() => setLateScene(true), Math.max(0, left));
+      },
+      () => {},
+    );
+    return () => {
+      gone = true;
+      window.clearTimeout(id);
+    };
+  }, [arrivePlan, state.phase, lateScene]);
   // The arrival waits for the still's image (STILL_READY_JS). Where the
   // inline script did not run (a render on the client), release it here.
   useEffect(() => {
@@ -2526,7 +2554,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 if (onSwapSpot(event)) return;
                 openedByButton.current = true;
                 if (event.detail > 0) restMouse();
-                if (state.phase === "arriving") {
+                if (state.phase === "loading") {
+                  // Kept, like a press on the pack's picture (STILL_READY_JS).
+                  document.documentElement.dataset.packEager = "1";
+                } else if (state.phase === "arriving") {
                   openQueued.current = true;
                   dispatch({ type: "ARRIVED" });
                 } else dispatch({ type: "OPEN" });
