@@ -78,7 +78,8 @@ import { fanFrom, fanSpeed, placeFan, takeFan, turnFan } from "@/lib/pack/fan-tu
 import { releaseEase } from "@/lib/pack/release";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
 import { ensureSpin, packFacing, spinBy, stepSpin, stillSpin } from "@/lib/pack/spin";
-import { tearReach } from "@/lib/pack/tear-motion";
+import { alongSeam, tearReach } from "@/lib/pack/tear-motion";
+import { dropTug, pullTug, stepTug } from "@/lib/pack/tug";
 import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
 import { CARD_H, CARD_W, SAIL_OFF, loopKite, onSail, skyAt } from "@/lib/pack/kite";
@@ -109,6 +110,7 @@ import {
   TEAR,
   TILT,
   TIMING,
+  TUG,
   WALL,
 } from "@/lib/pack/tunables";
 import type { EntranceBeat } from "@/lib/pack/entrance";
@@ -675,6 +677,13 @@ function FrameDriver({
       swayYaw += t.lean * deg(TEAR.lean.turn);
       swayZ -= t.lean * deg(TEAR.lean.roll);
     }
+    // Its seal pulled some other way than it tears: the whole pack gives
+    // after the hand, and springs back out of it.
+    const pull = rig.tug;
+    if (stepTug(pull, dt, t.holding, reducedMotion)) moving = true;
+    swayY += pull.y;
+    swayYaw += pull.x * TUG.turn;
+    swayZ += (pull.at.x * pull.y - pull.at.y * pull.x) * TUG.roll;
     baseEuler.set(rig.pack.rx, rig.pack.ry, rig.pack.rz);
     plainQuat.setFromEuler(baseEuler);
     baseEuler.set(
@@ -686,7 +695,7 @@ function FrameDriver({
     // The stack inside rides with everything the pouch does: spin and handling.
     extraQuat.copy(rig.packSpin).multiply(baseQuat).multiply(plainQuat.invert());
     if (pack) {
-      pack.position.set(rig.pack.x, rig.pack.y + swayY, rig.pack.z);
+      pack.position.set(rig.pack.x + pull.x, rig.pack.y + swayY, rig.pack.z);
       pack.scale.setScalar(rig.pack.s);
       pack.quaternion.copy(rig.packSpin).multiply(baseQuat);
     }
@@ -769,7 +778,7 @@ function FrameDriver({
             .set(p.x - rig.pack.x, p.y - rig.pack.y, p.z - rig.pack.z)
             .applyQuaternion(extraQuat);
           g.position.set(
-            rig.pack.x + offset.x,
+            rig.pack.x + offset.x + pull.x,
             rig.pack.y + offset.y + swayY,
             rig.pack.z + offset.z,
           );
@@ -1811,7 +1820,8 @@ function SceneContent({
       if (!g || !handPoint(e, hit)) return rig.tear.progress;
       const rest = g.origin;
       const target = rig.tear.handTarget;
-      target.x = tearReach(g.start.x, hit.x, rest.x);
+      const along = alongSeam(g.start.x, hit.x - g.start.x, hit.y - g.start.y);
+      target.x = tearReach(g.start.x, g.start.x + along, rest.x);
       target.y = clampN(rest.y + (hit.y - g.start.y), tearY - 0.8, tearY + 3);
       target.z = TEAR.handZ;
       if (measure) {
@@ -1819,10 +1829,12 @@ function SceneContent({
         g.vx = g.vx * 0.5 + ((target.x - g.lastX) / dt) * 0.5;
         g.lastX = target.x;
         g.lastT = e.timeStamp;
+        const cm = worldHeight() / size.height;
+        pullTug(rig.tug, (e.clientX - g.x) * cm, (g.y - e.clientY) * cm, rig.tear.progress);
       }
       return Math.max(0, Math.min(1, (target.x + W / 2 - TEAR.bite) / (W - TEAR.bite)));
     },
-    [rig, handPoint],
+    [rig, handPoint, size.height],
   );
 
   const onStripDown = useCallback(
@@ -1855,6 +1867,7 @@ function SceneContent({
       const rest = { ...rig.tear.hand };
       rig.tear.handTarget = { ...rest };
       rig.tear.holding = true;
+      rig.tug.at = { x: start.x * rig.pack.s, y: start.y * rig.pack.s };
       tear.current = {
         id: e.pointerId,
         start,
@@ -1905,6 +1918,7 @@ function SceneContent({
       if (p >= TEAR.finish) {
         tear.current = null;
         rig.tear.holding = false;
+        dropTug(rig.tug);
         if (e.pointerType !== "touch") setCursor("");
         dispatch({ type: "OPEN" });
       }
@@ -1920,6 +1934,7 @@ function SceneContent({
       if (e) release(e);
       tear.current = null;
       rig.tear.holding = false;
+      dropTug(rig.tug);
       setCursor("");
       const phase = stateRef.current.phase;
       if (phase !== "tearing" && phase !== "sealed") return;

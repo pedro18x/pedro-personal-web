@@ -11,6 +11,7 @@ import { hold, type Hold } from "./hold";
 import type { Kite, Seat } from "./kite";
 import { pose, type Pose } from "./layout";
 import { pictureTrip, type PictureTrip } from "./page-picture";
+import { tug, type Tug } from "./tug";
 import { PACK, TEAR } from "./tunables";
 
 export interface Tilt {
@@ -115,6 +116,8 @@ export interface Rig {
   /** Easing the spin back to identity before opening; null when idle. */
   packReturn: { from: THREE.Quaternion; t: number } | null;
   tear: TearRig;
+  /** The pack giving after a hand that pulls its seal another way than it tears. */
+  tug: Tug;
   /** 0..1 pouch withdrawing away from the cards. */
   withdraw: number;
   /** 0 at rest, 0 to 1 as the coast unfolds and the five cards turn. */
@@ -281,6 +284,7 @@ export function createRig(count: number): Rig {
     packGrabbed: false,
     packReturn: null,
     tear: createTear(),
+    tug: tug(),
     withdraw: 0,
     transfer: 0,
     coastReady: false,

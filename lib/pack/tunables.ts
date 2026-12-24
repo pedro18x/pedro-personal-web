@@ -49,9 +49,11 @@ export const TEAR = {
   /**
    * A drag starts with the seam at the corner and the finger further in. The
    * seam makes that up over at least this much of the way (cm), and then runs
-   * this far ahead of the finger: the torn film rises right under it.
+   * this far ahead of the finger: the torn film rises right under it. Pulled
+   * up instead, by the seal (`within` this share of the strip), the corner
+   * peels as well: this much of the seam at most, over this much of a pull.
    */
-  reach: { over: 1.4, ahead: 0.35 },
+  reach: { over: 1.4, ahead: 0.35, peel: { within: 0.4, most: 1.3, over: 3 } },
   /**
    * The automatic pull, in shares of its way and of its time: the corner parts
    * (`bite`, over by `biteBy`), the seal holds with only a `creep`, and from
@@ -79,6 +81,23 @@ export const TEAR = {
   finish: 0.985,
   /** Where the hand ends after commitment, in pack units. */
   handEnd: { x: 5.4, y: 1.4, z: 1.6 },
+};
+
+/**
+ * The pack pulled by its seal some other way than the seam tears
+ * (lib/pack/tug.ts): the most it gives, cm, and the pull that takes half of
+ * that; the share of the tear by which it has stopped; radians it rolls per
+ * cm given and cm off its middle, and turns per cm given sideways; and its
+ * springs, per second and share of critical, in the hand and let go.
+ */
+export const TUG = {
+  most: 2.2,
+  soft: 3.2,
+  until: 0.5,
+  roll: 0.016,
+  turn: 0.07,
+  held: { spring: 34, damping: 1 },
+  back: { spring: 15, damping: 0.52 },
 };
 
 export const CAMERA = {
