@@ -2637,6 +2637,16 @@ html[data-arriving] .project-figure img {
       translateY(calc(var(--up) * -23cqw - var(--near) * 4cqw));
   }
 }
+/* A link inside a line of text, 44px tall to the finger; most of the room is
+   under it, clear of the button over the line. */
+.tall-link {
+  position: relative;
+}
+.tall-link::after {
+  content: "";
+  position: absolute;
+  inset: -8px 0 -15px;
+}
 /* Send was pressed before the form could answer: the press is kept. */
 form[data-due] [type="submit"] {
   opacity: 0.6;
@@ -2860,7 +2870,7 @@ form[data-busy] .letter-pad {
     min-height: 52px;
   }
   .letter textarea.field-input {
-    min-height: clamp(72px, 100svh - 602px, 128px);
+    min-height: clamp(72px, 100svh - 618px, 128px);
   }
 }
 /* The browser's own tint would lie on the paper as a block. */

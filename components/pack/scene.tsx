@@ -2275,6 +2275,7 @@ function SceneContent({
         g: beginGesture(e.pointerId, e.clientX, e.clientY, e.timeStamp),
         index: i,
         hand: true,
+        downUv: e.uv,
       };
       // Keys can move the highlight off the card a resting pointer is on; the
       // press hands it back, so the lifted card is the card the click picks.
@@ -2305,7 +2306,18 @@ function SceneContent({
           rig.cardTilt[i].ty = 0;
           invalidate();
         }
-        if (cg.g.dragging && s.phase === "hand" && oneCardHand(vp.current)) {
+        // Pulled up, a card comes out of the hand there and then.
+        const { dx, dy } = gestureDelta(cg.g);
+        const one = oneCardHand(vp.current);
+        if (s.phase === "hand" && -dy > GESTURE.pullUp && -dy > Math.abs(dx) * (one ? 1.2 : 0.6)) {
+          cardGesture.current = null;
+          swipe.current = null;
+          suppressor.suppress(e.timeStamp);
+          release(e);
+          dispatch({ type: "PICK", index: i, side: pickSide(one) });
+          return;
+        }
+        if (cg.g.dragging && s.phase === "hand" && one) {
           // The whole fan follows the finger: the card under it stays under
           // it, and the leans, sizes and depths turn with it. Past either end
           // it still moves, but less the further it is pulled: a spring, not
@@ -2335,7 +2347,7 @@ function SceneContent({
           const last = rig.cards.length - 1;
           // The front card goes with the finger, then the next one comes in
           // with it; the ones after take more of a pull.
-          const went = fanFrom(vp.current, sw.from, -gestureDelta(cg.g).dx) - sw.from;
+          const went = fanFrom(vp.current, sw.from, -dx) - sw.from;
           const extra = Math.max(0, Math.abs(went) - 1) * (1 - HAND.farther);
           let at = went + sw.from - Math.sign(went) * extra;
           const past = at < 0 ? -at : at > last ? at - last : 0;
@@ -2357,7 +2369,8 @@ function SceneContent({
       // neighbour the ray never stopped hitting still hands hover to it.
       hoverOwner(i);
     },
-    [rig, invalidate, hoverOwner, reducedMotion, setCursor],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rig, invalidate, hoverOwner, reducedMotion, setCursor, dispatch, suppressor],
   );
   const onHandUp = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
@@ -2396,7 +2409,14 @@ function SceneContent({
           if ((far || flick) && Math.abs(dx) > Math.abs(dy) && target !== s.focus)
             dispatch({ type: "FOCUS", index: target, via: "gesture" });
           else settleHand();
+          return;
         }
+        // The wide hand has no swipe: a press that slid but was let go on its
+        // own card is still a press on it. (While captured, the press's own hit
+        // is among the hits too: it says nothing of where the pointer is now.)
+        const now = { intersections: e.intersections.filter((h) => h.uv !== cg.downUv) };
+        if (handOwner(now, hovered.current) === i)
+          dispatch({ type: "PICK", index: i, side: pickSide(false) });
         return;
       }
       // The card that is highlighted is the card a tap picks: same owner, same
@@ -2882,7 +2902,8 @@ function SceneContent({
         rig.cardTilt[i].ty = 0;
       } else setTiltFromUv(i, e);
       const sky = skyUnder(i, e);
-      rig.kite.lead = sky;
+      // Paused, it answers a press, not a mouse passing over it.
+      rig.kite.lead = artPaused ? null : sky;
       pointCalendar(day);
       const print = printUnder(i, e);
       answer(i, print, true);
@@ -2903,6 +2924,7 @@ function SceneContent({
       onEdge,
       startFlipDrag,
       answer,
+      artPaused,
     ],
   );
 
@@ -3125,7 +3147,8 @@ function SceneContent({
             detail={state.phase === "inspecting" && state.index === i ? printDetail : null}
             backRange={card.id === "github" ? calendarRange : 0}
             reducedMotion={reducedMotion}
-            covered={covered || artPaused}
+            covered={covered}
+            paused={artPaused}
             env={card.rarity === "special" ? (studios.special ?? studios.pouch) : null}
             body={bodies[i]}
             flat={flatFace}

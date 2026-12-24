@@ -32,7 +32,8 @@ const kiteAt: Point = { x: 0, y: 0 };
  * own flight and goes with it. When the hand is joined again (`joined`) the
  * picture stays up and the kite is the visitor's: it follows the mouse or the
  * finger across all five cards, and a press sends it round a loop and lets a
- * gust go. `still`: the artwork is paused, and the wind waits.
+ * gust go. `still`: the artwork is paused, and the wind waits but for what a
+ * press or a finger asks of the kite.
  */
 export function useCoastWind(
   rig: Rig,
@@ -134,13 +135,16 @@ export function useCoastWind(
       coast.kite = coastKite(tall);
       cut.current = tall;
     }
-    if (still && joined && coast.mix >= 1) return;
+    const finger = !!hand.current?.finger;
+    const asked = finger || !!coast.kite?.loop || wind.current.gusts.length > 0;
+    if (still && joined && coast.mix >= 1 && !asked) return;
     coast.mix = THREE.MathUtils.clamp(
       coast.mix + (taken ? dt / COAST_WIND.take : -dt / COAST_WIND.give),
       0,
       1,
     );
-    if (coast.kite) stepKite(coast.kite, { lead: joined ? leadAt() : null, sway: 0 }, dt);
+    const led = joined && (!still || finger);
+    if (coast.kite) stepKite(coast.kite, { lead: led ? leadAt() : null, sway: 0 }, dt);
     if (joined) rig.wind.time += dt;
     const mix = coast.mix * coast.mix * (3 - 2 * coast.mix);
     kiteAt.x = flight.x;

@@ -35,6 +35,8 @@ interface CardMeshProps {
   reducedMotion: boolean;
   /** The text list hides the stage. */
   covered: boolean;
+  /** The artwork is paused. */
+  paused: boolean;
   /** A studio of this card's own (the Special Rare's sweep); null keeps the scene's. */
   env: THREE.Texture | null;
   /** This card's own body: it bends as the card turns (lib/pack/flex.ts). */
@@ -286,6 +288,7 @@ export function CardMesh({
   detail,
   reducedMotion,
   covered,
+  paused,
   env,
   body,
   flat,
@@ -789,6 +792,7 @@ export function CardMesh({
                 back={textures.backs[index]}
                 reducedMotion={reducedMotion}
                 covered={covered}
+                paused={paused}
               />
             )}
           </mesh>

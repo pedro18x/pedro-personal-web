@@ -521,7 +521,7 @@ export function UnfoldedPage({
                         href={site.github}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#272a29]"
+                        className="tall-link text-[#272a29]"
                       >
                         GitHub
                         <span className="sr-only"> (opens in a new tab)</span>
@@ -531,7 +531,7 @@ export function UnfoldedPage({
                         href={site.linkedin}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-[#272a29]"
+                        className="tall-link text-[#272a29]"
                       >
                         LinkedIn
                         <span className="sr-only"> (opens in a new tab)</span>

@@ -479,9 +479,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     [state],
   );
   // The first time a card shows its reverse, the picture on it plays once by
-  // itself: a still print gives no sign that it answers a press.
+  // itself: a still print gives no sign that it answers a press. With the
+  // artwork paused it waits, and plays once it goes on.
   useEffect(() => {
-    if (reducedMotion || state.phase !== "inspecting" || state.side !== "back") return;
+    if (reducedMotion || artPaused) return;
+    if (state.phase !== "inspecting" || state.side !== "back") return;
     if (cards[state.index].id === "interests" || played.current.has(state.index)) return;
     const { index } = state;
     const timer = setTimeout(() => {
@@ -492,7 +494,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       );
     }, PICTURE_PLAYS_MS);
     return () => clearTimeout(timer);
-  }, [state, reducedMotion]);
+  }, [state, reducedMotion, artPaused]);
   /** The kite on the Interests reverse goes into a loop. */
   const onLoop = useCallback(() => playHit(MIX.loop), []);
   const onCalendar = useCallback((cell: CalendarCell | null, source: "pointer" | "keyboard") => {

@@ -306,6 +306,8 @@ export const GESTURE = {
   pinchMs: 400,
   /** Horizontal swipe distance (px) that changes hand focus on mobile. */
   swipeDistance: 35,
+  /** Pulled up this far (px), more up than sideways, a card comes out of the hand. */
+  pullUp: 40,
   /** Finger speed (px per ms) that changes focus regardless of distance: a flick is enough. */
   flickVelocity: 0.11,
 };

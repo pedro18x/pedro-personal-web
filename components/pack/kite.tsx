@@ -262,6 +262,8 @@ interface KiteProps {
   reducedMotion: boolean;
   /** The text list hides the stage: the kite stops waking the renderer. */
   covered: boolean;
+  /** The artwork is paused: the kite hangs still but for what a press or a finger asks of it. */
+  paused: boolean;
 }
 
 /**
@@ -310,7 +312,15 @@ export function kiteShade(alphaMap: THREE.Texture): THREE.MeshBasicMaterial {
  * reduced motion it stands still. Looked at, never raycast: presses reach the
  * reverse, and the scene reads the sky from its uv (skyAt).
  */
-export function Kite({ rig, index, sail, back: reverse, reducedMotion, covered }: KiteProps) {
+export function Kite({
+  rig,
+  index,
+  sail,
+  back: reverse,
+  reducedMotion,
+  covered,
+  paused,
+}: KiteProps) {
   const invalidate = useThree((s) => s.invalidate);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -327,8 +337,8 @@ export function Kite({ rig, index, sail, back: reverse, reducedMotion, covered }
 
   // Uncovered, it flies on.
   useEffect(() => {
-    if (!covered) invalidate();
-  }, [covered, invalidate]);
+    if (!covered && !paused) invalidate();
+  }, [covered, paused, invalidate]);
   useEffect(() => {
     rig.kite.flight = flight;
     rig.kite.wake = invalidate;
@@ -403,7 +413,8 @@ export function Kite({ rig, index, sail, back: reverse, reducedMotion, covered }
       was.bearing = bearing;
       if (!reducedMotion) launchKite(flight);
     }
-    if (!reducedMotion && up && !covered) {
+    const asked = !!rig.kite.lead || !!flight.loop;
+    if (!reducedMotion && up && !covered && (!paused || asked)) {
       was.since += dt;
       // The card's own turning reaches the kite as wind, once it is well up.
       const rate = dt > 0 ? (bearing - was.bearing) / dt : 0;

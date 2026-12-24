@@ -448,12 +448,11 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
       ctx.stroke();
     }
     const pad = full ? 28 : 24;
-    // The Special Rare's plates are solid paper: the type never sits under foil.
-    const plate = full ? PAPER : "rgba(247,248,243,0.96)";
+    // The plates are solid paper: no line of the picture shows through the type.
     const edge = full ? CHAMP : "rgba(39,42,41,0.06)";
     // Header plate
     rrect(ctx, pad, pad, DW - pad * 2, 54, 8);
-    ctx.fillStyle = full ? PAPER : "rgba(247,248,243,0.94)";
+    ctx.fillStyle = PAPER;
     ctx.fill();
     ctx.strokeStyle = edge;
     ctx.lineWidth = 1;
@@ -478,7 +477,7 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
     const ph = PLATE_H;
     const py = DH - pad - ph;
     rrect(ctx, pad, py, DW - pad * 2, ph, 8);
-    ctx.fillStyle = plate;
+    ctx.fillStyle = PAPER;
     ctx.fill();
     ctx.strokeStyle = edge;
     rrect(ctx, pad + 0.5, py + 0.5, DW - pad * 2 - 1, ph - 1, 8);
