@@ -1019,8 +1019,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
    * a finger's next tap is always meant.
    */
   const restMouse = useCallback(() => {
-    if (lastInput.current === "pointer" && lastPress.current.mouse && stage.current)
-      stage.current.dataset.mouseRests = "";
+    const el = stage.current;
+    if (lastInput.current !== "pointer" || !lastPress.current.mouse || !el) return;
+    el.dataset.mouseRests = "now";
+    clearTimeout(resting.current);
+    resting.current = setTimeout(() => {
+      if (el.dataset.mouseRests) el.dataset.mouseRests = "";
+    }, 500);
   }, []);
   /** A pointer press that swaps the bottom row. Enter and Space (detail 0) are never stamped. */
   const stampSwap = (e: React.MouseEvent<HTMLElement>) => {
@@ -1307,6 +1312,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   );
   // The last kind of input, so moved focus draws a ring only for keyboards.
   const lastInput = useRef<"pointer" | "keyboard">("pointer");
+  /** Until when what comes up under a resting mouse takes no click (see restMouse). */
+  const resting = useRef<ReturnType<typeof setTimeout>>(undefined);
   /** Where the last press was, on the screen, and whether a mouse made it (see restMouse). */
   const lastPress = useRef({ mouse: false, x: 0, y: 0 });
   useLayoutEffect(() => {
@@ -1386,7 +1393,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     }
     // Refolding keeps the HUD hidden until the paper's exit completes.
     // Focusing a hidden control is ignored by the browser.
-    if (state.phase === "inspecting" && presence === "gone" && broughtBack.current !== state) {
+    // An arrow that brought the next card keeps it, for the one after that.
+    if (
+      state.phase === "inspecting" &&
+      presence === "gone" &&
+      broughtBack.current !== state &&
+      !document.activeElement?.closest(".pack-inspect-controls > [data-carry]")
+    ) {
       giveFocus(flipButton.current);
     }
   }, [state, presence]);
@@ -1877,7 +1890,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const invitation = (
     <button
       type="button"
-      className="plain postcard-link"
+      className="plain press postcard-link"
       ref={listLeaving ? undefined : drawButton}
       tabIndex={listLeaving ? -1 : undefined}
       onClick={startDrawing}
@@ -3099,6 +3112,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             aria-describedby={calendar ? "calendar-day" : undefined}
             className="sr-only pointer-events-auto"
             onKeyDown={onGridKey}
+            // The day goes with the focus, unless the window alone lost it.
+            onBlur={(e) => {
+              if (document.hasFocus() && !e.currentTarget.contains(e.relatedTarget))
+                setCalendar(null);
+            }}
           >
             {Array.from({ length: 7 }, (_, day) => (
               <div role="row" key={day}>
