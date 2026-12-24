@@ -18,7 +18,7 @@ import {
   cleanContactField,
   normalizeContactInput,
 } from "@/lib/contact-rules";
-import { onItsWay, readAnswer, sendMessage, type Answer } from "@/lib/contact-send";
+import { NOT_SENT, onItsWay, readAnswer, sendMessage, type Answer } from "@/lib/contact-send";
 
 type FieldName = "name" | "email" | "message";
 type Phase = "idle" | "sending" | "sent";
@@ -49,7 +49,6 @@ function validate(field: FieldName, raw: string): string | undefined {
 }
 
 const SENT = "Sent. I’ll reply by email.";
-const NOT_SENT = "Not sent. Try again, or email me.";
 /** Longest the receipt waits for the paper plane to be folded. */
 const FOLD_TIMEOUT_MS = 1500;
 

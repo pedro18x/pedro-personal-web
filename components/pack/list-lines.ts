@@ -29,5 +29,9 @@ export function settleLines(list: HTMLElement | null) {
   });
 }
 
+/** A sentence tied into one line (no-break spaces) at every second place, and what is around it. */
+export const tied = (text: string) =>
+  text.split(/((?:[^ \u00A0]+\u00A0)+[^ \u00A0]+)/).map((part) => part.replace(/\u00A0/g, " "));
+
 /** "open-source" and a repository's name do not part at their hyphens. */
 export const whole = (text: string) => text.replace(/(\w)-(?=\w)/g, "$1-\u2060");

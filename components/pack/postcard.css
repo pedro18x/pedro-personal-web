@@ -143,8 +143,18 @@ html:has(.flight-table) {
 .flight-actions[data-gone] .flight-back {
   visibility: hidden;
 }
+/* The pill keeps the width of its longer word. Skip and its arrow stand in the
+   middle of it together, half of what the word is shorter by from either side. */
 .flight-actions button[data-replay] {
   min-width: 96px;
+  --skip: 0.54em;
+}
+.flight-actions button[data-replay] .pack-swap > :last-child {
+  justify-self: start;
+  translate: var(--skip);
+}
+.flight-actions button[data-replay="skip"] svg {
+  translate: var(--skip);
 }
 .flight-actions button:last-child {
   color: var(--ink);
@@ -374,6 +384,10 @@ html:has(.flight-table) {
     opacity: 0;
     transition: opacity 110ms ease;
   }
+  /* Closed before it had come up, it does not come up any more. */
+  :is(.flight-card, .flight-list) [data-closing] .flight-invitation {
+    animation: none;
+  }
 }
 @keyframes clear-copy {
   from {
@@ -438,6 +452,7 @@ html:has(.flight-table) {
   :is(.flight-card, .flight-list) .flight-actions button:not(:last-child) {
     min-width: 44px;
     padding: 0;
+    --skip: 0;
   }
 }
 .flight-card [data-shore] {

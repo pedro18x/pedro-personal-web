@@ -328,7 +328,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
                 <button
                   type="button"
                   className="pack-pill"
-                  data-replay=""
+                  data-replay={playing ? "skip" : ""}
                   aria-label={playing ? "Skip" : "Replay"}
                   onClick={() => setPlaying(!playing)}
                 >

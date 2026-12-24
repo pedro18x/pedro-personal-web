@@ -54,7 +54,8 @@ export interface Seat {
   near: number;
 }
 const NOSE = SAIL.h * 0.4;
-const FOOT = SAIL.h - NOSE;
+/** From the middle down the spine to the tip the tail is tied to. */
+export const FOOT = SAIL.h - NOSE;
 /** From the middle down the spine to where the line is tied. */
 const BRIDLE = 5;
 

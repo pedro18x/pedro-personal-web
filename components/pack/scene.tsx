@@ -2574,7 +2574,24 @@ function SceneContent({
     },
     [gl],
   );
-  useEffect(() => () => clearTimeout(wordsBack.current), []);
+  /** So do they while a hand turns the card (radians off the side it lay on): its corners swing over them. */
+  const edgeLeft = useRef<ReturnType<typeof setTimeout>>();
+  const onEdge = useCallback(
+    (lean: number) => {
+      const stage = gl.domElement.closest(".pack-stage");
+      clearTimeout(edgeLeft.current);
+      if (lean > 0.45) stage?.setAttribute("data-edge", "");
+      else if (lean < 0.28) stage?.removeAttribute("data-edge");
+    },
+    [gl],
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(wordsBack.current);
+      clearTimeout(edgeLeft.current);
+    },
+    [],
+  );
   /** Lets the pulled card go: back to the hand, or up to where it was held. */
   const endPull = useCallback(
     (i: number, dy: number, speed: number) => {
@@ -2762,6 +2779,8 @@ function SceneContent({
             rig.flip[i].v = fd.start + dx / HAND.flipDragPx;
             const tip = (dy / HAND.flipDragPx) * Math.PI;
             rig.grab[i].v = fd.startX + (finger ? 0.5 * Math.tanh(tip * 0.6) : tip);
+            const facing = Math.cos(rig.flip[i].v * Math.PI) * Math.cos(rig.grab[i].v);
+            onEdge(Math.acos(s.side === "front" ? facing : -facing));
           }
           // Fiber calls this once per mesh under the pointer: measure each move once.
           if (e.timeStamp !== fd.lastT) {
@@ -2806,6 +2825,7 @@ function SceneContent({
       textures.cards,
       settleCard,
       stepAside,
+      onEdge,
       startFlipDrag,
       answer,
     ],
@@ -2828,6 +2848,9 @@ function SceneContent({
       }
       const fd = flipDrag.current;
       flipDrag.current = null;
+      // After the turn is known: a line that goes with it does not come back to go.
+      clearTimeout(edgeLeft.current);
+      edgeLeft.current = setTimeout(onEdge, 60, 0);
       answer(i, e.pointerType === "touch" || g.dragging ? null : printUnder(i, e), true);
       if (s.phase === "inspecting" && e.pointerType !== "touch") setCursor("grab");
       if (e.pointerType === "touch") {

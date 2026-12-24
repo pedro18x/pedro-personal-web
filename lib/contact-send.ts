@@ -1,6 +1,9 @@
 /** What came of a message: sent, or not, with the route's own words if it had any. */
 export type Answer = { sent: boolean; reason?: string };
 
+/** Said when the route gave no words of its own, or was never reached. */
+export const NOT_SENT = "Not sent. Try again, or email me.";
+
 /** Longest wait for the route before the form says it was not sent. */
 const TIMEOUT_MS = 15000;
 

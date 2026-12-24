@@ -358,6 +358,9 @@ export function Choreographer({
     if (dissolves) {
       const { gl, scene, camera } = get();
       dissolveStage(gl, scene, camera, TIMING.reducedMotion * 1000);
+      // A card still rising to the pointer or to focus would go on writing its place in the hand.
+      if (from.phase === "hand" && state.phase !== "hand")
+        gsap.killTweensOf([...rig.cards, ...rig.lift]);
     }
 
     // What is left of an early settle this change cuts into. The cleanup has

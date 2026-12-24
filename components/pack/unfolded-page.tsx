@@ -479,15 +479,19 @@ export function UnfoldedPage({
                                 </span>
                               ))}
                             </Meta>
-                            <h3 className="text-[1.375rem] font-medium leading-[1.3] tracking-[-0.03em]">
+                            <h3 className="text-balance text-[1.375rem] font-medium leading-[1.3] tracking-[-0.03em]">
                               <a
                                 className="project-link"
                                 href={item.url}
                                 target="_blank"
                                 rel="noopener noreferrer"
                               >
-                                {item.name}
-                                <LeadsTo url={item.url} />
+                                {/* "in" goes with what it is about, and the mark with the last word. */}
+                                {item.name.replace(/\S+$/, "").replace(" in ", " in\u00A0")}
+                                <span className="whitespace-nowrap">
+                                  {item.name.match(/\S+$/)}
+                                  <LeadsTo url={item.url} />
+                                </span>
                               </a>
                             </h3>
                           </div>

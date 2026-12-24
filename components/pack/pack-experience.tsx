@@ -82,7 +82,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
 import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
-import { settleLines, whole } from "./list-lines";
+import { settleLines, tied, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { holdPicture } from "./page-stain";
 import { addressedCard, stageEntry, useStageHistory, type Step } from "./stage-history";
@@ -2056,6 +2056,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // The hint fades itself out before it goes; it is cut only when the
       // controls are hidden at once.
       if (r.el.dataset.row === "hint" && !hudHidden) continue;
+      // The line under a card turned by hand has stepped aside already.
+      if (r.el.matches(".pack-draw-hint, .pack-calendar-range") && host.hasAttribute("data-edge"))
+        continue;
       const copy = r.el.cloneNode(true) as HTMLElement;
       const from = [r.el, ...r.el.querySelectorAll("*")];
       const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
@@ -3151,7 +3154,18 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 </h2>
                 <div className="collection-copy">
                   {card.reverseBody.map((paragraph) => (
-                    <p key={paragraph}>{whole(paragraph)}</p>
+                    <p key={paragraph}>
+                      {/* One line while there is room for it; very large type gets two. */}
+                      {tied(whole(paragraph)).map((part, k) =>
+                        k % 2 ? (
+                          <span key={part} className="inline-block max-w-full">
+                            {part}
+                          </span>
+                        ) : (
+                          part
+                        ),
+                      )}
+                    </p>
                   ))}
                   {card.id === "github" && github && (
                     <p>{`${github.total} contributions in\u00A0the\u00A0last\u00A0year.`}</p>

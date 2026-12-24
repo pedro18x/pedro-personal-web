@@ -2190,8 +2190,13 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   margin-top: 44px;
 }
 /* The name and its arrow are one box, so the ring round them is one too. */
-.project-link {
-  display: inline-block;
+/* Its line is the words' own: a name on two rows has a line under each. */
+.project-link:focus-visible {
+  outline-offset: 4px;
+}
+/* In a sentence the ring keeps off the next word. */
+.page-paper p a:focus-visible {
+  outline-offset: 1px;
 }
 /* The link covers the whole entry. Its picture lies under everything else in
    it, so a press on the picture is a press on the link. */
@@ -2205,7 +2210,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   transition: transform 260ms var(--ease-strong);
 }
 .project-entry:is(:hover, :focus-within) .project-link > [aria-hidden] {
-  transform: translate(2px, -2px);
+  transform: translateY(-2px);
 }
 .project-figure {
   --p: 0;
@@ -3105,6 +3110,8 @@ form[data-due] [type="submit"] {
    narrower width, and dropped some of the dates to a line of their own. */
 .collection-copy .entry-name {
   text-wrap: wrap;
+  /* A repository's name is one word: in very large type it breaks before it is cut. */
+  overflow-wrap: break-word;
 }
 .collection-link {
   display: inline-block;
@@ -3278,7 +3285,8 @@ form[data-due] [type="submit"] {
   transition: opacity 180ms ease-out 120ms;
 }
 .pack-stage[data-pulled]
-  :is(.pack-hint, .pack-draw-hint, .pack-calendar-range, .pack-inspect-controls) {
+  :is(.pack-hint, .pack-draw-hint, .pack-calendar-range, .pack-inspect-controls),
+.pack-stage[data-edge] :is(.pack-hint, .pack-draw-hint, .pack-calendar-range) {
   opacity: 0;
   transition: opacity 110ms ease-out;
 }

@@ -8,6 +8,7 @@ import {
   CARD_H,
   CARD_W,
   createKite,
+  FOOT,
   LINE_NODES,
   launchKite,
   SAIL_OFF,
@@ -455,17 +456,20 @@ export function Kite({ rig, index, sail, back: reverse, reducedMotion, covered }
     // The line runs under the sail, below its folded wings, to the bridle.
     layRibbon(geo.edge, k.line, WIDTH.edge, Z.hands, Z.bridle, bend, 0.4);
     layRibbon(geo.line, k.line, WIDTH.line, Z.hands + 0.004, Z.bridle + 0.006, bend);
-    layRibbon(geo.tail, k.tail, WIDTH.tail, lift - 0.02, Z.tail, bend, 0.7);
+    // The tail starts under the sail's tip, which banking (below) draws a little up the spine.
+    const bank = 0.1 + 0.16 * k.full;
+    const under = 2.6 + FOOT * (1 - Math.cos(bank));
+    const [foot] = k.tail;
+    const start = { x: foot.x + Math.sin(k.a) * under, y: foot.y - Math.cos(k.a) * under };
+    // Banked, the tip stands nearer than the sail's middle. The tail goes up to it there too.
+    const tip = lift - 0.02 + FOOT * U * Math.sin(bank);
+    layRibbon(geo.tail, [start, ...k.tail.slice(1)], WIDTH.tail, tip, Z.tail, bend, 0.7);
     fillSail(geo.sail, k.full, k.slip, k.t);
     if (body.current && cloth.current) {
       body.current.position.set(px(k.x), py(k.y), lift + reverseHeight(bend, px(k.x), py(k.y)));
       body.current.rotation.z = -k.a;
       // It banks into a slip, and pitches back as it fills.
-      cloth.current.rotation.set(
-        -0.1 - 0.16 * k.full,
-        Math.max(-0.5, Math.min(0.5, -k.slip * 0.0017)),
-        0,
-      );
+      cloth.current.rotation.set(-bank, Math.max(-0.5, Math.min(0.5, -k.slip * 0.0017)), 0);
     }
     if (shadow.current) {
       // The key light is up and to the right.
@@ -487,7 +491,7 @@ export function Kite({ rig, index, sail, back: reverse, reducedMotion, covered }
       g.position.set(
         px(n.x),
         py(n.y),
-        lift - 0.016 + (Z.tail - lift) * f + reverseHeight(bend, px(n.x), py(n.y)),
+        tip + 0.004 + (Z.tail - tip) * f + reverseHeight(bend, px(n.x), py(n.y)),
       );
       // Across the tail, and turning on it as it ripples.
       g.rotation.z = -Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;

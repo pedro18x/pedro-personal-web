@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { Alive } from "@/components/alive";
+import { NOT_SENT } from "@/lib/contact-send";
 import { site } from "@/lib/content";
 import { DEALT_JS } from "@/lib/pack/dealt";
 import { shareMetadata } from "@/lib/share";
@@ -151,17 +152,27 @@ const ARRIVING = `(function(){
  *
  * Send, pressed before the form listens, would post the page to itself and
  * lose the message: the press is kept, and the form sends once it is ready.
- * A front page whose scripts never came turns into its plain list a few
- * seconds after everything else has loaded, instead of a pack nobody can open.
+ * A few seconds after everything else has loaded without them, the scripts
+ * are not coming: the form gives Send back and says so, and a front page turns
+ * into its plain list, instead of a pack nobody can open.
  */
 const EARLY = `(function(){
-  var root=document.documentElement;
+  var root=document.documentElement,lost=false;
+  var giveBack=function(form){
+    var line=form.querySelector("[role=status]");
+    form.removeAttribute("data-due");
+    if(line){line.textContent=${JSON.stringify(NOT_SENT)};line.style.color="#272a29";line.style.fontWeight="500"}
+  };
   addEventListener("submit",function(e){
-    if(e.target.hasAttribute("data-ready"))return;
-    e.preventDefault();e.target.setAttribute("data-due","");
+    var form=e.target;
+    if(form.hasAttribute("data-ready"))return;
+    e.preventDefault();form.setAttribute("data-due","");
+    if(lost)setTimeout(giveBack,700,form);
   },true);
   addEventListener("load",function(){setTimeout(function(){
     if(root.dataset.alive)return;
+    lost=true;
+    document.querySelectorAll("form[data-due]").forEach(giveBack);
     var plain=document.createElement("style");
     plain.id="plain-list";plain.textContent=${JSON.stringify(PLAIN_LIST_CSS)};
     document.head.appendChild(plain);
