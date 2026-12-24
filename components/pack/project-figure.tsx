@@ -90,7 +90,7 @@ function CityDive() {
       role="img"
       aria-label="João Pessoa in pixel art, from the whole city down to the round hotel on the beach"
     >
-      <span className="figure-dive">
+      <span className="figure-dive" data-open={open || undefined}>
         {Array.from({ length: open ? DIVE_LEGS + 1 : 1 }, (_, k) => (
           <picture key={k}>
             <source media="(max-width: 639px)" srcSet={`/projects/city-tall-${k}.avif`} />

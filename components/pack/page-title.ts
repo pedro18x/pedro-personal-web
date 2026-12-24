@@ -40,7 +40,7 @@ export function titleFlight(rig: Rig) {
     word = start = null;
     taken = [0, 0];
     if (own) {
-      own.style.visibility = own.style.opacity = "";
+      own.style.opacity = "";
       for (const a of own.getAnimations()) a.cancel();
     }
     own = null;
@@ -97,7 +97,8 @@ export function titleFlight(rig: Rig) {
     }
     if (!own?.isConnected) own = find();
     if (!own) return;
-    own.style.visibility = "hidden";
+    // (Not `visibility`: it takes the focus as the page comes in.)
+    own.style.opacity = "0";
     // The page's em on the card: one box in both places, its baseline on theirs.
     const em = card.size / page.size;
     const w = page.size * 2;

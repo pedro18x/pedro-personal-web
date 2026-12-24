@@ -99,6 +99,13 @@ export function leavePage(words: HTMLElement, dir: 1 | -1, pace: PageLeave["pace
     el.style.animation = "none";
     el.style.transition = "none";
   });
+  // A copied picture has to be read again, and Safari shows the frame without
+  // it. The projects' own go along: nobody sees the page they come from again.
+  from.forEach((el, i) => {
+    if (!(el instanceof HTMLImageElement) || !el.closest(".project-figure")) return;
+    const own = el.parentElement instanceof HTMLPictureElement ? el.parentElement : el;
+    (own === el ? to[i] : to[i].parentElement!).replaceWith(own);
+  });
   copy.dataset.swap = "out";
 
   const { header, view } = parts(words);

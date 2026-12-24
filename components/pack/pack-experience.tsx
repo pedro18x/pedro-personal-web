@@ -789,6 +789,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // Forward restores this marker too, so refolding always reveals the
       // original card entry, including its return position in the list.
       if (window.history.state?.packPage) {
+        // The page stands at its top by now, and the browser would glide there
+        // on its Forward: readTo has the place it was left at.
+        window.history.scrollRestoration = "manual";
         window.history.go(-pagesDeep());
       } else {
         window.history.replaceState(null, "", HOME_ROUTE);
@@ -810,9 +813,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [pathname]);
 
   /* ---------- Page presence: fade in after the card fills the viewport ---------- */
-  const [presence, setPresence] = useState<"entering" | "present" | "leaving" | "gone">(
+  const [presenceSet, setPresence] = useState<"entering" | "present" | "leaving" | "gone">(
     initialRoute ? "present" : "gone",
   );
+  // It leaves in the very render that folds it: set by the effect below, one
+  // frame showed the page at its top and in the way still.
+  const presence = screen.phase !== "unfolded" && presenceSet !== "gone" ? "leaving" : presenceSet;
   const shownCard = useRef(
     state.phase === "unfolded" || state.phase === "inspecting" ? cards[state.index] : cards[0],
   );
@@ -837,10 +843,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       toTop();
       // Hold the leaving page where the visitor left it while it goes. Only
       // what was in the window is the sheet.
-      if (page) {
-        page.style.transform = y ? `translateY(${-y}px)` : "";
-        page.style.clipPath = y ? `inset(${y}px 0 0)` : "";
-      }
+      page?.closest(".pack-page")?.setAttribute("data-off", "");
+      page?.style.setProperty("--read", `${-y}px`);
       // Its bar rode up with the scroll: the stage's, in its place now, comes
       // back down from there.
       const bars = stage.current?.querySelectorAll<HTMLElement>(".pack-page-bar, .pack-status");
@@ -859,7 +863,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           });
       });
     } else if (screen.phase === "unfolded") {
-      if (page) page.style.transform = page.style.clipPath = "";
+      page?.closest(".pack-page")?.removeAttribute("data-off");
       page?.parentElement?.style.removeProperty("--under-bar");
     }
     wasUnfolded.current = screen.phase === "unfolded";
@@ -2609,7 +2613,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         <UnfoldedPage
           card={screen.phase === "unfolded" ? cards[screen.index] : shownCard.current}
           route={unfoldedRoute ?? shownRoute.current}
-          presence={presence === "present" ? "present" : presence}
+          presence={presence}
           direct={directPage.current}
           openingPress={screen.via === "keyboard" ? null : cardPress.current}
           sheet={sheet ? sheetMs(screen.phase === "unfolded" ? "up" : "down") : null}
