@@ -9,8 +9,9 @@ const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
 /**
  * A project's picture answers the pointer: --mx and --my run from -1 to 1
- * across it and --on from 0 to 1 while the entry is pointed at, pressed or
- * focused from the keyboard. What moves by them is up to the styles.
+ * across it and --on from 0 to 1 while its link, the name and the picture, is
+ * pointed at, pressed or focused from the keyboard. What moves by them is up to
+ * the styles.
  */
 export function useLean(box: RefObject<HTMLElement>) {
   useEffect(() => {
@@ -53,14 +54,19 @@ export function useLean(box: RefObject<HTMLElement>) {
       // Nothing to travel from: it sets off from where it is pointed at.
       if (on.v < 0.01) [mx.v, my.v] = [mx.to, my.to];
     };
+    const onLink = (e: PointerEvent) => e.target instanceof Element && !!e.target.closest("a");
     const point = (e: PointerEvent) => {
       if (e.pointerType !== "mouse" && !on.to) return;
+      if (!onLink(e)) {
+        if (on.to) leave();
+        return;
+      }
       at(e);
       on.to = 1;
       run();
     };
     const down = (e: PointerEvent) => {
-      if (e.pointerType === "mouse") return;
+      if (e.pointerType === "mouse" || !onLink(e)) return;
       clearTimeout(press);
       press = setTimeout(() => {
         at(e);

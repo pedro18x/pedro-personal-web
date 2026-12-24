@@ -46,6 +46,7 @@ import {
   dealtBy,
   openingAt,
   pullSeal,
+  pullOn,
   sealGrip,
   sealRelease,
 } from "@/lib/pack/opening";
@@ -124,6 +125,16 @@ declare global {
 }
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
+
+/** Has a move's first frame be one frame long, however long it took to set up. */
+function fromNextFrame(timeline: gsap.core.Timeline) {
+  const start = (time: number) => {
+    const root = gsap.globalTimeline;
+    // Stopped before its first frame: moving its start would set it going again.
+    if (timeline.parent) timeline.startTime((time - 1 / 60 - root.startTime()) * root.timeScale());
+  };
+  gsap.ticker.add(start, true, true);
+}
 
 const depthAt = (z: number) => (CAMERA.distance - z) / CAMERA.distance;
 
@@ -378,6 +389,19 @@ export function Choreographer({
     tl.current = timeline;
     // A dissolve has its poses at once; what is heard keeps its time.
     const score = dissolves ? gsap.timeline() : timeline;
+    // The first cards wait until the scene has drawn them under their pictures:
+    // on a slow phone those would still be there once a card had begun to turn.
+    rig.drawn = null;
+    const onceDrawn = (go: () => void) => {
+      if (document.documentElement.dataset.packDue === undefined) return go();
+      timeline.pause();
+      rig.drawn = () => {
+        go();
+        // From here on, whichever of the two draws next: the scene or the clock.
+        timeline.play().time(1e-3);
+        invalidate();
+      };
+    };
     if (state.phase === "sealed") rig.lastPick = null;
     if (state.phase === "hand") rig.lastPick ??= state.focus;
     if (state.phase === "inspecting" && cards[state.index].id !== "work")
@@ -1103,6 +1127,10 @@ export function Choreographer({
                 remaining / Math.max(16, t.handVelocity.x),
               ),
             );
+        const pull = auto ? pullSeal : pullOn((t.handVelocity.x * run) / Math.max(1e-3, remaining));
+        // Setting all this up takes a frame or two. A tap's pull may start
+        // that far in; a strip already in the hand would leap over it.
+        if (!auto) fromNextFrame(timeline);
         // Freeze the choice before moving. A late print must never switch
         // the choreography halfway through an opening.
         const coast = rig.coastReady;
@@ -1119,18 +1147,14 @@ export function Choreographer({
           undefined,
           "run",
         );
-        timeline.to(
-          t.handTarget,
-          { ...handEnd, duration: run, ease: auto ? pullSeal : "none" },
-          "run",
-        );
+        timeline.to(t.handTarget, { ...handEnd, duration: run, ease: pull }, "run");
         if (auto) {
           const holds = run * TEAR.pull.rip;
           timeline.to(t, { lean: 1, duration: holds * 1.2, ease: "sine.out" }, "run");
         }
         // Release at the edge, while the hand is still travelling past it.
         const k = Math.min(1, Math.max(0, (PACK.width / 2 - handFrom) / Math.max(1e-3, remaining)));
-        timeline.addLabel("free", runAt + sealRelease(run, k, auto));
+        timeline.addLabel("free", runAt + sealRelease(run, k, pull));
         timeline.call(
           () => {
             t.autoRun = false;
@@ -1390,10 +1414,17 @@ export function Choreographer({
           !from || from.phase === "loading" || from.phase === "sealed" || from.phase === "tearing";
         if (skipped) hidePouch();
         // On a visit that starts here their pictures are on the stage already.
-        const dealt =
-          from?.phase === "loading" && !reducedMotion
-            ? dealtCards(vp, (i) => handPose(vp, i, state.focus))
-            : null;
+        const pictured = () => dealtCards(vp, (i) => handPose(vp, i, state.focus));
+        const dealt = from?.phase === "loading" && !reducedMotion ? pictured() : null;
+        if (dealt)
+          onceDrawn(() =>
+            (pictured() ?? dealt).forEach((up, i) => {
+              if (!up) return;
+              const { duration, ease } = up;
+              set(rig.cards[i], up.from);
+              timeline.to(rig.cards[i], { ...handPose(vp, i, state.focus), duration, ease }, 0);
+            }),
+          );
         // Back from the 404 page: its five cards come up out of its pack into the hand.
         const fan = from?.phase === "loading" && !reducedMotion ? carriedFan(vp) : null;
         if (fan) timeline.delay(DEALT.carried);
@@ -1458,9 +1489,9 @@ export function Choreographer({
           if (turning || running) {
             // The hand has it.
           } else if (up) {
+            // (It goes on from its picture: onceDrawn above.)
             set(c, up.from);
             rig.opacity[i].v = 1;
-            timeline.to(c, { ...target, z, duration: up.duration, ease: up.ease }, 0);
           } else if (returning && pulled) {
             // Let go by a finger that pulled it down: it carries on the way it
             // was going for a moment, then comes up into the hand.
@@ -1514,10 +1545,8 @@ export function Choreographer({
         });
         // A linked card's picture is on the stage already: the card goes on from
         // it, turns over once it is nearly up, and the others come up behind it.
-        const up =
-          from?.phase === "loading" && !reducedMotion && !fan
-            ? dealtCards(vp, () => heldCard(vp, state))?.[state.index]
-            : null;
+        const pictured = () => dealtCards(vp, () => heldCard(vp, state))?.[state.index];
+        const up = from?.phase === "loading" && !reducedMotion && !fan ? pictured() : null;
         const direct = alone && !fan;
         const sameCard = from?.phase === "inspecting" && from.index === state.index;
         const flipOnly = sameCard && from?.phase === "inspecting" && from.side !== state.side;
@@ -1580,17 +1609,20 @@ export function Choreographer({
           if (i === state.index) {
             if (up) {
               set(c, up.from);
-              const { duration, ease } = up;
-              const { x, ...place } = heldCard(vp, state);
-              // Afloat since it came up (dealt-float), it goes on to its place from there.
-              if (duration) timeline.to(c, { ...place, duration, ease }, 0);
-              else timeline.to(c, { ...place, duration: DEALT.settle, ease: EASE.inOut }, 0);
               rig.flip[i].v = 0;
-              const at = duration ? Math.max(DEALT.turn.up, duration * 0.4) : DEALT.turn.still;
-              const turn = { duration: TIMING.flip, ease: EASE.flip };
-              timeline.to(rig.flip[i], { v: target, ...turn }, at);
-              // The reverse may stand a hair aside of the front (heldCard).
-              timeline.to(c, { x, ...turn }, at);
+              onceDrawn(() => {
+                const { from: stood, duration, ease } = pictured() ?? up;
+                set(c, stood);
+                const { x, ...place } = heldCard(vp, state);
+                // Afloat since it came up (dealt-float), it goes on to its place from there.
+                if (duration) timeline.to(c, { ...place, duration, ease }, 0);
+                else timeline.to(c, { ...place, duration: DEALT.settle, ease: EASE.inOut }, 0);
+                const at = duration ? Math.max(DEALT.turn.up, duration * 0.4) : DEALT.turn.still;
+                const turn = { duration: TIMING.flip, ease: EASE.flip };
+                timeline.to(rig.flip[i], { v: target, ...turn }, at);
+                // The reverse may stand a hair aside of the front (heldCard).
+                timeline.to(c, { x, ...turn }, at);
+              });
               return;
             }
             if (below) {

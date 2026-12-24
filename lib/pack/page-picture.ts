@@ -72,13 +72,16 @@ const ramp = (v: number, from: number, to: number) => {
   return t * t * (3 - 2 * t);
 };
 
+/** Where in its reach (rig.reach) the hand has the card and starts to take it. */
+export const HAND_ON = 0.22;
+
 /**
  * The Work card on the desk's monitor and in the hand that takes it off, for
  * how far the hand has come (rig.reach). The page's picture leaves from here
  * and comes back here.
  */
 export function heldOnDesk(reach: number, raised: boolean) {
-  const pull = ramp(reach, 0.22, 0.71);
+  const pull = ramp(reach, HAND_ON, 0.71);
   return {
     x: 493 + 6 * pull,
     y: 219 - 40 * pull - (raised ? 10 * (1 - pull) : 0),

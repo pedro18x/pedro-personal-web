@@ -2,7 +2,14 @@ import { expect, test } from "@playwright/test";
 import * as THREE from "three";
 import { OBB } from "three/addons/math/OBB.js";
 import { createPouchGeometry, deformStrip } from "../../lib/pack/pouch-geometry";
-import { COAST, coastHoldAt, openingAt, pullSeal, sealRelease } from "../../lib/pack/opening";
+import {
+  COAST,
+  coastHoldAt,
+  openingAt,
+  pullOn,
+  pullSeal,
+  sealRelease,
+} from "../../lib/pack/opening";
 import { planPutAway } from "../../lib/pack/put-away";
 import { createRig, handRest } from "../../lib/pack/rig";
 import { applyEntrance, finishEntrance, primeEntrance } from "../../lib/pack/entrance";
@@ -28,9 +35,10 @@ test.describe("motion continuity", () => {
   test("the strip leaves at the edge for an automatic pull and a drag", () => {
     const run = TIMING.autoTear;
     for (const edge of [0.15, 0.4, 0.79]) {
-      const crossing = sealRelease(run, edge, true) - 2 / TEAR.handFollow;
-      expect(pullSeal(crossing / run)).toBeCloseTo(edge, 6);
-      expect(sealRelease(run, edge, false)).toBeCloseTo(run * edge + 2 / TEAR.handFollow, 6);
+      for (const pull of [pullSeal, pullOn(0), pullOn(0.6), pullOn(1)]) {
+        const crossing = sealRelease(run, edge, pull) - 2 / TEAR.handFollow;
+        expect(pull(crossing / run)).toBeCloseTo(edge, 6);
+      }
     }
   });
 

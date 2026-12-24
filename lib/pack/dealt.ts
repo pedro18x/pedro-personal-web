@@ -45,6 +45,18 @@ export function showDealt() {
 }
 export const DEALT_READY_JS = `(${showDealt.toString()})()`;
 
+/**
+ * The scene has drawn the cards where their pictures stand (`data-pack-due`,
+ * set as it comes up): the pictures go, and the cards set off, together.
+ */
+export function takeOver(rig: { drawn: (() => void) | null }): void {
+  const root = document.documentElement.dataset;
+  if (root.packDue === undefined) return;
+  delete root.packDue;
+  rig.drawn?.();
+  rig.drawn = null;
+}
+
 /** sessionStorage can throw with cookies blocked; treat that as "not opened". */
 export function readSessionOpened(): boolean {
   try {

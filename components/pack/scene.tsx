@@ -36,6 +36,7 @@ import { cardLight } from "@/lib/pack/card-light";
 import { gustOn, kiteAt, printUniforms } from "@/lib/pack/print-wind";
 import { cardsCast, cardsOver, castOnStage } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
+import { takeOver } from "@/lib/pack/dealt";
 import { createDensity, type Density } from "@/lib/pack/density";
 import {
   beginGesture,
@@ -1242,7 +1243,7 @@ function SceneContent({
     if (state.phase !== "hand" && state.phase !== "inspecting") return;
     dealt.current = true;
     requestAnimationFrame(() => {
-      whenDrawn(gl, () => delete document.documentElement.dataset.packDue);
+      whenDrawn(gl, () => takeOver(rig));
     });
   });
   useEffect(() => {
@@ -1713,13 +1714,33 @@ function SceneContent({
 
   /** Pointers held down right now, as the window sees them. */
   const held = useRef(new Set<number>());
+  /** Two fingers are zooming the page: neither moves anything until both are up. */
+  const pinching = useRef(false);
+  /** Ends what one pointer was doing, as if it had been taken away. */
+  const letGo = useRef<(id: number) => void>(() => {});
   useEffect(() => {
-    const press = (e: PointerEvent) => held.current.add(e.pointerId);
+    let since = 0;
+    const press = (e: PointerEvent) => {
+      if (held.current.size === 0) since = e.timeStamp;
+      // A second finger beside one that has only just landed: a pinch. One
+      // that comes later is a palm, and leaves the drag alone.
+      else if (
+        e.pointerType === "touch" &&
+        e.target === gl.domElement &&
+        e.timeStamp - since < GESTURE.pinchMs
+      ) {
+        pinching.current = true;
+        held.current.forEach((id) => letGo.current(id));
+      }
+      held.current.add(e.pointerId);
+    };
     const lift = (e: PointerEvent) => {
       held.current.delete(e.pointerId);
+      if (held.current.size > 0) return;
+      pinching.current = false;
       // With no pointer down, no finger is on the open card either (a press
       // whose end the card's own handlers never saw).
-      if (held.current.size === 0) rig.hold.touched = false;
+      rig.hold.touched = false;
     };
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("pointerup", lift, true);
@@ -1729,7 +1750,19 @@ function SceneContent({
       window.removeEventListener("pointerup", lift, true);
       window.removeEventListener("pointercancel", lift, true);
     };
-  }, [rig]);
+  }, [rig, gl]);
+  // Zoomed in, a finger moves the page and not the card.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const zoomed = () => document.documentElement.toggleAttribute("data-zoomed", view.scale > 1.01);
+    zoomed();
+    view.addEventListener("resize", zoomed);
+    return () => {
+      view.removeEventListener("resize", zoomed);
+      document.documentElement.removeAttribute("data-zoomed");
+    };
+  }, []);
   /**
    * Another pointer still holds a gesture (a seal pull, a spin, a swipe or a
    * turn): a second finger or a palm never takes it over. A gesture whose
@@ -1737,6 +1770,7 @@ function SceneContent({
    * so a stale one never hides a live one.
    */
   const heldByOther = (e: ThreeEvent<PointerEvent>): boolean =>
+    pinching.current ||
     [tear.current?.id, spin.current?.id, cardGesture.current?.g.pointerId].some(
       (id) => id !== undefined && id !== e.pointerId && held.current.has(id),
     );
@@ -3004,20 +3038,21 @@ function SceneContent({
   // lost-capture check above can't tell a cancel from a release.
   useEffect(() => {
     const el = gl.domElement;
-    const cancel = (e: PointerEvent) => {
+    letGo.current = (id) => {
       const cg = cardGesture.current;
-      if (tear.current?.id === e.pointerId) finishTear(null, true);
-      if (cg && cg.g.pointerId === e.pointerId) {
+      if (tear.current?.id === id) finishTear(null, true);
+      if (cg && cg.g.pointerId === id) {
         if (stateRef.current.phase === "hand") onHandCancel(cg.index);
         else onCardCancel(cg.index);
       }
-      if (spin.current?.id === e.pointerId) {
+      if (spin.current?.id === id) {
         spin.current = null;
         // The resting sway comes back on the next frames.
         rig.packGrabbed = false;
       }
       invalidate();
     };
+    const cancel = (e: PointerEvent) => letGo.current(e.pointerId);
     el.addEventListener("pointercancel", cancel);
     return () => el.removeEventListener("pointercancel", cancel);
   }, [gl, finishTear, rig, onHandCancel, onCardCancel, invalidate]);
@@ -3180,7 +3215,8 @@ export const Scene = memo(function Scene(props: SceneProps) {
         toneMappingExposure: 1.0,
       }}
       // Inherit the stage gate even on the R3F wrapper, which normally forces auto.
-      style={{ touchAction: "none", pointerEvents: "inherit" }}
+      // One finger is the scene's, two are the browser's zoom.
+      style={{ touchAction: "var(--stage-touch, pinch-zoom)", pointerEvents: "inherit" }}
       // Size from the ResizeObserver at once: the default 50 ms scroll
       // debounce delayed the first frame by that much.
       resize={{ scroll: false, debounce: 0 }}

@@ -734,7 +734,8 @@ export function Pouch({
     // A tear that runs by itself keeps it standing.
     const f = free.current;
     const { over: fold, by, spring, damping, trail, most } = TEAR.held;
-    const grip = t.holding ? smooth(p / by) : t.autoRun && f.held > 0.1 ? 1 : 0;
+    const goesOn = (t.autoRun || p > 0.9) && f.held > 0.1;
+    const grip = t.holding ? smooth(p / by) : goesOn ? 1 : 0;
     if (baked.current || (grip === 0 && f.held < 0.001)) {
       f.held = f.v = 0;
       f.x = t.hand.x;

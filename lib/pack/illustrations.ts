@@ -35,8 +35,11 @@ export interface PrintDetail {
 type Pen = CanvasRenderingContext2D;
 type Play = (press: PrintDetail) => {
   duration: number;
-  /** `wind` is the wind's own clock (print-wind.ts), for what it moves in the print. */
-  paint: (ctx: Pen, t: number, wind: number) => void;
+  /**
+   * `wind` is the wind's own clock (print-wind.ts), for what it moves in the
+   * print. `room` is how much of its place a picture on its way out may still have.
+   */
+  paint: (ctx: Pen, t: number, wind: number, room: number) => void;
   /** Nothing is left of it once it has played. */
   transient?: boolean;
   /** What is left goes on moving in the wind, whenever the stage is drawn. */
@@ -434,9 +437,9 @@ export function createIllustration(id: CardId, sheet?: HTMLImageElement): Play {
     return {
       duration: duration - start,
       transient: true,
-      paint(ctx, t) {
+      paint(ctx, t, _wind, room) {
         elapsed = start + t;
-        terminal(ctx, elapsed, duration - elapsed);
+        terminal(ctx, elapsed, Math.min(duration - elapsed, REDRAW * room));
       },
     };
   };

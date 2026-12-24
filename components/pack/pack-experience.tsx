@@ -7,6 +7,7 @@ import {
   readFront,
   readSessionOpened,
   showDealt,
+  takeOver,
   writeFront,
   writeSessionOpened,
 } from "@/lib/pack/dealt";
@@ -684,7 +685,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       const root = document.documentElement.dataset;
       if (root.packDeal && !initialRoute && !document.querySelector(".page-carry")) {
         root.packDue = "1";
-        setTimeout(() => delete root.packDue, 1500);
+        setTimeout(() => takeOver(rig), 1500);
       }
       dispatch({ type: "SCENE_READY", arrive: arrivePlanRef.current });
       if (initialRoute) return;
@@ -2706,11 +2707,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         {/* One hint for every phase, so it changes in place. On the GitHub
             card's reverse it fades out before the calendar's range comes up
             in its place (the range waits for it, see the CSS). */}
-        {canDraw && !fromList && !(inCard && Postcard) && (
-          <div data-row="draw" className="pointer-events-auto pack-fade-in-place pack-draw-hint">
-            {invitation}
-          </div>
-        )}
         {!canDraw && hintM.text && (
           <p data-row="hint" className="pack-hint pack-fade-in" aria-hidden="true">
             <span
@@ -2972,6 +2968,14 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 >
                   {details[current.id].label}
                 </button>
+              )}
+              {canDraw && !fromList && (
+                <div
+                  data-row="draw"
+                  className="pointer-events-auto pack-fade-in-place pack-draw-hint"
+                >
+                  {invitation}
+                </div>
               )}
               {/* The calendar's range: half a year at a time; the dates are
                   printed on the card. One word pages to the other half and

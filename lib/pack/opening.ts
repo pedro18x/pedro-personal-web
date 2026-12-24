@@ -27,18 +27,26 @@ export function sealGrip(run: number, end: number) {
   return { x, speed, target: x + (2 * speed) / TEAR.handFollow };
 }
 
-export function sealRelease(run: number, edge: number, auto: boolean): number {
-  let crossing = edge;
-  if (auto) {
-    let from = 0;
-    let to = 1;
-    for (let i = 0; i < 40; i++) {
-      crossing = (from + to) / 2;
-      if (pullSeal(crossing) < edge) from = crossing;
-      else to = crossing;
-    }
+/**
+ * The rest of a tear let go part way: on at the pace the hand had it, `pace`
+ * in the pull's own length per its own time, and gathering. One held still
+ * gets a small push.
+ */
+export const pullOn = (pace: number) => {
+  const first = Math.min(1, Math.max(0.3, pace));
+  return (t: number) => first * t + (1 - first) * t * t;
+};
+
+/** When (s) a pull that crosses as `ease` comes to `edge`, the seam's end. */
+export function sealRelease(run: number, edge: number, ease: (t: number) => number): number {
+  let from = 0;
+  let to = 1;
+  for (let i = 0; i < 40; i++) {
+    const crossing = (from + to) / 2;
+    if (ease(crossing) < edge) from = crossing;
+    else to = crossing;
   }
-  return Math.min(run, run * crossing + 2 / TEAR.handFollow);
+  return Math.min(run, (run * (from + to)) / 2 + 2 / TEAR.handFollow);
 }
 
 // Times are seconds from stack lift. The pose parameter covers much less

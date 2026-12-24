@@ -450,6 +450,10 @@ html {
 html[data-pack-dealt="still"] {
   --dealt-over: 200ms;
 }
+/* The page is zoomed in: a finger on the scene moves it about. */
+html[data-zoomed] {
+  --stage-touch: manipulation;
+}
 @keyframes dealt-float {
   to {
     transform: translateY(calc(var(--tall) * -0.016));
@@ -606,6 +610,10 @@ html[data-pack-due] .pack-dealing .dealt {
   opacity: 1 !important;
   visibility: visible !important;
   transition: none !important;
+}
+/* They go on meanwhile, up or afloat. */
+html[data-pack-due][data-pack-dealt] .pack-dealing .dealt {
+  animation-play-state: running;
 }
 /* A linked card is held from the first moment: so is the stage. */
 html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
@@ -1315,7 +1323,11 @@ html:not([data-pack-still]) .pack-poster-shade {
   -webkit-user-select: text;
   user-select: text;
   -webkit-touch-callout: default;
-  /* The bar and the project pictures run past the column. */
+}
+/* The project pictures run past the column. Never on the box that holds the
+   bar: there, a hard flick past the page's end took the bar away in Safari. */
+[data-pack-list],
+.page-body {
   overflow-x: clip;
 }
 /* The bar and the paper under it share one cell: the bar stays where it is, as
@@ -2085,9 +2097,8 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 }
 /* The card's own link (Draw with the kite, Earlier) keeps to the pills it
    stands with, clear of the shadow under the card. */
-.pack-hud > .pack-draw-hint {
+.pack-draw-hint {
   display: flex;
-  margin-bottom: -11px;
 }
 .pack-hand-controls > .pack-pill-primary {
   width: min(200px, calc(100vw - 144px));
@@ -2116,9 +2127,6 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   }
   .pack-hud > [data-row="hand"] {
     margin-bottom: -10px;
-  }
-  .pack-hud > .pack-draw-hint {
-    margin-bottom: -15px;
   }
   .pack-inspect-context {
     bottom: calc(100% - 3px);
@@ -2202,11 +2210,6 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     justify-self: end;
     text-align: right;
   }
-  .pack-hud:has(> [data-row="inspect"]) > [data-row="draw"] {
-    grid-area: 1 / 3;
-    justify-self: start;
-    margin-bottom: 0;
-  }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="inspect"] {
     grid-area: 1 / 2;
   }
@@ -2223,7 +2226,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     .pack-inspect-context {
       display: contents;
     }
-    .pack-calendar-range {
+    :is(.pack-calendar-range, .pack-draw-hint) {
       position: absolute;
       top: calc(50% - 22px);
       left: calc(100% + 28px);
@@ -2241,16 +2244,18 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     .pack-calendar-range {
       left: calc(100% + 12px);
     }
-    .pack-hud:has(> [data-row="inspect"]) > :is([data-row="hint"], [data-row="draw"]) {
+    .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
       grid-area: auto;
       position: absolute;
-      bottom: 55px;
+      bottom: 66px;
       left: 48%;
     }
-    .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
-      bottom: 66px;
+    .pack-draw-hint {
+      top: auto;
+      bottom: calc(100% - 3px);
+      left: calc(50% - 2vw);
     }
-    .pack-reading:has(+ .pack-hud > :is([data-row="hint"], [data-row="draw"])) {
+    .pack-reading:has(+ .pack-hud :is([data-row="hint"], [data-row="draw"])) {
       bottom: 88px;
     }
     /* A note that does not fit beside its name goes under it whole. */
@@ -2301,11 +2306,47 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     margin-bottom: -4px;
   }
 }
+/* A phone with the page zoomed to twice its size: the whole bar stays on the
+   screen, and an open card's arrows go under its two words. */
+@media (max-width: 249px) {
+  :root {
+    --bar-side: 8px;
+    --tool-pad: 4px;
+  }
+  .pack-tool {
+    font-size: 12px;
+  }
+  .pack-tools {
+    gap: 0;
+  }
+  .pack-tools > .pack-pause,
+  .pack-tools .pack-sound:not(:only-child) {
+    min-width: 34px;
+    width: 34px;
+    margin-left: 0;
+  }
+  .pack-tools .pack-sound:not(:only-child)::before {
+    content: none;
+  }
+  .pack-inspect-controls {
+    grid-template-columns: 1fr 1fr;
+    gap: 4px 6px;
+  }
+  .pack-inspect-controls > .pack-pill {
+    height: 38px;
+    min-height: 0;
+  }
+  .pack-inspect-controls > .pack-pill:is(:first-child, :last-child) {
+    grid-row: 2;
+  }
+}
 
 /* The projects on the Work page: a large print each, moved by the page's own
    scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. Pointed
-   at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print. */
+   at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print.
+   The print is wider than the words. */
 .project-entry {
+  --print: min(100vw - 2 * max(24px, var(--inset-x)), 64rem);
   position: relative;
   isolation: isolate;
   display: grid;
@@ -2325,18 +2366,22 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 .page-paper p a:focus-visible {
   outline-offset: 1px;
 }
-/* The link covers the whole entry. Its picture lies under everything else in
-   it, so a press on the picture is a press on the link. */
+/* The link lies over its picture too, the entry's second row, and no further:
+   the sentence under it can be selected. */
 .project-link::after {
   content: "";
   position: absolute;
-  inset: 0;
+  grid-row: 2 / 3;
+  inset-block: 0;
+  left: 50%;
+  width: var(--print);
+  translate: -50%;
 }
 .project-link > [aria-hidden] {
   display: inline-block;
   transition: transform 260ms var(--ease-strong);
 }
-.project-entry:is(:hover, :focus-within) .project-link > [aria-hidden] {
+.project-link:is(:hover, :focus-visible) > [aria-hidden] {
   transform: translateY(-2px);
 }
 .project-figure {
@@ -2347,7 +2392,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.72'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
   position: relative;
   z-index: -1;
-  width: min(100vw - 2 * max(24px, var(--inset-x)), 64rem);
+  width: var(--print);
   left: 50%;
   translate: -50%;
   aspect-ratio: 16 / 9;
@@ -2553,15 +2598,13 @@ html[data-arriving] .project-figure img {
 }
 @media (max-width: 639px) {
   .project-entry {
+    --print: 100%;
     gap: 16px;
   }
   .project-entry + .project-entry {
     margin-top: 28px;
   }
   .project-figure {
-    width: 100%;
-    left: 0;
-    translate: none;
     aspect-ratio: 4 / 5;
     border-radius: 10px;
   }
@@ -3417,7 +3460,8 @@ form[data-busy] .letter-pad {
   padding-inline: 12px;
 }
 .pack-hud .postcard-link:focus-visible {
-  outline-offset: -6px;
+  outline-offset: -4px;
+  border-radius: 999px;
 }
 .pack-hud .postcard-link > span {
   padding-block: 0;

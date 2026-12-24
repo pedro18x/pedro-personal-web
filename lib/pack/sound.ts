@@ -16,7 +16,7 @@ import {
 } from "uisfx";
 import { BACK_RATE, gainFor, MASTER, MIX, riffleRate, type Hit } from "./sound-levels";
 import type { PackState } from "./state";
-import { COAST, sealGrip, sealRelease } from "./opening";
+import { COAST, pullSeal, sealGrip, sealRelease } from "./opening";
 import { PACK, TEAR, TIMING } from "./tunables";
 
 export const SOUND = {
@@ -578,7 +578,7 @@ export function previewOpening(putAway: Parameters<typeof scorePutAway>[1]): voi
   const passes = (p: number) => {
     const x = -PACK.width / 2 + TEAR.bite + (PACK.width - TEAR.bite) * p;
     const k = Math.max(0, (x - from) / (TEAR.handEnd.x - from));
-    return sealRelease(TIMING.autoTear, k, true);
+    return sealRelease(TIMING.autoTear, k, pullSeal);
   };
   const run = passes(1) * 1000;
   for (let i = 1; i < SEAM.steps; i++) {

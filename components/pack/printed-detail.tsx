@@ -5,7 +5,9 @@ import type { CardId } from "@/lib/cards";
 import { afterReverses } from "@/lib/pack/first-images";
 import { createIllustration, HAND_PRINT, type PrintDetail } from "@/lib/pack/illustrations";
 import { textureDpr } from "@/lib/pack/layout";
+import { HAND_ON } from "@/lib/pack/page-picture";
 import { printUniforms } from "@/lib/pack/print-wind";
+import type { Rig } from "@/lib/pack/rig";
 
 /** What each reverse draws on, in card units (504 × 704), and how finely. */
 const PATCH = {
@@ -41,8 +43,10 @@ export function PrintedDetail({
   level,
   u,
   resting = false,
+  rig,
 }: PrintDetail & {
   id: CardId;
+  rig: Rig;
   geometry: THREE.BufferGeometry;
   /** The reverse's own stock, see-through: ink on it is lit as the print is. */
   paper: () => THREE.Material & { map: THREE.Texture | null };
@@ -107,6 +111,13 @@ export function PrintedDetail({
     const now = playing.current;
     if (!now || !ctx || !layer.current) return;
     const { animation, start, last } = now;
+    // A hand comes for the card on the monitor: the run is off the glass by then.
+    const room = id === "work" ? 1 - rig.reach.v / HAND_ON : 1;
+    if (room <= 0) {
+      playing.current = undefined;
+      layer.current.visible = false;
+      return;
+    }
     const passed = (performance.now() - start) / 1000;
     const seconds = animation.sways ? passed : Math.min(animation.duration, passed);
     if (seconds < animation.duration) {
@@ -126,7 +137,7 @@ export function PrintedDetail({
     now.last = seconds;
     ctx.clearRect(0, 0, 504, 704);
     ctx.save();
-    animation.paint(ctx, seconds, printUniforms.uPrintTime.value);
+    animation.paint(ctx, seconds, printUniforms.uPrintTime.value, room);
     ctx.restore();
     map.needsUpdate = true;
   });

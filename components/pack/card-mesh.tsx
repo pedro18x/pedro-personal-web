@@ -771,7 +771,13 @@ export function CardMesh({
             {drawn && textures && (
               // The run plays on the glass, over the hand the monitor is showing.
               <group ref={inkLayer} renderOrder={onTop && card.id === "work" ? 2 : 0}>
-                <PrintedDetail geometry={body.back} id={card.id} paper={inkPaper} {...drawn} />
+                <PrintedDetail
+                  rig={rig}
+                  geometry={body.back}
+                  id={card.id}
+                  paper={inkPaper}
+                  {...drawn}
+                />
               </group>
             )}
             {figure && <CoastKite rig={rig} figure={figure} />}

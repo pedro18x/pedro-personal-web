@@ -153,8 +153,8 @@ function Ruling() {
     draw: (at) => box.current?.style.setProperty("--p", at.toFixed(4)),
   });
 
-  // Pointing at a sentence singles out its pair. The whole entry is one link,
-  // laid over the picture, so the row comes from the pointer's height.
+  // Pointing at a sentence singles out its pair. The project's link lies over
+  // the picture, so the row comes from the pointer's height.
   useEffect(() => {
     const figure = box.current;
     const entry = figure?.closest("article");
