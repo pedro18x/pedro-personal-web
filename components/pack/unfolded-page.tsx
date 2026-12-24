@@ -110,7 +110,12 @@ function Linked({ text, link }: { text: string; link: TimelineEntry["link"] }) {
   return (
     <>
       {text.slice(0, at)}
-      <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-[#272a29]">
+      <a
+        href={link.url}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="tall-link text-[#272a29] [--under:-12px]"
+      >
         {link.words}
         <span className="sr-only">
           {code ? " (opens its code on GitHub, in a new tab)" : " (opens in a new tab)"}
@@ -177,7 +182,7 @@ function Entry({ entry }: { entry: TimelineEntry }) {
               href={entry.orgUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="text-[#272a29]"
+              className="tall-link text-[#272a29] [--under:-14px]"
             >
               {entry.org}
               <span className="sr-only"> (opens in a new tab)</span>
@@ -401,7 +406,7 @@ export function UnfoldedPage({
                         <p>I read everything and reply from</p>
                         <div className="flex items-center">
                           <a
-                            className="min-w-0 [overflow-wrap:break-word]"
+                            className="tall-link min-w-0 [--under:-10px] [overflow-wrap:break-word]"
                             href={`mailto:${site.email}`}
                           >
                             {/* In one piece; where it cannot be, it parts after the @. */}

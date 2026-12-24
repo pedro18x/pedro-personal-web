@@ -170,7 +170,8 @@
     color: inherit;
     text-decoration: none;
   }
-  a:active {
+  /* (A pill answers by its size.) */
+  a:active:not(.pack-pill) {
     opacity: 0.55;
     transition-duration: 0ms;
   }
@@ -1790,7 +1791,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   align-items: center;
   min-height: 21px;
   color: #565f59;
-  font-size: min(0.8125rem, 15px);
+  font-size: min(0.875rem, 18px);
   line-height: 1.5;
 }
 .pack-hint > * {
@@ -1806,7 +1807,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   padding: 0 6px;
   color: #565f59;
   /* (Type follows the browser's own size, as far as these fixed rows hold it.) */
-  font: min(0.8125rem, 15px) / 1.5 var(--font-sans);
+  font: min(0.875rem, 18px) / 1.5 var(--font-sans);
   touch-action: manipulation;
 }
 .pack-invitation .pack-text-action {
@@ -1824,10 +1825,9 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 }
 /* What has just come under a mouse that has not moved since its click takes
    neither the light nor the next click (restMouse in pack-experience). Only
-   for a moment: later a click in the same spot is meant. */
-[data-mouse-rests] .pack-hand-actions,
-[data-mouse-rests] .pack-links {
-  animation: pack-mouse-rests 1.2s step-end;
+   for half a second from that click: later one in the same spot is meant. */
+[data-mouse-rests="now"] :is(.pack-hand-actions, .pack-links) {
+  pointer-events: none;
 }
 /* Nor does a link that cannot be seen yet take a press. */
 .pack-hand-actions {
@@ -1878,13 +1878,6 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   .pack-hud {
     padding-bottom: clamp(28px, 4svh, 52px);
   }
-  .pack-hint,
-  .pack-invitation,
-  .pack-hand-actions button,
-  .pack-hud .postcard-link,
-  .pack-calendar-range button {
-    font-size: min(0.875rem, 18px);
-  }
 }
 @media (max-width: 599px) {
   .pack-hud > [data-row="sealed"] {
@@ -1893,11 +1886,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     bottom: max(env(safe-area-inset-bottom), calc(50% - min(52.5vw, 31svh) - 68px));
     text-align: center;
   }
-  .pack-invitation {
-    font-size: min(0.875rem, 18px);
-  }
   .pack-hand-actions button {
-    font-size: min(0.8125rem, 14px);
+    font-size: min(0.875rem, 15px);
   }
   /* The one-line invitation gives way to two rows after the deal.
      Keep their shared box fixed while the controls grow up from the bottom. */
@@ -2134,6 +2124,12 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   .pack-hand-actions button {
     padding-inline: 0;
     white-space: nowrap;
+  }
+}
+/* The three have no room here for more. */
+@media (max-width: 359px) {
+  .pack-hand-actions button {
+    font-size: min(0.8125rem, 14px);
   }
 }
 /* A small phone's two rows (SMALL_PHONE in lib/pack/layout.ts): the pills
@@ -2483,6 +2479,10 @@ html[data-arriving] .project-figure img {
   place-items: center;
 }
 .ruling-sheet {
+  /* A row, and the marker's line. Each an even number of whole pixels, so the
+     line from the words and the tie it runs into round to the same place. */
+  --row: 5.3cqw;
+  --marker: max(2px, 0.42cqw);
   grid-area: 1 / 1;
   position: relative;
   display: grid;
@@ -2504,6 +2504,12 @@ html[data-arriving] .project-figure img {
     rotateX(calc(var(--my) * var(--on) * -2.6deg)) rotateY(calc(var(--mx) * var(--on) * 3.4deg))
     rotate(calc(-1.4deg - (1 - min(var(--p) * 2.4, 1)) * 3deg + var(--on) * 0.7deg));
 }
+@supports (width: round(1px, 1px)) {
+  .ruling-sheet {
+    --row: round(5.3cqw, 2px);
+    --marker: max(2px, round(0.42cqw, 2px));
+  }
+}
 .ruling-sheet[data-under] {
   height: 46cqw;
   background: #dcd8ea;
@@ -2524,7 +2530,7 @@ html[data-arriving] .project-figure img {
   color: #22233c;
 }
 .ruling-sheet li {
-  height: 5.3cqw;
+  height: var(--row);
   display: flex;
   align-items: center;
   white-space: nowrap;
@@ -2547,7 +2553,7 @@ html[data-arriving] .project-figure img {
 .ruling-sheet li[data-ink]::after {
   content: "";
   flex: 1;
-  height: max(2px, 0.42cqw);
+  height: var(--marker);
   margin-left: 0.3em;
   background: var(--ink);
   transform-origin: 0 50%;
@@ -2580,7 +2586,7 @@ html[data-arriving] .project-figure img {
 }
 .ruling-ties path {
   stroke: var(--ink);
-  stroke-width: max(2px, 0.42cqw);
+  stroke-width: var(--marker);
   stroke-dasharray: 1 1;
   --t: clamp(0, (var(--p) - var(--from) - 0.085) / 0.065, 1);
   stroke-dashoffset: calc(1 - var(--t));
@@ -2643,6 +2649,7 @@ html[data-arriving] .project-figure img {
     transform-origin: 83.339% 51.331%;
   }
   .ruling-sheet {
+    --row: 12cqw;
     width: 89cqw;
     padding: 7cqw 3cqw 7cqw 6cqw;
   }
@@ -2652,19 +2659,21 @@ html[data-arriving] .project-figure img {
   .ruling-sheet ol {
     font-size: 4.05cqw;
   }
-  .ruling-sheet li {
-    height: 12cqw;
+  @supports (width: round(1px, 1px)) {
+    .ruling-sheet {
+      --row: round(12cqw, 2px);
+    }
   }
   .figure-pouch {
     width: 96cqw;
     left: 2cqw;
-    top: 36cqw;
+    top: 33cqw;
   }
   .figure-card {
-    width: 33cqw;
-    left: 33.5cqw;
-    top: 48cqw;
-    transform: rotate(calc(var(--n) * var(--up) * 16deg))
+    width: 30cqw;
+    left: 35cqw;
+    top: 44cqw;
+    transform: rotate(calc(var(--n) * var(--up) * 12deg))
       translateY(calc(var(--up) * -23cqw - var(--near) * 4cqw));
   }
 }
@@ -2676,7 +2685,13 @@ html[data-arriving] .project-figure img {
 .tall-link::after {
   content: "";
   position: absolute;
-  inset: -8px 0 -15px;
+  inset: -8px 0 var(--under, -15px);
+}
+/* On a phone a project's name and its picture are one place to press. */
+@media (max-width: 639px) {
+  .project-link::after {
+    inset-block: -16px 0;
+  }
 }
 /* Send was pressed before the form could answer: the press is kept. */
 form[data-due] [type="submit"] {
@@ -2779,6 +2794,11 @@ form[data-busy] .letter-pad {
    line: that line stays instead, twice as thick when a field is wrong, and the
    focused field gets a real outline. */
 @media (forced-colors: active) {
+  /* Printed pictures, in their own inks as the cards are. */
+  .project-figure,
+  .diptych {
+    forced-color-adjust: none;
+  }
   .letter-row::after {
     content: none;
   }
@@ -3471,6 +3491,9 @@ form[data-busy] .letter-pad {
   font-weight: 500;
   font-size: 0.875rem;
 }
+.pack-list .postcard-link {
+  align-self: flex-start;
+}
 /* Its words are underlined as every link's are; the kite stands clear of the line. */
 .postcard-link > span {
   background-image:
@@ -3496,11 +3519,13 @@ form[data-busy] .letter-pad {
 }
 /* Under the card it is as quiet as Earlier. Its ring lies inside its own box,
    clear of the card and the pills, and wide of the words. */
-.pack-hud .postcard-link {
+.pack-hud .postcard-link,
+.pack-calendar-range button {
   margin-inline: -12px;
   padding-inline: 12px;
 }
-.pack-hud .postcard-link:focus-visible {
+.pack-hud .postcard-link:focus-visible,
+.pack-calendar-range button:focus-visible {
   outline-offset: -4px;
   border-radius: 999px;
 }
@@ -3607,17 +3632,19 @@ form[data-busy] .letter-pad {
   .collection-entry {
     break-inside: avoid;
   }
-  /* Whole, wherever the page is scrolled to: the map before its dive, the
-     ruling marked, the pack open. */
+  /* Whole, wherever the page is scrolled to: the map down where its houses are
+     drawn, the ruling marked, the pack open. Two of them go on a sheet. */
   .project-figure {
     --p: 1 !important;
     --on: 0 !important;
-    left: 0;
+    left: auto;
     translate: none;
     width: auto;
     max-width: 100%;
-    height: 7cm;
+    height: 6.2cm;
     justify-self: start;
+    /* Where the words beside the dates begin (ENTRY_GRID, unfolded-page.tsx). */
+    margin-left: 12rem;
     print-color-adjust: exact;
   }
   html[data-arriving] .project-figure img {
@@ -3627,7 +3654,8 @@ form[data-busy] .letter-pad {
     transform: none !important;
     visibility: hidden !important;
   }
-  .figure-dive picture:first-child img {
+  .figure-dive picture:is(:first-child, :nth-child(4)) img {
+    opacity: 1 !important;
     visibility: visible !important;
   }
 }

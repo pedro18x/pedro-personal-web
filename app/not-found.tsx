@@ -23,8 +23,12 @@ export default function NotFound() {
         <header>
           <h1 className="paper-title">Page not found.</h1>
           <p className="lost-links">
-            <a href="/work">Work</a>
-            <a href="/contact">Write to me</a>
+            <a href="/work" className="tall-link">
+              Work
+            </a>
+            <a href="/contact" className="tall-link">
+              Write to me
+            </a>
           </p>
         </header>
       </div>
