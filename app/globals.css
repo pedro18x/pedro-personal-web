@@ -2318,6 +2318,16 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   }
   /* Narrower still, only Earlier fits beside the row: the longer lines stand
      over it, under the words. */
+  @media (max-width: 719px) {
+    .pack-draw-hint {
+      top: auto;
+      bottom: calc(100% - 3px);
+      left: calc(50% - 2vw);
+    }
+    .pack-reading:has(+ .pack-hud [data-row="draw"]) {
+      bottom: 88px;
+    }
+  }
   @media (max-width: 547px) {
     .pack-calendar-range {
       left: calc(100% + 12px);
@@ -2328,12 +2338,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
       bottom: 66px;
       left: 48%;
     }
-    .pack-draw-hint {
-      top: auto;
-      bottom: calc(100% - 3px);
-      left: calc(50% - 2vw);
-    }
-    .pack-reading:has(+ .pack-hud :is([data-row="hint"], [data-row="draw"])) {
+    .pack-reading:has(+ .pack-hud [data-row="hint"]) {
       bottom: 88px;
     }
     /* A note that does not fit beside its name goes under it whole. */
