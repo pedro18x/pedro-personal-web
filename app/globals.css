@@ -3111,7 +3111,13 @@ form[data-busy] .letter-pad {
     translate: 0 -6%;
   }
 }
+/* The ring goes with the card, not with the place it came up from. */
+.lost-card:focus-visible {
+  outline: none;
+}
 .lost-card:focus-visible img {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
   translate: 0 -6%;
 }
 @media (min-width: 640px) {
@@ -3500,6 +3506,14 @@ form[data-busy] .letter-pad {
   border-radius: 7px;
   cursor: zoom-in;
   touch-action: manipulation;
+}
+/* Its ring lies as the card does. */
+.collection-entry .collection-pick:focus-visible {
+  outline: none;
+}
+.collection-pick:focus-visible:not([data-quiet-focus]) .mini-card {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .collection-pick .mini-card {
