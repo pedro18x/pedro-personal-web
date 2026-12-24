@@ -54,7 +54,7 @@ import { DEALT_EASE } from "@/lib/pack/dealt";
 import { headerPicture } from "./page-stain";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
-import { placeFan, restFan, runIn, turnFan } from "@/lib/pack/fan-turn";
+import { placeFan, restFan, runFor, runIn, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
 import type { PackEvent, PackState } from "@/lib/pack/state";
@@ -1324,9 +1324,14 @@ export function Choreographer({
           rig.cardTilt[i].tx = 0;
           rig.cardTilt[i].ty = 0;
           timeline.to(rig.lift[i], { v: 0, duration: d(0.2) }, 0);
+          // One just put back may still be on its way round to its front.
+          if (reducedMotion) rig.flip[i].v = rig.grab[i].v = 0;
+          else timeline.to([rig.flip[i], rig.grab[i]], { v: 0, duration: 0.35, ease: EASE.out }, 0);
         });
         if (from?.phase !== "joined") rig.transfer = 1;
         const u0 = rig.transfer;
+        // A phone's hand comes back to the card it had up.
+        const front = oneCardHand(vp) ? state.front : 2;
         const leaves = from?.phase === "hand";
         let hand: Pose[] | undefined;
         const lay = (u: number) => {
@@ -1338,11 +1343,17 @@ export function Choreographer({
           rig.transfer = u;
           rig.cards.forEach((c, i) => {
             const home = frame === vp ? hand?.[i] : undefined;
-            set(c, coastPose(frame, pack, i, u, home ?? handPose(frame, i, 2)));
+            set(c, coastPose(frame, pack, i, u, home ?? handPose(frame, i, rig.fan.at)));
           });
           invalidate();
         };
-        const parted = () => dispatch({ type: "PARTED" });
+        const parted = () => dispatch({ type: "PARTED", focus: front });
+        // Called back before the hand had begun to fold: it only comes round again.
+        if (state.parting && !reducedMotion && u0 >= 1) {
+          timeline.call(parted, undefined, 0);
+          break;
+        }
+        if (reducedMotion || !leaves || !oneCardHand(vp)) restFan(rig, reducedMotion ? front : 2);
         if (reducedMotion) {
           lay(state.parting ? 1 : openingAt(COAST.joined));
           rig.opacity.forEach((opacity) => (opacity.v = 1));
@@ -1360,13 +1371,17 @@ export function Choreographer({
               s: COAST.duration,
               duration: rest,
               ease: "none",
-              onUpdate: () => lay(1 - (1 - openingAt(clock.s)) * reach),
+              onUpdate: () => {
+                const left = oneCardHand(vpRef.current) ? COAST.duration - clock.s : Infinity;
+                runIn(rig, left, front);
+                lay(1 - (1 - openingAt(clock.s)) * reach);
+              },
             },
             0,
           );
           const riffle = Math.max(0, COAST.riffle - COAST.duration + rest);
           scorePart(timeline, riffle, TIMING.fanStagger, rig.cards.length);
-          timeline.call(parted);
+          timeline.call(parted, undefined, rest);
           break;
         }
         // A phone's hand comes round to its middle card, and the picture
@@ -1394,6 +1409,7 @@ export function Choreographer({
       }
 
       case "hand": {
+        const unfolded = rig.transfer >= 1;
         rig.transfer = 0;
         if (own !== null) {
           restFan(rig, state.focus);
@@ -1453,9 +1469,13 @@ export function Choreographer({
         const pulled = fromInspect !== null && state.via === "gesture" ? rig.pulled : null;
         if (pulled) rig.pulled = null;
         // From card to card, a phone's hand turns as one (lib/pack/fan-turn.ts).
-        const turning = from?.phase === "hand" && oneCardHand(vp);
-        // Out of the pack it is still going, from the turn that dealt it.
-        const running = from?.phase === "opening" && oneCardHand(vp) && rig.fan.v !== 0;
+        const parted = from?.phase === "joined" && oneCardHand(vp);
+        const turning =
+          (from?.phase === "hand" && oneCardHand(vp)) ||
+          (parted && !reducedMotion && unfolded && rig.fan.v === 0 && rig.fan.at !== state.focus);
+        // Out of the pack or the joined picture it is still going, from the turn that dealt it.
+        const running =
+          (parted || (from?.phase === "opening" && oneCardHand(vp))) && rig.fan.v !== 0;
         if (turning) {
           const way = Math.abs(state.focus - rig.fan.at);
           const pace =
@@ -1468,7 +1488,7 @@ export function Choreographer({
             0,
           );
         } else if (running) {
-          const { duration } = TIMING.fanRun;
+          const duration = runFor(state.focus);
           let front = 2;
           const onUpdate = () => {
             const now = Math.round(rig.fan.at);

@@ -43,13 +43,20 @@ export function restFan(rig: Rig, at: number): void {
   Object.assign(rig.fan, { at, v: 0, left: 0, off: [] });
 }
 
-/** The hand setting off for its first card, `left` seconds before the deal has landed. */
-export function runIn(rig: Rig, left: number): void {
-  const { lead, speed } = TIMING.fanRun;
+/** How much of the longest way, two cards, it is from the middle card to card `to`. */
+const share = (to: number) => Math.abs(to - 2) / 2;
+
+/** The hand setting off for card `to`, `left` seconds before the deal has landed on the middle one. */
+export function runIn(rig: Rig, left: number, to = 0): void {
+  const { lead } = TIMING.fanRun;
+  const speed = Math.sign(to - 2) * TIMING.fanRun.speed * (0.2 + 0.8 * share(to));
   const t = Math.max(0, lead - left);
-  rig.fan.at = 2 - (speed * t * t) / (2 * lead);
-  rig.fan.v = (-speed * t) / lead;
+  rig.fan.at = 2 + (speed * t * t) / (2 * lead);
+  rig.fan.v = (speed * t) / lead;
 }
+
+/** How long it then takes to come to rest on it (seconds). */
+export const runFor = (to: number): number => TIMING.fanRun.duration * (0.5 + 0.5 * share(to));
 
 /** A finger's speed (CSS px a second along its way) as the hand's, in cards a second. */
 export function fanSpeed(vp: Viewport, at: number, px: number): number {

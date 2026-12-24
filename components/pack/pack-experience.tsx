@@ -1825,7 +1825,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       if (at.includes("joined") || state.parting) return;
       move(() => {
         dispatch({ type: "PART" });
-        if (land) dispatch({ type: "PARTED", via });
+        if (land) dispatch({ type: "PARTED", focus: narrow ? state.front : 2, via });
       });
     } else if (state.phase === "hand") {
       if (index >= 0) move(() => dispatch({ type: "PICK", index, side: pickSide(narrow), via }));

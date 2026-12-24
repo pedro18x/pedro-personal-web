@@ -1820,6 +1820,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 [data-mouse-rests] .pack-links {
   animation: pack-mouse-rests 1.2s step-end;
 }
+/* Nor does a link that cannot be seen yet take a press. */
+.pack-hand-actions {
+  animation: pack-mouse-rests 160ms step-end;
+}
 @keyframes pack-mouse-rests {
   from,
   to {
