@@ -650,13 +650,19 @@ export function drawBackScene(
   card: Card,
   fonts: Fonts,
   scene: HTMLImageElement | null,
+  /** So far, where it comes up out of the paper: from 0 to 1, over the card as it was `before`. */
+  shown = 1,
+  before?: HTMLCanvasElement,
 ): void {
   const ctx = c.getContext("2d");
   if (!ctx) return;
   if (scene) {
     const h = (DW * scene.naturalHeight) / scene.naturalWidth;
     const y = DH - h + (SCENE_BLEED[card.id] ?? 0);
+    if (before) ctx.drawImage(before, 0, 0, DW, DH);
+    ctx.globalAlpha = shown;
     ctx.drawImage(scene, 0, y, DW, h);
+    ctx.globalAlpha = 1;
   }
   if (!card.primaryAction) return;
   const { x, h, size } = reverseType().plate;

@@ -1125,6 +1125,7 @@ function SceneContent({
     rig.souvenir,
     under,
     state.phase === "joined",
+    state.phase === "inspecting" ? state.index : -1,
   );
   useLayoutEffect(() => {
     rig.coastReady = !!textures.coast;
@@ -1208,6 +1209,18 @@ function SceneContent({
         onReady();
         setAfterReady(true);
       });
+    });
+  });
+  // On a visit that starts on the cards, their pictures hold their places
+  // until the cards themselves are drawn there (data-pack-due in globals.css).
+  // The last frame before it still has the pack in it.
+  const dealt = useRef(false);
+  useFrame(() => {
+    if (dealt.current || rig.pouchOpacity > 0 || rig.cardsInPack) return;
+    if (state.phase !== "hand" && state.phase !== "inspecting") return;
+    dealt.current = true;
+    requestAnimationFrame(() => {
+      whenDrawn(gl, () => delete document.documentElement.dataset.packDue);
     });
   });
   useEffect(() => {

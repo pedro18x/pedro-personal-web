@@ -14,12 +14,13 @@ import { readyScratch } from "./picture-wipe";
 import { coastUniforms } from "@/lib/pack/coast-wind";
 import {
   coastPicture,
+  fetchFirstReverse,
   picture,
   requestCards,
   requestFirstImages,
   reversePicture,
 } from "@/lib/pack/first-images";
-import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
+import { lowPowerDevice, oneCardHand, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
 import { inksUnderLight, PAGE_PICTURE } from "@/lib/pack/page-picture";
 import {
@@ -92,6 +93,11 @@ const SOUVENIR_WAIT_MS = 300;
 /** And a page opened directly, whose own picture goes into its card's. */
 const PAGE_WAIT_MS = 1500;
 
+/** What the turn of a card a link opens waits at most for the picture it turns to. */
+const LINK_WAIT_MS = 1200;
+/** A picture that comes this long after its card was picked comes up in so many steps, this far apart. */
+const LATE = { after: 300, steps: 6, every: 40 };
+
 /** The joined picture's finer print is laid down this long after the press, when the cards lie still. */
 const FINE_AFTER_MS = 1100;
 
@@ -111,6 +117,8 @@ export function usePackTextures(
   under: number | null,
   /** The visitor put the five together again to look at the picture. */
   joined: boolean,
+  /** The card held up, or -1. */
+  held: number,
 ): PackTextures {
   const store = useStore();
   const gl = useThree((s) => s.gl);
@@ -120,6 +128,10 @@ export function usePackTextures(
   const [cardTex, setCardTex] = useState<CardTextures | null>(null);
   const mayDraw = useRef(cardsMayDraw);
   const resume = useRef<(() => void) | null>(null);
+  const inHand = useRef({ card: -1, since: 0 });
+  useEffect(() => {
+    inHand.current = { card: held, since: performance.now() };
+  }, [held]);
   /** The coast's finer print: fetched when the cards are joined, laid down once they lie still. */
   const refine = useRef<(() => void) | null>(null);
   const fine = useRef<"no" | "fetch" | "show">("no");
@@ -197,6 +209,8 @@ export function usePackTextures(
             print = lateFront;
             lay(drawPouch(fonts, dpr, true, print, souvenir), [skin.map, skin.surface, skin.film]);
             void loadCoast();
+            await idle();
+            if (!alive) return;
           }
           if (lateBack && !first.backPrint)
             lay(drawPouch(fonts, dpr, false, lateBack), [
@@ -295,11 +309,15 @@ export function usePackTextures(
       resume.current = null;
       if (!alive) return;
       const rest = rests(awaited);
-      picture("/art/depth.webp").then((map) => {
+      const linked = first.linked;
+      // The card a link opens has the line to itself.
+      const after = (now: boolean, src: string) =>
+        now ? picture(src) : Promise.all(first.posters).then(() => (alive ? picture(src) : null));
+      after(linked < 0, "/art/depth.webp").then((map) => {
         if (!alive || !map) return;
         depth = setArtDepth(map, gl, invalidate);
       });
-      picture("/backs/kite.webp").then((sail) => {
+      after(linked < 0 || cards[linked].id === "interests", "/backs/kite.webp").then((sail) => {
         if (!alive || !sail) return;
         kite = new THREE.Texture(sail);
         kite.colorSpace = THREE.SRGBColorSpace;
@@ -348,11 +366,25 @@ export function usePackTextures(
         if (requested.has(index)) return;
         requested.add(index);
         const card = cards[index];
-        // The page's header picture with it: the print turns into it (page-picture).
-        if (card.detailRoute)
-          void picture(PAGE_PICTURE[card.detailRoute].src).then((img) => img && readyScratch(img));
-        return picture(reversePicture(card)).then((img) => {
-          if (!alive || !img) return;
+        const laid = picture(reversePicture(card)).then(async (img) => {
+          if (!alive || !img) return null;
+          const { card: open, since } = inHand.current;
+          // Its card is being read already: it comes up out of the paper.
+          if (open === index && performance.now() - since > LATE.after) {
+            const face = backs[index];
+            const before = document.createElement("canvas");
+            before.width = face.image.width;
+            before.height = face.image.height;
+            before.getContext("2d")!.drawImage(face.image, 0, 0);
+            for (let step = 1; step < LATE.steps; step++) {
+              drawBackScene(face.image, card, fonts, img, step / LATE.steps, before);
+              face.needsUpdate = true;
+              invalidate();
+              await new Promise((resolve) => setTimeout(resolve, LATE.every));
+              if (!alive) return null;
+            }
+            face.image.getContext("2d")!.drawImage(before, 0, 0, 504, 704);
+          }
           for (const t of [backs[index], backsEarlier[index]]) {
             if (!t) continue;
             drawBackScene(t.image, card, fonts, img);
@@ -361,12 +393,21 @@ export function usePackTextures(
             gl.initTexture(t);
           }
           invalidate();
-          // Its page turns into this print, or the sky that is drawn on.
-          if (!card.detailRoute && card.id !== "interests") return;
-          return idle().then(() => {
-            if (alive) backs[index].userData.print = inksUnderLight(img);
-          });
+          return img;
         });
+        // Then the page's header picture: the print turns into it (page-picture).
+        const { detailRoute } = card;
+        if (detailRoute)
+          void laid
+            .then(() => (alive ? picture(PAGE_PICTURE[detailRoute].src) : null))
+            .then((img) => img && readyScratch(img));
+        // Its page turns into this print, or the sky that is drawn on.
+        const lit = laid.then(async (img) => {
+          if (!img || (!card.detailRoute && card.id !== "interests")) return;
+          await idle();
+          if (alive) backs[index].userData.print = inksUnderLight(img);
+        });
+        return { laid, lit };
       };
       for (const c of cards) {
         fronts.push(made(wrap(drawCardFront(c, fonts, dpr))));
@@ -394,11 +435,13 @@ export function usePackTextures(
       }
       // From a page a card shows its reverse from the first frame: it comes
       // with its picture, unless that keeps the page waiting.
-      const shown = souvenir ? cards.findIndex((c) => c.id === "interests") : under;
-      if (shown !== null) {
-        const wait = souvenir ? SOUVENIR_WAIT_MS : PAGE_WAIT_MS;
+      const shown = souvenir ? cards.findIndex((c) => c.id === "interests") : (under ?? linked);
+      if (shown >= 0) {
+        const linkOnly = !souvenir && under === null;
+        const wait = souvenir ? SOUVENIR_WAIT_MS : linkOnly ? LINK_WAIT_MS : PAGE_WAIT_MS;
+        const print = illustrate(shown);
         await Promise.race([
-          illustrate(shown),
+          linkOnly ? print?.laid : print?.lit,
           new Promise((resolve) => setTimeout(resolve, wait)),
         ]);
         if (!alive) return bail();
@@ -410,7 +453,13 @@ export function usePackTextures(
       // 30 fps one to the rest and to phones.
       // Preview switch: ?loops=30 or ?loops=60 forces one cut, to compare them.
       const forced = new URLSearchParams(window.location.search).get("loops");
-      const [refresh, images] = await Promise.all([period, first.posters]);
+      const [refresh, images] = await Promise.all([
+        period,
+        // On a phone the other four are out of sight behind a linked card, and follow.
+        linked < 0 || !oneCardHand(store.getState().size)
+          ? Promise.all(first.posters)
+          : first.posters[linked].then((own) => cards.map((_, i) => (i === linked ? own : null))),
+      ]);
       if (!alive) return bail();
       const touch =
         lowPowerDevice() ||
@@ -457,6 +506,16 @@ export function usePackTextures(
       if (process.env.NODE_ENV !== "production") {
         (window as unknown as { __packTex?: unknown }).__packTex = cardsMade;
       }
+      setCardTex(cardsMade);
+      invalidate();
+      if (linked < 0) return fetchFirstReverse();
+      const all = await Promise.all(first.posters);
+      if (!alive) return;
+      const own = cardsMade.posters[linked];
+      cardsMade = {
+        ...cardsMade,
+        posters: all.map((img, i) => (i === linked ? own : img ? posterTexture(img) : null)),
+      };
       setCardTex(cardsMade);
       invalidate();
     })();

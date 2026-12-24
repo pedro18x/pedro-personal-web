@@ -18,8 +18,10 @@ export interface FirstImages {
   backPrint: Picture;
   /** Front and back, whenever they do come: `print` and `backPrint` can have been given up on. */
   wrapper: Promise<[Picture, Picture]>;
-  /** The foil never waits on a stalled card illustration. */
-  posters: Promise<Picture[]>;
+  /** One a card. The foil never waits on a stalled card illustration. */
+  posters: Promise<Picture>[];
+  /** The card a link opens, which comes before all others; -1 where there is none. */
+  linked: number;
 }
 
 /** A stalled request must not hold a card link on the loading fan forever: past this it counts as failed. */
@@ -55,8 +57,10 @@ const within = (ms: number, picture: Promise<Picture>) =>
 
 /** Pictures asked for before the scene that lays them down is there. */
 const ahead = new Map<string, Promise<Picture>>();
-const fetchAhead = (src: string) => {
-  if (!ahead.has(src)) ahead.set(src, image(src, "low"));
+const fetchAhead = (src: string, priority: "high" | "low" = "low") => {
+  const coming = ahead.get(src) ?? image(src, priority);
+  ahead.set(src, coming);
+  return coming;
 };
 /** A picture for the scene: the one already on its way, or a request of its own. */
 export function picture(src: string): Promise<Picture> {
@@ -80,9 +84,19 @@ export function requestCards(id: string | null): void {
   const card = cards.find((c) => c.id === id);
   if (card) fetchAhead(reversePicture(card));
   const coast = coastPicture(portraitCoast({ width: innerWidth, height: innerHeight }));
-  [`${coast}.webp`, `${coast}-wind.webp`, "/art/depth.webp", "/backs/kite.webp"].forEach(
-    fetchAhead,
+  [`${coast}.webp`, `${coast}-wind.webp`, "/art/depth.webp", "/backs/kite.webp"].forEach((src) =>
+    fetchAhead(src),
   );
+}
+
+/**
+ * The first card's reverse, the one most visitors turn over first, while the
+ * pack is still sealed and the line is free. Laid down where it always was,
+ * once the hand is still (Scene, `prepare`).
+ */
+export function fetchFirstReverse(): void {
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+  if (!connection?.saveData) void fetchAhead(reversePicture(cards[0]));
 }
 
 let pending: Promise<FirstImages> | null = null;
@@ -90,33 +104,39 @@ let pending: Promise<FirstImages> | null = null;
 export function requestFirstImages(): Promise<FirstImages> {
   pending ??= (() => {
     const m = small();
-    const dealt = document.documentElement.hasAttribute("data-pack-skip");
+    const root = document.documentElement;
+    const dealt = root.hasAttribute("data-pack-skip");
     const patience = !dealt && document.querySelector(".pack-poster") ? WRAPPER_MS : GIVE_UP_MS;
-    const front = image(
-      `/pack-print-front${m}.webp`,
-      "high",
-      `/pack-print-front${m ? "" : "-m"}.webp`,
-    );
-    const back = image(`/pack-print-back${m}.avif`, "high", `/pack-print-back${m}.webp`);
-    const wrapper = Promise.all([front, back]);
-    const prints = Promise.all([within(patience, front), within(patience, back)]);
+    const prints = (priority: "high" | "low") =>
+      [
+        image(`/pack-print-front${m}.webp`, priority, `/pack-print-front${m ? "" : "-m"}.webp`),
+        image(`/pack-print-back${m}.avif`, priority, `/pack-print-back${m}.webp`),
+      ] as const;
     // On a first visit the wrapper fills the opening shot. Give both sides
-    // the available bandwidth. A direct link or returning hand needs the
-    // cards immediately, so it keeps all seven requests in parallel.
+    // the available bandwidth.
     // A small one only has to last until the art moves. Where it never does,
     // the still is all there is, so it comes at the larger size.
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const covers = () =>
-      Promise.all(
-        cards.map((c) =>
-          within(GIVE_UP_MS, image(artSrc(c.artAsset)[m && !still ? "small" : "cover"], "low")),
-        ),
-      );
-    const posters = dealt ? covers() : prints.then(covers);
-    // A linked card opens on its reverse.
-    const linked = cards.find((c) => c.id === document.documentElement.dataset.packDeal);
-    if (linked) fetchAhead(reversePicture(linked));
-    return prints.then(([print, backPrint]) => ({ print, backPrint, wrapper, posters }));
+    const cover = (c: (typeof cards)[number]) =>
+      within(GIVE_UP_MS, image(artSrc(c.artAsset)[m && !still ? "small" : "cover"], "low"));
+    const linked = cards.findIndex((c) => c.id === root.dataset.packDeal);
+    if (dealt && root.dataset.packDeal) {
+      // A visit that starts on a card, or on the hand, shows no pack: its prints
+      // come last. A linked card opens on its reverse: that and its own front
+      // have the line to themselves, and the other four follow.
+      const own = cards[linked];
+      const reverse = own && fetchAhead(reversePicture(own), "high");
+      const front = own && cover(own);
+      const first = Promise.all([reverse && within(GIVE_UP_MS, reverse), front]);
+      const posters = cards.map((c) => (c === own ? front : first.then(() => cover(c))));
+      const wrapper = Promise.all(posters).then(() => Promise.all(prints("low")));
+      return Promise.resolve({ print: null, backPrint: null, wrapper, posters, linked });
+    }
+    const [front, back] = prints("high");
+    const wrapper = Promise.all([front, back]);
+    const both = Promise.all([within(patience, front), within(patience, back)]);
+    const posters = cards.map((c) => (dealt ? cover(c) : both.then(() => cover(c))));
+    return both.then(([print, backPrint]) => ({ print, backPrint, wrapper, posters, linked: -1 }));
   })();
   return pending;
 }

@@ -561,7 +561,7 @@ export const DEALT = {
    * The linked card starts to turn over this soon at the earliest, taken over
    * on its way up or at rest: its picture is still under it before.
    */
-  turn: { up: 0.09, still: 0.27 },
+  turn: { up: 0.09, still: 0.34 },
   /** The others start up from this far below their places, one after the other. */
   others: 0.3,
   each: 0.045,

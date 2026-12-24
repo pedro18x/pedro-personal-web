@@ -595,6 +595,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // The foil is often ready first. For a deep link or an open hand,
     // keep the still up until the cards can actually show their print.
     const enter = () => {
+      const root = document.documentElement.dataset;
+      if (root.packDeal && !initialRoute && !document.querySelector(".page-carry")) {
+        root.packDue = "1";
+        setTimeout(() => delete root.packDue, 1500);
+      }
       dispatch({ type: "SCENE_READY", arrive: arrivePlanRef.current });
       if (initialRoute) return;
       if (devState) {
@@ -2185,7 +2190,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   useEffect(() => {
     if (showPoster || posterGone) return;
     const id = setInterval(() => {
-      if (!rig.preroll) setPosterGone(true);
+      if (!rig.preroll && !document.documentElement.dataset.packDue) setPosterGone(true);
     }, 700);
     return () => clearInterval(id);
   }, [showPoster, posterGone, rig]);
@@ -2195,9 +2200,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // same pixels, so the hand-over is a cut, softened over 110 ms (see the
   // CSS): longer would show the still over a pack that has started to turn.
   const cutToScene = state.phase === "arriving";
-  // So is it from the first cards' pictures to the cards, two frames late: the
-  // scene has them in the pictures' places by then. At rest there the light
-  // comes onto them over a moment (--dealt-over).
+  // So is it from the first cards' pictures to the cards, once the scene has
+  // drawn them in the pictures' places (data-pack-due). At rest there the
+  // light comes onto them over a moment (--dealt-over).
   const cutToCards =
     dealt &&
     !posterGone &&
@@ -2335,7 +2340,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             zIndex: (dealing && listDrawn) || sceneOver ? 21 : undefined,
             pointerEvents: sceneHidden || inCard || (listLeaving && dealing) ? "none" : "auto",
             ...(cutToCards
-              ? { transitionDelay: "34ms", transitionDuration: "var(--dealt-over)" }
+              ? { transitionDelay: "0ms", transitionDuration: "var(--dealt-over)" }
               : {
                   transitionDelay: presence === "present" && !sheet ? "150ms" : "0ms",
                   transitionDuration:

@@ -551,6 +551,17 @@ html[data-pack-deal="hand"] .dealt-hand {
   visibility: hidden;
   transition: visibility 0s calc(var(--dealt-over) + 40ms);
 }
+/* Not before they are drawn: until then it would show the pack. */
+html[data-pack-due] .pack-canvas {
+  opacity: 0 !important;
+  transition: none !important;
+}
+html[data-pack-due] .pack-dealing,
+html[data-pack-due] .pack-dealing .dealt {
+  opacity: 1 !important;
+  visibility: visible !important;
+  transition: none !important;
+}
 /* A linked card is held from the first moment: so is the stage. */
 html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   .pack-stage[data-phase="loading"]

@@ -256,6 +256,8 @@ interface KiteProps {
   index: number;
   /** The sail, printed in the reverse's own inks. */
   sail: THREE.Texture;
+  /** The reverse it flies over. */
+  back: THREE.Texture;
   reducedMotion: boolean;
   /** The text list hides the stage: the kite stops waking the renderer. */
   covered: boolean;
@@ -307,7 +309,7 @@ export function kiteShade(alphaMap: THREE.Texture): THREE.MeshBasicMaterial {
  * reduced motion it stands still. Looked at, never raycast: presses reach the
  * reverse, and the scene reads the sky from its uv (skyAt).
  */
-export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
+export function Kite({ rig, index, sail, back: reverse, reducedMotion, covered }: KiteProps) {
   const invalidate = useThree((s) => s.invalidate);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -380,8 +382,11 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
       if (root.current) root.current.visible = false;
       return;
     }
-    // Only the reverse shows it, and it fades with its card.
-    const up = Math.cos(rig.flip[index].v * Math.PI) * Math.cos(rig.grab[index].v) < 0.05;
+    // Only the reverse shows it, once the hands that hold its line are there,
+    // and it fades with its card.
+    const up =
+      !!reverse.userData.hasScene &&
+      Math.cos(rig.flip[index].v * Math.PI) * Math.cos(rig.grab[index].v) < 0.05;
     const first = rig.cardsInPack && !drawn.current;
     if (root.current) root.current.visible = up || first;
     const was = shown.current;

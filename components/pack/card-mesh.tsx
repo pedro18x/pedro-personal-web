@@ -560,7 +560,8 @@ export function CardMesh({
                 ? now
                 : fan.ready
                   ? fan.texture
-                  : poster;
+                  : // Late, or never: the material's program reads a picture either way.
+                    (poster ?? now ?? standIn().print);
       if (now === next) return;
       mats.art.map = next;
       showSlice(view, index, next === fan.texture);
@@ -772,6 +773,7 @@ export function CardMesh({
                 rig={rig}
                 index={index}
                 sail={textures.kite}
+                back={textures.backs[index]}
                 reducedMotion={reducedMotion}
                 covered={covered}
               />
