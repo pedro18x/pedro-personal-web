@@ -18,13 +18,11 @@ import {
   cleanContactField,
   normalizeContactInput,
 } from "@/lib/contact-rules";
+import { onItsWay, readAnswer, sendMessage, type Answer } from "@/lib/contact-send";
 
 type FieldName = "name" | "email" | "message";
 type Phase = "idle" | "sending" | "sent";
 type StatusLine = { text: string; failure: boolean };
-
-/** A message the contact route chose to show the visitor. */
-class ServerMessage extends Error {}
 
 const MESSAGES: Record<FieldName, string> = {
   name: "Enter your name.",
@@ -50,8 +48,8 @@ function validate(field: FieldName, raw: string): string | undefined {
   return cleanContactField(value, field) === null ? MESSAGES[field] : undefined;
 }
 
-/** Longest wait for the route before the form says it was not sent. */
-const SEND_TIMEOUT_MS = 15000;
+const SENT = "Sent. I’ll reply by email.";
+const NOT_SENT = "Not sent. Try again, or email me.";
 /** Longest the receipt waits for the paper plane to be folded. */
 const FOLD_TIMEOUT_MS = 1500;
 
@@ -212,7 +210,8 @@ function ContactField({ id, label, error, children }: ContactFieldProps) {
  * a check on success, with no toasts. One press sends.
  */
 export function ContactForm() {
-  const [phase, setPhase] = useState<Phase>("idle");
+  // A message can still be on its way from before the visitor left the page.
+  const [phase, setPhase] = useState<Phase>(() => (onItsWay() ? "sending" : "idle"));
   // The status line and whether it reports a failure (set in ink, not grey:
   // a message that did not go is the one line a visitor must not miss).
   const [status, setStatus] = useState<StatusLine>({ text: "", failure: false });
@@ -222,7 +221,11 @@ export function ContactForm() {
   const [dirty, setDirty] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
-  const { text: buttonText, morphing, morph } = useMorphingText("Send message");
+  const {
+    text: buttonText,
+    morphing,
+    morph,
+  } = useMorphingText(phase === "sending" ? "Sending…" : "Send message");
   const statusM = useMorphedValue(status.text);
   // A press clears the last line, and the next one goes up only once the
   // hook has dropped it, however slow the page is: a fast answer never brings
@@ -235,7 +238,8 @@ export function ContactForm() {
   }, [nextStatus, statusM.text]);
 
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const request = useRef<AbortController | null>(null);
+  // Counts up as the page goes away, so a late answer finds nobody here.
+  const visit = useRef(0);
   const plane = useRef<MessagePlane | null>(null);
   // The message field's height is held through the receipt (see handleSubmit).
   const heldHeight = useRef(false);
@@ -251,7 +255,7 @@ export function ContactForm() {
   useEffect(
     () => () => {
       if (resetTimer.current) clearTimeout(resetTimer.current);
-      request.current?.abort();
+      visit.current++;
       plane.current?.destroy();
     },
     [],
@@ -264,6 +268,18 @@ export function ContactForm() {
     loadPlane();
     const message = fieldOf(formRef.current, "message");
     if (message) growField(message);
+  }, []);
+
+  // What came of a message the visitor walked away from.
+  useEffect(() => {
+    const answer = onItsWay();
+    if (answer && formRef.current) void finish(answer, formRef.current);
+    if (answer) return;
+    const last = readAnswer();
+    if (last?.sent) setNextStatus({ text: SENT, failure: false });
+    else if (last) setNextStatus({ text: last.reason || NOT_SENT, failure: true });
+    // Only as the page opens: finish() works on refs and setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // A press on Send from before the form listened was kept (EARLY in the root
@@ -319,12 +335,11 @@ export function ContactForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (phase !== "idle" || request.current) return;
+    if (phase !== "idle" || onItsWay()) return;
     // A new press clears the last line (the receipt or a failure); the next
     // one waits for that clear to finish (see nextStatus).
     setNextStatus(null);
     setStatus((line) => ({ ...line, text: "" }));
-    const showStatus = (text: string, failure = false) => setNextStatus({ text, failure });
 
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -364,77 +379,63 @@ export function ContactForm() {
           )
         : null;
 
-    const controller = new AbortController();
-    request.current = controller;
-    // A stalled request ends as a failure the visitor can act on, not an
-    // endless "Sending…". An abort without it is the page going away.
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, SEND_TIMEOUT_MS);
-    try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, [HONEYPOT_FIELD]: trap }),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
-        throw new ServerMessage(typeof data?.error === "string" ? data.error : "");
-      }
+    const answer = sendMessage({ ...values, [HONEYPOT_FIELD]: trap });
+    // The kept draft goes with the message, whether or not this page is still open.
+    void answer.then(({ sent }) => sent && clearDraft());
+    void finish(answer, form);
+  }
 
-      // The answer can beat the folds: the plane leaves once it is one. A tab in
-      // the background has no frames to fold in, so the wait has an end.
-      clearTimeout(timer);
-      await Promise.race([
-        plane.current?.folded,
-        new Promise((done) => setTimeout(done, FOLD_TIMEOUT_MS)),
-      ]);
-      if (controller.signal.aborted) return;
-      if (plane.current) {
-        plane.current.fly();
-        playHit(MIX.rise);
-      }
-      setPhase("sent");
-      morph("");
-      playHit(MIX.sent);
-      showStatus("Sent. I’ll reply by email.");
-      // The field grows with its text (field-sizing), so emptying a long
-      // message would shrink it in one frame and lift the Send row under the
-      // pointer as the check draws. It keeps its height until the next input.
-      const message = fieldOf(form, "message");
-      if (message) {
-        message.style.height = `${message.offsetHeight}px`;
-        heldHeight.current = true;
-      }
-      form.reset();
-      clearDraft();
-      setDirty(false);
-      setTouched({});
-      setErrors({});
-      // The button comes back; the receipt stays until the next press.
-      resetTimer.current = setTimeout(() => {
-        resetTimer.current = null;
-        morph("Send message");
-        setPhase("idle");
-      }, 2600);
-    } catch (err) {
-      if (controller.signal.aborted && !timedOut) return;
+  /** The answer to a message, from the press here or from before the visitor left. */
+  async function finish(answer: Promise<Answer>, form: HTMLFormElement) {
+    const mine = visit.current;
+    const { sent, reason } = await answer;
+    if (visit.current !== mine) return;
+    if (!sent) {
+      // Here to see it, so it need not wait for the next visit.
+      readAnswer();
       // The sheet unfolds back onto the page, words and all.
       plane.current?.unfold();
       morph("Send message");
-      // The route's own wording when it has one (not configured, rate limited);
-      // network failures get the generic line.
-      const own = err instanceof ServerMessage && err.message ? err.message : "";
       playHit(MIX.error);
-      showStatus(own || "Not sent. Try again, or email me.", true);
+      setNextStatus({ text: reason || NOT_SENT, failure: true });
       setPhase("idle");
-    } finally {
-      clearTimeout(timer);
-      request.current = null;
+      return;
     }
+    // The answer can beat the folds: the plane leaves once it is one. A tab in
+    // the background has no frames to fold in, so the wait has an end.
+    await Promise.race([
+      plane.current?.folded,
+      new Promise((done) => setTimeout(done, FOLD_TIMEOUT_MS)),
+    ]);
+    if (visit.current !== mine) return;
+    readAnswer();
+    if (plane.current) {
+      plane.current.fly();
+      playHit(MIX.rise);
+    }
+    setPhase("sent");
+    morph("");
+    playHit(MIX.sent);
+    setNextStatus({ text: SENT, failure: false });
+    // The field grows with its text (field-sizing), so emptying a long
+    // message would shrink it in one frame and lift the Send row under the
+    // pointer as the check draws. It keeps its height until the next input.
+    const message = fieldOf(form, "message");
+    if (message) {
+      message.style.height = `${message.offsetHeight}px`;
+      heldHeight.current = true;
+    }
+    form.reset();
+    clearDraft();
+    setDirty(false);
+    setTouched({});
+    setErrors({});
+    // The button comes back; the receipt stays until the next press.
+    resetTimer.current = setTimeout(() => {
+      resetTimer.current = null;
+      morph("Send message");
+      setPhase("idle");
+    }, 2600);
   }
 
   return (
