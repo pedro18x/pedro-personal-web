@@ -1210,6 +1210,20 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         return;
       }
       const { packList: onList, packPick } = stageEntry();
+      // What lay over the stage leaves from where it was read. The browser puts
+      // the scroll back next, and on a phone Safari showed the top of the page
+      // for a moment. It keeps out of it this once only: on an entry marked for
+      // good, a swipe back finds blank paper under the page.
+      if (
+        (listOpen ? !onList : screen.phase === "unfolded") &&
+        !isDetailRoute(window.location.pathname) &&
+        window.history.scrollRestoration === "auto"
+      ) {
+        window.history.scrollRestoration = "manual";
+        setTimeout(() => {
+          if (!isDetailRoute(window.location.pathname)) window.history.scrollRestoration = "auto";
+        });
+      }
       if (listOpen && packPick) {
         const id = new URLSearchParams(window.location.search).get("card");
         const index = cards.findIndex((c) => c.id === id);
