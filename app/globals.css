@@ -422,7 +422,7 @@ html[data-pack-deal] .pack-dealing {
   width: calc(var(--tall) / var(--ratio));
   margin: calc(var(--tall) / -2) 0 0 calc(var(--tall) / var(--ratio) / -2);
   border-radius: 4.76% / 3.41%;
-  box-shadow: 0 0.6svh 2.4svh rgb(44 54 46 / 0.2);
+  box-shadow: -0.3svh 0.6svh 2.4svh rgb(44 54 46 / 0.2);
   /* Paused under the window's edge until every picture is there. */
   animation: dealt-in 620ms cubic-bezier(0.16, 1, 0.3, 1) both paused;
 }
@@ -635,8 +635,8 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     inset: 0;
     border-radius: 4.6% / 3.9%;
     box-shadow:
-      0 14px 22px -6px #2113371f,
-      0 52px 60px -22px #21133747;
+      -6px 14px 22px -6px #2113371f,
+      -22px 52px 60px -22px #21133747;
     animation: page-carry-shade 700ms cubic-bezier(0.14, 0.72, 0.2, 1) both;
   }
 }
@@ -658,6 +658,7 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
   }
   .page-carry.sunset[data-lifted] .diptych {
     transform: none;
+    box-shadow: none;
     transition: none;
   }
   .page-carry.sunset[data-lifted] .thread::before {
@@ -2428,7 +2429,7 @@ form[data-due] [type="submit"] {
 .letter-pad {
   position: relative;
   isolation: isolate;
-  --sheet-lift: 0 0 0 1px #18212112, 0 1px 2px #1821170f, 0 14px 28px -14px #1821172e;
+  --sheet-lift: 0 0 0 1px #18212112, 0 1px 2px #1821170f, -7px 14px 28px -14px #1821172e;
 }
 .letter-pad::before {
   content: "";
@@ -2729,7 +2730,12 @@ form[data-due] [type="submit"] {
   height: auto;
   /* The cut of the card itself: full pictures come with square corners. */
   border-radius: 4.76% / 3.41%;
-  filter: drop-shadow(0 calc(var(--w) * 0.006) calc(var(--w) * 0.012) #23292338);
+  /* The light stands up and to the right however far round the card lies. */
+  filter: drop-shadow(
+    calc(var(--w) * (0.007 * sin(var(--turn)) - 0.004 * cos(var(--turn))))
+      calc(var(--w) * (0.007 * cos(var(--turn)) + 0.004 * sin(var(--turn)))) calc(var(--w) * 0.012)
+      #23292338
+  );
   transition: translate 260ms var(--ease-strong);
 }
 .lost-card:active {
@@ -2997,8 +3003,8 @@ form[data-due] [type="submit"] {
   border-radius: 7px;
   box-shadow:
     0 0 0 1px #25362c12,
-    0 2px 3px #25362c10,
-    0 9px 14px -6px #25362c30;
+    -1px 2px 3px #25362c10,
+    -4px 9px 14px -6px #25362c30;
 }
 .mini-print img {
   display: block;
@@ -3140,7 +3146,7 @@ form[data-due] [type="submit"] {
     translate: 0 -4px;
     box-shadow:
       0 0 0 1px #25362c16,
-      0 8px 16px -7px #25362c50;
+      -4px 8px 16px -7px #25362c50;
   }
 }
 .collection-entry .mini-card {

@@ -24,6 +24,7 @@
   --sign: 1;
   --aside: 0px;
   --travel: 560ms cubic-bezier(0.19, 0.83, 0.26, 1);
+  --join: 0s;
   position: absolute;
   inset: 0;
   display: grid;
@@ -42,6 +43,7 @@
 }
 .bay[data-open="true"] {
   --pull: 1;
+  --join: 260ms linear 300ms;
   cursor: default;
 }
 .diptych {
@@ -49,20 +51,33 @@
   width: calc(var(--w) * 2);
   aspect-ratio: 1008/704;
   transform: translateX(calc(var(--sign) * (1 - var(--pull)) * 25% - var(--pull) * var(--aside)));
+  border-radius: 2.4% / 3.44%;
   transition:
     width var(--travel),
-    transform var(--travel);
+    transform var(--travel),
+    box-shadow var(--join);
+}
+/* Apart, each half throws its own shadow; joined, they are one sheet with one. */
+.diptych,
+.shore {
+  --shade: 1;
+  box-shadow:
+    0 1px 3px rgb(32 19 52 / calc(0.1 * var(--shade))),
+    -2px 5px 10px rgb(32 19 52 / calc(0.08 * var(--shade))),
+    -11px 22px 32px -15px rgb(33 19 55 / calc(0.27 * var(--shade)));
+}
+.bay[data-open="false"] .diptych,
+.bay[data-open="true"] .shore {
+  --shade: 0;
 }
 .shore {
   position: relative;
   flex: 1;
   background: #f8f8f4 center / cover no-repeat;
-  box-shadow:
-    0 1px 3px #2013341a,
-    0 5px 10px #20133414,
-    0 22px 32px -15px #21133744;
   border-radius: 4.8% 0 0 4.8% / 3.44% 0 0 3.44%;
-  transition: transform var(--travel);
+  transition:
+    transform var(--travel),
+    box-shadow var(--join);
 }
 .shore::before {
   content: "";
@@ -197,5 +212,6 @@
 @media (prefers-reduced-motion: reduce) {
   .bay {
     --travel: 0s linear;
+    --join: 0s !important;
   }
 }
