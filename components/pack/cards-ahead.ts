@@ -44,7 +44,11 @@ const MOVES = ["pointermove", "pointerdown", "touchmove", "wheel", "scroll", "ke
  * never in the way of a scroll or of typing. "Back to the cards" used to start
  * from nothing. Never on a visitor who asked the browser to save data.
  */
-export function fetchCardsAhead(setOut?: () => void, also?: () => void): () => void {
+export function fetchCardsAhead(
+  setOut?: () => void,
+  also?: () => void,
+  reading = CARDS_AHEAD_MS,
+): () => void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return () => {};
   const whenIdle = (run: () => void) => {
@@ -72,7 +76,7 @@ export function fetchCardsAhead(setOut?: () => void, also?: () => void): () => v
       () => {},
     );
   };
-  const begin = () => later(fetchNow, CARDS_AHEAD_MS);
+  const begin = () => later(fetchNow, reading);
   if (document.readyState === "complete") begin();
   else window.addEventListener("load", begin, { once: true });
   return () => {
@@ -87,8 +91,9 @@ export function fetchCardsAhead(setOut?: () => void, also?: () => void): () => v
  * The same behind a page of its own (the kite's two, the 404) whose links lead
  * to the cards through the app: the stage itself as well, and what the card
  * under `href` shows. A hand on its way to such a link has them fetched at once.
+ * `reading` is the time left to read the page first (ms), where not the usual.
  */
-export function useCardsAhead(href: string | null): void {
+export function useCardsAhead(href: string | null, reading?: number): void {
   const router = useRouter();
   useEffect(() => {
     if (href === null || !hasWebGL()) return;
@@ -106,12 +111,12 @@ export function useCardsAhead(href: string | null): void {
     };
     const ways = ["pointerover", "pointerdown", "focusin"];
     ways.forEach((type) => window.addEventListener(type, reach));
-    const stop = fetchCardsAhead(undefined, () => fetchFor(href));
+    const stop = fetchCardsAhead(undefined, () => fetchFor(href), reading);
     return () => {
       stop();
       ways.forEach((type) => window.removeEventListener(type, reach));
     };
-  }, [href, router]);
+  }, [href, reading, router]);
 }
 
 /** The still of the pack is this much taller than the pack drawn in it. */

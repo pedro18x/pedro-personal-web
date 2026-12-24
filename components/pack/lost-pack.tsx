@@ -24,7 +24,8 @@ export function LostBack() {
 export function LostPack() {
   const box = useRef<HTMLElement>(null);
   const [ready, setReady] = useState(false);
-  useCardsAhead("/?card=interests");
+  // Three words to read: the cards are fetched right behind its own pictures.
+  useCardsAhead("/?card=interests", ready ? 0 : undefined);
 
   useEffect(() => {
     let gone = false;
