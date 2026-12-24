@@ -89,6 +89,54 @@ export function indexPrint(data: ArrayBuffer) {
   return { config: { codec }, samples };
 }
 
+type Print = { parts: Uint8Array[]; size: number; total: number; tag: string | null };
+/** What has come of each print that did not come in one go. */
+const kept = new Map<string, Print>();
+
+/**
+ * Fetches a print. One that is let go before it is whole (its card turned
+ * over, or another came to the front) goes on from there the next time: on a
+ * slow line it would otherwise begin again and again, and never play.
+ */
+async function fetchPrint(url: string, signal: AbortSignal) {
+  let print = kept.get(url);
+  if (!print || print.size < print.total) {
+    const response = await fetch(url, {
+      signal,
+      headers: print ? { Range: `bytes=${print.size}-` } : undefined,
+    });
+    const tag = response.headers.get("etag");
+    const goesOn = !!print && response.status === 206;
+    // The rest of another file is no use: a new version went up in between.
+    if (!response.ok || !response.body || (goesOn && print?.tag !== tag)) {
+      kept.delete(url);
+      return null;
+    }
+    if (!print || !goesOn) {
+      const total = Number(response.headers.get("content-length"));
+      print = { parts: [], size: 0, total, tag };
+      if (total) kept.set(url, print);
+    }
+    const reader = response.body.getReader();
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (signal.aborted) return null;
+      if (done) break;
+      print.parts.push(value);
+      print.size += value.length;
+    }
+    // The browser's own cache holds a print that came in one go.
+    if (!goesOn) kept.delete(url);
+  }
+  const whole = new Uint8Array(print.size);
+  let at = 0;
+  for (const part of print.parts) {
+    whole.set(part, at);
+    at += part.length;
+  }
+  return whole.buffer;
+}
+
 /** Encoded frames handed to the decoder at a time while it catches up. */
 const BURST = 8;
 /** Frames given and not yet back: more than any decoder holds to put them in order. */
@@ -116,10 +164,8 @@ export function animatePrint(url: string, clock: ArtClock, present: (frame: Vide
   };
   const start = async () => {
     if (typeof VideoDecoder === "undefined") return;
-    const response = await fetch(url, { signal: request.signal });
-    if (!response.ok) return;
-    const data = await response.arrayBuffer();
-    if (request.signal.aborted) return;
+    const data = await fetchPrint(url, request.signal);
+    if (!data || request.signal.aborted) return;
     const { config, samples } = indexPrint(data);
     let caughtUp = false;
     let ahead = AHEAD;
