@@ -488,14 +488,16 @@ export function CardMesh({
     // The list takes one small copy of this frame, with the exact same UV
     // crop and printed cutout. No WebGL readback or extra video decoder.
     rig.objects.printCard[index] = (canvas, only) => {
-      const ctx = canvas?.getContext("2d");
-      if (!ctx || !canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return true;
       const { width, height } = canvas;
       ctx.clearRect(0, 0, width, height);
       ctx.imageSmoothingQuality = "high";
       const frame = art.map;
       const strip = frame === textures.fan.texture;
-      if (frame && only !== "frame") {
+      // Until it has landed the face holds a white pixel (stand-in.ts), which no canvas can draw.
+      const landed = !!frame && frame !== standIn().print && !!frame.image;
+      if (landed && only !== "frame") {
         const { repeat, offset } = video;
         ctx.drawImage(
           frame.image as HTMLVideoElement | HTMLImageElement | VideoFrame,
@@ -506,6 +508,7 @@ export function CardMesh({
         );
       }
       if (only !== "art") ctx.drawImage(textures.fronts[index].image, 0, 0, width, height);
+      return landed;
     };
     const cleanup = () => {
       rig.objects.printCard[index] = null;

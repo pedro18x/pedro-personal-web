@@ -2302,8 +2302,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     }, 700);
     return () => clearInterval(id);
   }, [showPoster, posterGone, rig]);
-  // The pictures of the first cards leave under the ones that take them over.
-  const dealt = !listOpen && !initialRoute && webgl === "yes";
+  // The pictures of the first cards leave under the ones that take them over,
+  // and at once when no scene is coming to do it: the list is there instead.
+  const dealt = !listOpen && !initialRoute && webgl === "yes" && state.phase !== "fallback";
   // Into the opening shot the still and the live frame are as good as the
   // same pixels, so the hand-over is a cut, softened over 80 ms (see the
   // CSS), before the pack starts to turn (ENTRANCE.beats).

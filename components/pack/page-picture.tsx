@@ -150,8 +150,8 @@ function frontPrint(rig: Rig, index: number, only: "art" | "frame") {
   const canvas = document.createElement("canvas");
   canvas.width = 756;
   canvas.height = Math.round((756 * CARD.height) / CARD.width);
-  print(canvas, only);
-  return canvas;
+  // Art that is still on the way makes no trip: the page opens without it.
+  return print(canvas, only) || only === "frame" ? canvas : undefined;
 }
 
 /** The picture's corners on the front of its card. */

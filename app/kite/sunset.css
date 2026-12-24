@@ -62,9 +62,9 @@
 .shore {
   --shade: 1;
   box-shadow:
-    0 1px 3px rgb(32 19 52 / calc(0.1 * var(--shade))),
-    -2px 5px 10px rgb(32 19 52 / calc(0.08 * var(--shade))),
-    -11px 22px 32px -15px rgb(33 19 55 / calc(0.27 * var(--shade)));
+    0 1px 3px rgb(31 46 34 / calc(0.1 * var(--shade))),
+    -2px 5px 10px rgb(31 46 34 / calc(0.08 * var(--shade))),
+    -11px 22px 32px -15px rgb(31 46 34 / calc(0.27 * var(--shade)));
 }
 .bay[data-open="false"] .diptych,
 .bay[data-open="true"] .shore {
@@ -136,14 +136,15 @@
   background-image: url(/kite/spool-lit.webp);
 }
 /* The string beyond the sheet, drawn as the one on it is (two of the sheet's
-   704 units, in --ink), so they meet at any size. */
+   704 units, in --ink), so they meet at any size. It runs to the window's side,
+   and to the other half as the two are pulled together. */
 .bay[data-side="left"] .coast .thread::after,
 .bay[data-side="right"] .beacon .thread::after {
   content: "";
   position: absolute;
   left: 100%;
   top: 0;
-  width: var(--distance);
+  width: calc(var(--distance) + (1 - var(--pull)) * 48px);
   height: 100%;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 704' preserveAspectRatio='none'%3E%3Cpath d='M0 351h1v2H0z' fill='%235f1262'/%3E%3C/svg%3E")
     0 0 / 100% 100%;

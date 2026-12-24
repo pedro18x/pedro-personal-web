@@ -31,14 +31,13 @@ export function WorkMonitor({
     map.offset.set(0, 0);
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(1.5, 0, 0, 1.5, 0, 3);
-    const prints = rig.objects.printCard.map((print) => {
+    const prints = rig.objects.printCard.map(() => {
       const mini = document.createElement("canvas");
       mini.width = 108;
       mini.height = 151;
-      print?.(mini);
       return mini;
     });
-    return { map, ctx, prints };
+    return { map, ctx, prints, due: new Set(prints.keys()) };
   }, [rig]);
   const stamp = useRef("");
   const arm = useRef<HTMLImageElement | null>(null);
@@ -79,6 +78,13 @@ export function WorkMonitor({
       // On its way home the card finds its place on the glass before the writing is back.
       (k > 0 || rig.ink[4].v > 0.95 || (as === "held" && print === "shown"));
     if (!mesh.visible) return;
+    // The small cards on the screen, each as soon as its own picture has landed.
+    const { due } = paper;
+    due.forEach((i) => {
+      if (!rig.objects.printCard[i]?.(paper.prints[i])) return;
+      due.delete(i);
+      stamp.current = "";
+    });
     const cel = Math.round(k * 24);
     const now = `${cel} ${last} ${out}`;
     if (stamp.current === now) return;

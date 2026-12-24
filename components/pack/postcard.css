@@ -105,8 +105,8 @@ html:has(.flight-table) {
   overflow: hidden;
   box-shadow:
     0 0 0 1px #1a292019,
-    -1px 3px 6px -3px #2d112416,
-    -14px 32px 36px -18px #2d112437;
+    -1px 3px 6px -3px #1f2e2216,
+    -14px 32px 36px -18px #1f2e2237;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -397,8 +397,8 @@ html:has(.flight-table) {
   border-radius: 4.5% / 4.12%;
   box-shadow:
     0 0 0 1px #1a292019,
-    -1px 3px 6px -3px #2d112416,
-    -14px 32px 36px -18px #2d112437;
+    -1px 3px 6px -3px #1f2e2216,
+    -14px 32px 36px -18px #1f2e2237;
 }
 .flight-list .flight-paper {
   position: relative;

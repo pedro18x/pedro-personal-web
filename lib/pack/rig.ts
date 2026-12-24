@@ -235,8 +235,8 @@ export interface Rig {
     keyLight: THREE.DirectionalLight | null;
     grazeLight: THREE.DirectionalLight | null;
     cards: (THREE.Group | null)[];
-    /** Draw the live front at list size when its HTML canvas mounts. */
-    printCard: (((canvas: HTMLCanvasElement | null, only?: "art" | "frame") => void) | null)[];
+    /** Draw the live front at list size. False while its picture is still on the way. */
+    printCard: (((canvas: HTMLCanvasElement, only?: "art" | "frame") => boolean) | null)[];
     /** The printed reverse of each card (the calendar is hit-tested on it). */
     cardBacks: (THREE.Mesh | null)[];
     /** The small outline that marks a calendar day on the On GitHub card. */

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { CheckDraw } from "@/components/check-draw";
 import { site } from "@/lib/content";
@@ -83,13 +83,23 @@ export function MiniPrint({ card }: { card: Card }) {
  * pixels for each of the screen's: it lies turned, and its small type stays
  * whole that way. The width is --print-width's.
  */
-export function ListPrint({ draw }: { draw: (canvas: HTMLCanvasElement | null) => void }) {
+export function ListPrint({ draw }: { draw: (canvas: HTMLCanvasElement) => boolean }) {
+  const canvas = useRef<HTMLCanvasElement>(null);
+  useLayoutEffect(() => {
+    let again = 0;
+    // A list opened before a card's picture has landed takes it when it does.
+    const print = () => {
+      if (canvas.current && !draw(canvas.current)) again = window.setTimeout(print, 200);
+    };
+    print();
+    return () => clearTimeout(again);
+  }, [draw]);
   const [width] = useState(() =>
     Math.round(2 * (window.innerWidth < 600 ? 84 : 126) * window.devicePixelRatio),
   );
   return (
     <canvas
-      ref={draw}
+      ref={canvas}
       className="mini-print mini-card"
       width={width}
       height={Math.round((width * CARD.height) / CARD.width)}
