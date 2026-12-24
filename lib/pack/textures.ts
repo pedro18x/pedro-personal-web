@@ -394,9 +394,9 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
     cutout(ctx, a);
     // Floating title plate over the art.
     rrect(ctx, 24, 24, 456, 54, 8);
-    ctx.fillStyle = "rgba(247,248,243,0.94)";
+    ctx.fillStyle = PAPER;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.strokeStyle = "rgba(39,42,41,0.06)";
     ctx.lineWidth = 1;
     ctx.stroke();
     headerRow(ctx, fonts, card, 40, 38, 464);
@@ -1645,11 +1645,11 @@ function specialFoilMask(): HTMLCanvasElement {
     }
   }
   ctx.putImageData(img, 0, 0);
-  // Quiet paper on and around the plates, and under the edge band.
+  // Quiet paper on the plates, up to their own edge, and under the edge band.
   ctx.fillStyle = "#000";
-  rrect(ctx, 22, 22, DW - 44, 66, 10);
+  rrect(ctx, 28, 28, DW - 56, 54, 8);
   ctx.fill();
-  rrect(ctx, 22, DH - 28 - PLATE_H - 6, DW - 44, PLATE_H + 12, 10);
+  rrect(ctx, 28, DH - 28 - PLATE_H, DW - 56, PLATE_H, 8);
   ctx.fill();
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";
