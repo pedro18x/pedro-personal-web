@@ -516,6 +516,8 @@ export const TIMING = {
   putBack: 0.425,
   /** Fraction of the return when the card lies flat and the landing sounds. */
   putBackContact: 0.625,
+  /** The wide hand coming up around it goes on a little longer, and comes to rest softly. */
+  rejoin: { pointer: 0.54, keyboard: 0.34 },
   flip: 0.405,
   /** A hovered card's lift; its neighbours' spread takes 0.04 s longer, as a reaction. */
   hover: 0.19,
@@ -694,9 +696,10 @@ export const EASE = {
   travel: (t: number) => 1 - (1 - t) ** 3 * (1 + 2.4 * t),
   /**
    * Bring the wide hand up from below once its returning card is almost flat.
-   * A tenth of the way at once: it answers the press with the card.
+   * A tenth of the way at once: it answers the press with the card. It is
+   * fastest as it passes the card and slows over the last two fifths.
    */
-  rejoin: (t: number) => 0.1 * (1 - (1 - t) ** 3) + 0.9 * t ** 5 * (6 - 5 * t),
+  rejoin: (t: number) => 0.1 * (1 - (1 - t) ** 3) + 0.9 * t ** 4 * (15 - 24 * t + 10 * t * t),
   /** Build speed into the edge-on part of the turn and brake as the print comes into view. */
   // A quintic smoothstep with an early push. The extra term vanishes
   // through the second derivative at rest, avoiding a snap in the flex.

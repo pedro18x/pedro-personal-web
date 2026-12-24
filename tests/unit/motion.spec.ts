@@ -158,7 +158,7 @@ test.describe("motion continuity", () => {
     // stacking order changes, or a neighbour pops in front of the print.
     const contact = TIMING.putBackContact;
     expect(EASE.travel(contact)).toBeGreaterThan(0.8);
-    expect(EASE.rejoin(contact)).toBeLessThan(0.4);
+    expect(EASE.rejoin((contact * TIMING.putBack) / TIMING.rejoin.pointer)).toBeLessThan(0.4);
     expect(EASE.rejoin(0)).toBe(0);
     expect(EASE.rejoin(1)).toBe(1);
 

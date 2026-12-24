@@ -1384,6 +1384,10 @@ export function Choreographer({
                 : 0;
         const landing = dur * TIMING.putBackContact;
         const rejoin = oneCardHand(vp) ? "sine.inOut" : EASE.rejoin;
+        const rejoinFor =
+          oneCardHand(vp) || dur === 0
+            ? dur
+            : TIMING.rejoin[state.via === "keyboard" ? "keyboard" : "pointer"];
         // A swipe already has momentum. Let a button step build speed.
         const browse = state.via === "gesture" ? EASE.out : EASE.travel;
         if (fromInspect !== null) scorePutBack(score, landing);
@@ -1442,10 +1446,10 @@ export function Choreographer({
             const { x, y, ...rest } = target;
             const [ease, near] = [gsap.parseEase(rejoin), gsap.parseEase(EASE.out)];
             const seen = (a: number, b: number) =>
-              asSeen([a, b], [c.z, z], ease, near, TIMING.putBackContact);
-            timeline.to(c, { ...rest, duration: dur, ease: rejoin }, 0);
-            timeline.to(c, { x, duration: dur, ease: seen(c.x, x) }, 0);
-            timeline.to(c, { y, duration: dur, ease: seen(c.y, y) }, 0);
+              asSeen([a, b], [c.z, z], ease, near, landing / rejoinFor);
+            timeline.to(c, { ...rest, duration: rejoinFor, ease: rejoin }, 0);
+            timeline.to(c, { x, duration: rejoinFor, ease: seen(c.x, x) }, 0);
+            timeline.to(c, { y, duration: rejoinFor, ease: seen(c.y, y) }, 0);
           } else timeline.to(c, { ...target, duration: dur, ease: travel }, 0);
           const depthEase = fromInspect === null ? browse : returning ? "sine.inOut" : EASE.out;
           if (!turning && !running && !up)
