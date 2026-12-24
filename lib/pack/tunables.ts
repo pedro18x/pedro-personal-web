@@ -98,6 +98,8 @@ export const PACK_REST = { y: 0.4, rx: -6, ry: -14, rz: -4 };
  * visual readiness; every beat is a label on one timeline.
  */
 export const ENTRANCE = {
+  /** How much quicker it runs for a visitor who has pressed the pack already. */
+  awaited: 1.6,
   /**
    * Seconds from the first live frame. The weight and light settle during
    * the turn so there is no separate wait for the invitation. The turn starts
@@ -354,6 +356,8 @@ export const HOLD = {
   /** Per-second rate at which the sway gives way to a finger or a turn of the device, and comes back after. */
   yieldRate: 8,
   returnRate: 1.2,
+  /** The same rate at which it runs out when the page is paused. */
+  stillRate: 5,
   /** Card degrees per degree the device turns. */
   gain: 1.5,
   /** Seconds over which a turn that is held eases back to level. */
@@ -770,7 +774,7 @@ export const HAND = {
    * up out of it by itself, as under a pointer but slower, and goes back
    * (seconds). Any card a pointer reaches takes over from it.
    */
-  first: { after: 0.06, rise: 0.5, hold: 1.1, sink: 0.46, ease: "power2.inOut" },
+  first: { after: 0, rise: 0.5, hold: 1.1, sink: 0.46, ease: "sine.inOut" },
   /** CSS px of drag for one half turn, on either axis (a grabbed card turns freely). */
   flipDragPx: 260,
   /** Seconds the flip keeps turning after release, per unit of velocity. */

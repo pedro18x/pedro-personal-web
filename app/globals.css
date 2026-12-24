@@ -1678,6 +1678,14 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     opacity 110ms ease-out,
     visibility 0s 110ms;
 }
+/* Closing, it hands the screen back as the paper lands. */
+.pack-stage[data-drawing]:has([data-closing]) .pack-tools > :is(.pack-links, .pack-pause) {
+  opacity: 1;
+  visibility: visible;
+  transition:
+    opacity 180ms 420ms ease-out,
+    visibility 0s 420ms;
+}
 .pack-tools .pack-sound:not(:only-child) {
   margin-left: 8px;
   position: relative;

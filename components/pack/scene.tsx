@@ -60,7 +60,7 @@ import {
 } from "@/lib/pack/flex";
 import { onDetail, type PrintDetail } from "@/lib/pack/illustrations";
 import { handOwner } from "@/lib/pack/hand-owner";
-import { deviceQuat, limitHeld, restHold, stepHold, turnHold } from "@/lib/pack/hold";
+import { deviceQuat, limitHeld, restHold, stepHold, stillHold, turnHold } from "@/lib/pack/hold";
 import {
   handParting,
   handPose,
@@ -485,12 +485,15 @@ function FrameDriver({
   bodies,
   reducedMotion,
   covered,
+  paused,
 }: {
   rig: Rig;
   /** Each card's body: its bend is written here (lib/pack/flex.ts). */
   bodies: CardBody[];
   reducedMotion: boolean;
   covered: boolean;
+  /** Paused by the visitor: the open card stops swaying too. */
+  paused: boolean;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera);
@@ -536,6 +539,7 @@ function FrameDriver({
     coveredAt.current = covered ? performance.now() : null;
     invalidate();
   }, [covered, invalidate]);
+  useEffect(() => invalidate(), [paused, invalidate]);
   useFrame(({ size }, delta) => {
     const dt = Math.min(delta, 0.05);
     // The camera: wherever the rig says (the opening scene moves it; every
@@ -620,8 +624,10 @@ function FrameDriver({
     if (hold.on && !reducedMotion && !rig.kite.paper) {
       if (!rig.cardsInPack) for (const p of rig.cards) up = Math.max(up, flexGain(p.z));
       if (up > 0 || sway > 0.0005) {
-        stepHold(hold, now, dt, heldTilt);
-        if (up > 0 && !hidden) moving = true;
+        let swaying = true;
+        if (paused) swaying = stillHold(hold, now, dt, heldTilt);
+        else stepHold(hold, now, dt, heldTilt);
+        if (up > 0 && swaying && !hidden) moving = true;
       } else restHold(hold);
     }
     let swayY = 0;
@@ -3047,7 +3053,13 @@ function SceneContent({
         onLoop={onLoop}
         onResealed={onResealed}
       />
-      <FrameDriver rig={rig} bodies={bodies} reducedMotion={reducedMotion} covered={covered} />
+      <FrameDriver
+        rig={rig}
+        bodies={bodies}
+        reducedMotion={reducedMotion}
+        covered={covered}
+        paused={artPaused}
+      />
       <CalendarDriver rig={rig} cell={calendar} range={calendarRange} tooltip={tooltipRef} />
       <CarriedPrint rig={rig} />
       <Pouch

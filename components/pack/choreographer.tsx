@@ -663,11 +663,19 @@ export function Choreographer({
         if (gone) return void set(c, to);
         const steps = i - (own ?? i);
         const part = oneCardHand(vp) ? 0 : Math.sign(steps) * rise.part * CARD.width * to.s;
+        const below = droppedPose(to).y;
+        // Called back as they fall: each slows down, turns and comes up as one curve.
+        const fallen = unseen ? 1 : (c.y - to.y) / (below - to.y);
+        const caught = fallen > 0.01 && fallen < 0.99;
         if (unseen) set(c, { ...droppedPose(to), x: to.x + part });
         // The page is gone before they are there, picture or none.
-        const at = d(rise.at + Math.abs(steps) * rise.each);
-        const { x, ...rest } = to;
-        timeline.to(c, { ...rest, duration: d(rise.over), ease: EASE.out }, at);
+        const at = caught ? 0 : d(rise.at + Math.abs(steps) * rise.each);
+        const { x, y, ...rest } = to;
+        const duration = d(rise.over);
+        const speed = (2 * duration) / (PAGE_TRIP.front.drop * Math.sqrt(fallen));
+        const turned = (t: number) => t * t * (3 - 2 * t) - speed * t * (1 - t) * (1 - t);
+        timeline.to(c, { ...rest, duration, ease: EASE.out }, at);
+        timeline.to(c, { y, duration, ease: caught ? turned : EASE.out }, at);
         // Those to its right lie over it, and its picture over them: they
         // leave it clear until it is their card again.
         const shut = away && steps > 0 ? Math.max(at, away.home - d(rise.shut)) : at;
@@ -708,6 +716,8 @@ export function Choreographer({
           onBeat: (beat) => onBeat?.(beat),
           onDone: () => dispatch({ type: "ARRIVED" }),
         });
+        // Pressed already, as its still: it is waited for.
+        if (document.documentElement.dataset.packEager) timeline.timeScale(ENTRANCE.awaited);
         if (process.env.NODE_ENV !== "production") {
           const tl = timeline;
           window.__packEntrance = {

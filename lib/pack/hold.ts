@@ -12,6 +12,9 @@
  *    card comes level. A hand's tremor and a sensor's noise are no such turn:
  *    what counts is how far the card has been turned, never how fast.
  *
+ * Paused, the last two stop: the card comes level and stays there, and only a
+ * finger moves it (`stillHold`).
+ *
  * The device's turn is read from two orientation samples as one rotation in
  * the device's own frame (`deviceQuat`, then flex.ts's `turnBetween`), never
  * from the three angles apart: held upright those swing through each other while the device
@@ -104,6 +107,24 @@ export function restHold(h: Hold): void {
   h.free = 1;
 }
 
+/**
+ * The same frame while the page is paused: the sway and the device's turn run
+ * out where they are, and the card is level. False once it is, and nothing is
+ * left to draw.
+ */
+export function stillHold(
+  h: Hold,
+  now: number,
+  dt: number,
+  out: { x: number; y: number },
+): boolean {
+  h.tx = h.ty = 0;
+  stepHold(h, now, dt, out, HOLD.stillRate);
+  if (h.free > 0.002 || Math.hypot(h.x, h.y) > 0.0002) return true;
+  h.free = h.x = h.y = out.x = out.y = 0;
+  return false;
+}
+
 const limit = (v: number, max: number): number => max * Math.tanh(v / max);
 
 /**
@@ -132,6 +153,7 @@ export function stepHold(
   now: number,
   dt: number,
   out: { x: number; y: number },
+  stopping = 0,
 ): { x: number; y: number } {
   easeHold(h, now);
   const max = TILT.card * RAD;
@@ -141,8 +163,8 @@ export function stepHold(
   // The sway has the card to itself up to HOLD.tremor of turn, and none of
   // it from twice that.
   const turned = Math.hypot(h.tx, h.ty) / RAD;
-  const room = h.touched ? 0 : 1 - smooth01(turned / HOLD.tremor - 1);
-  const rate = room < h.free ? HOLD.yieldRate : HOLD.returnRate;
+  const room = h.touched || stopping ? 0 : 1 - smooth01(turned / HOLD.tremor - 1);
+  const rate = room < h.free ? stopping || HOLD.yieldRate : HOLD.returnRate;
   h.free += (room - h.free) * (1 - Math.exp(-rate * dt));
   h.clock += dt;
   const wave = (period: number) => Math.sin((2 * Math.PI * h.clock) / period);
