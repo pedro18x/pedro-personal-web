@@ -44,6 +44,8 @@ export function useEarlyPick(
   state: PackState,
   /** The list is still handing the cards back. */
   shut: boolean,
+  /** A page is open over the hand: no press is meant for the cards. */
+  pageUp: boolean,
   hand: {
     raise: (index: number) => void;
     lower: (index: number) => void;
@@ -54,8 +56,9 @@ export function useEarlyPick(
   const camera = useThree((s) => s.camera);
   const { phase } = state;
   const landing =
-    phase === "opening" || (phase === "joined" && !!state.parting) || (phase === "hand" && shut);
-  const ready = phase === "hand" && !shut;
+    !pageUp &&
+    (phase === "opening" || (phase === "joined" && !!state.parting) || (phase === "hand" && shut));
+  const ready = !pageUp && phase === "hand" && !shut;
   const now = useRef({ landing, ready, hand });
   now.current = { landing, ready, hand };
   /** The press that is down, the card a tap has taken, and where a mouse has gone since. */

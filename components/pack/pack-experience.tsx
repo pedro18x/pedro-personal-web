@@ -799,6 +799,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /* ---------- URL ↔ state: pushState keeps Next's usePathname in sync ---------- */
   /** How far down a page was read when its link to the other one was pressed. */
   const pageLeftAt = useRef<number | null>(null);
+  /** The site's own way out of a page is under way in the browser's history. */
+  const refolding = useRef(false);
   const unfoldedRoute = screen.phase === "unfolded" ? screen.route : null;
 
   // A page come back to scrolled there itself (packY). A refresh of it, or a
@@ -848,6 +850,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         // The page stands at its top by now, and the browser would glide there
         // on its Forward: readTo has the place it was left at.
         window.history.scrollRestoration = "manual";
+        refolding.current = true;
         window.history.go(-pagesDeep());
       } else {
         window.history.replaceState(null, "", HOME_ROUTE);
@@ -1225,7 +1228,26 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       } else steps.current.follow?.(land);
     };
     const onPop = () => {
-      if (steps.current.wasOurs?.()) return;
+      if (steps.current.wasOurs?.()) {
+        // A drawing opened again by a refresh went after its list did: the
+        // list's own entry comes up under it, and is unmarked as leaveList does.
+        if (!listOpen && stageEntry().packList)
+          window.history.replaceState({ ...stageEntry(), packList: false }, "");
+        return;
+      }
+      const { packList: onList, packPick } = stageEntry();
+      // The card on the stage is the page's own. The entry under a page swapped
+      // in from another can still name that one's, and is not followed.
+      if (refolding.current) {
+        refolding.current = false;
+        if (!onList) {
+          window.history.scrollRestoration = "auto";
+          return;
+        }
+      }
+      // A card picked with the list's drawing open leaves the drawing's entry
+      // behind: on the way out of the list that one is passed too.
+      if (onList && listOpen && listBackPending.current) return window.history.back();
       // Forward to a page read some way down opens it there, and at once: its
       // card has only the head of it to turn into.
       if ((swiped() || readAgain(window.location.pathname) > 80) && webgl === "yes") {
@@ -1238,7 +1260,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: CSS_EASE_STRONG });
         return;
       }
-      const { packList: onList, packPick } = stageEntry();
       // What lay over the stage leaves from where it was read. The browser puts
       // the scroll back next, and on a phone Safari showed the top of the page
       // for a moment. It keeps out of it this once only: on an entry marked for
@@ -1804,11 +1825,15 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       giveFocus(drawButton.current);
     }
   }, [editing]);
+  /** The browser's Back went on past the card while its drawing was closing. */
+  const downToo = useRef(false);
   const closeDrawing = useCallback(() => {
     const paper = rig.kite.paper;
     const done = () => {
-      restoreDrawFocus.current = true;
+      restoreDrawFocus.current = !downToo.current;
       setEditing(null);
+      if (downToo.current) dispatch({ type: "PUT_BACK" });
+      downToo.current = false;
     };
     if (paper) paper.close(done);
     else if (kiteRow.current?.close) kiteRow.current.close(done);
@@ -1885,8 +1910,14 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     window.history.scrollRestoration = "auto";
     const { packSteps: at = [] } = stageEntry();
     if (drawing) {
-      if (at.includes("drawing")) return;
-      if (land) land(() => setEditing(null));
+      downToo.current = inCard && addressedCard() !== cards[state.index].id;
+      if (at.includes("drawing")) downToo.current = false;
+      else if (land)
+        land(() => {
+          setEditing(null);
+          if (downToo.current) dispatch({ type: "PUT_BACK", via: "browser" });
+          downToo.current = false;
+        });
       else closeDrawing();
       return;
     }
@@ -2691,6 +2722,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 covered={listOpen || (inCard && !!Postcard) || buried}
                 shut={listLeaving && dealing}
                 underPage={settled}
+                pageUp={screen.phase === "unfolded"}
                 artPaused={artPaused}
                 calendar={calendar}
                 calendarRange={calendarRange}

@@ -152,6 +152,8 @@ export interface SceneProps {
   shut: boolean;
   /** A page lies over the scene, and has settled there: nothing under it moves. */
   underPage: boolean;
+  /** A page is open over the scene, from its first frame on. */
+  pageUp: boolean;
   /** The calendar day currently shown (owned by the HTML layer). Weeks are columns of the shown range. */
   calendar: CalendarCell | null;
   /** Which half year the On GitHub reverse prints (owned by the HTML layer). */
@@ -1131,6 +1133,7 @@ function SceneContent({
   covered,
   shut,
   underPage,
+  pageUp,
   artPaused,
   github,
   calendar,
@@ -2327,7 +2330,7 @@ function SceneContent({
     },
     [rig],
   );
-  useEarlyPick(rig, state, shut, {
+  useEarlyPick(rig, state, shut, pageUp, {
     raise: (i) => {
       gsap.to(rig.lift[i], {
         v: HAND.hoverLift,
@@ -2951,7 +2954,7 @@ function SceneContent({
             if (setsOffDown(dx, dy)) {
               pullHome.current?.kill();
               // Caught as it rose or turned: it finishes the turn in the hand.
-              if (Math.abs(fd.start - Math.round(fd.start)) > 0.01) settleCard(i, 0, 0);
+              if (Math.abs(fd.start - Math.round(fd.start)) > 0.01) settleCard(i, 0, 0, true);
               rig.cards.forEach((c) => gsap.killTweensOf(c));
               fd.pull = { y: dy, from: { ...rig.cards[i] } };
             } else fd.turns = true;
@@ -3137,6 +3140,8 @@ function SceneContent({
     (i: number) => {
       if (cardGesture.current?.index === i) cardGesture.current = null;
       answer(i, null);
+      clearTimeout(edgeLeft.current);
+      edgeLeft.current = setTimeout(onEdge, 60, 0);
       const fd = flipDrag.current;
       if (fd) {
         flipDrag.current = null;
@@ -3148,7 +3153,7 @@ function SceneContent({
       rig.cardTilt[i].ty = 0;
       invalidate();
     },
-    [rig, invalidate, settleCard, endPull, answer],
+    [rig, invalidate, settleCard, endPull, answer, onEdge],
   );
 
   // A cancelled touch (a system gesture took it) ends what that pointer was
