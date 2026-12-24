@@ -240,7 +240,9 @@ export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspe
  * (globals.css), and opens as soon as it has landed. Heard on the way down:
  * while React takes the page over it stops a click before it comes back up.
  * A pull at the seal counts once it is one, not where it ends: the live pack
- * may have come by then. So does Enter on Open the pack, its button.
+ * may have come by then. So does Enter on Open the pack, its button. A press
+ * that outlasts the still is the live pack's, told by a `pack-press` event; so
+ * is one the scene says it was too new to feel (`pack-missed`).
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
@@ -250,20 +252,21 @@ export const STILL_READY_JS =
   "print('front'+m+'.webp');print('back'+m+'.avif')}" +
   "function go(){d.dataset.packStill='1';if(!d.dataset.packSkip)prints()}" +
   "function ok(){i.decode?i.decode().then(go,go):go()}" +
+  "function still(){return!!document.querySelector('[data-phase=loading]')&&!d.dataset.packSkip}" +
   "function keep(o,p){" +
-  "var h=innerHeight,b=o.closest('a,button');" +
-  "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip)return;" +
+  "var h=innerHeight,b=o.closest('a,button'),s=still();" +
+  "if(!s&&(b||!l))return;" +
   "if(b?b.matches('.pack-invitation'):" +
   "Math.abs(p.clientX-innerWidth/2)<h*.25&&Math.abs(p.clientY-h*.472)<h*.33)" +
-  "d.dataset.packEager=1+(+d.dataset.packEager||0)%2}" +
-  // `t`: where the press went down; 0 once it has counted as a pull.
-  "var t,o={capture:true,passive:true};function down(p){t=p}" +
+  "if(s)d.dataset.packEager=1+(+d.dataset.packEager||0)%2;else dispatchEvent(new Event('pack-press'))}" +
+  // `t`: where the press went down; 0 once it has counted as a pull. `l`: on the still.
+  "var t,l,o={capture:true,passive:true};" +
+  "addEventListener('pack-missed',function(){l=1});" +
   "function pull(e,p){if(t&&Math.abs(p.clientX-t.clientX)>24){keep(e.target,t);t=0}}" +
-  "addEventListener('touchstart',function(e){down(e.touches[0])},o);" +
+  "addEventListener('pointerdown',function(e){t=e.isPrimary&&!e.button?e:0;l=still()},o);" +
   "addEventListener('touchmove',function(e){pull(e,e.touches[0])},o);" +
-  "addEventListener('mousedown',down,o);" +
   "addEventListener('mousemove',function(e){if(e.buttons)pull(e,e)},o);" +
-  "addEventListener('click',function(e){if(t!==0)keep(e.target,e)},true);" +
+  "addEventListener('click',function(e){if(t!==0)keep(e.target,e);t=l=void 0},true);" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**

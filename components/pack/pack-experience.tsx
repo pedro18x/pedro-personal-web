@@ -1428,21 +1428,39 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       openQueued.current = false;
     }
   }, [state.phase]);
+  // One begun on the still and let go on the live pack (STILL_READY_JS).
+  useEffect(() => {
+    const onPress = () => {
+      if (state.phase === "arriving") {
+        openQueued.current = true;
+        dispatch({ type: "ARRIVED" });
+      } else if (state.phase === "sealed") dispatch({ type: "OPEN" });
+    };
+    window.addEventListener("pack-press", onPress);
+    return () => window.removeEventListener("pack-press", onPress);
+  }, [state.phase]);
   // So is a press on the still the page loads with (STILL_READY_JS). That one
   // was early, so the connection is slow: the picture on the cards' reverses
   // gets a moment more to come in, or the opening would go without it.
   useEffect(() => {
     const { dataset } = document.documentElement;
-    if (!dataset.packEager || state.phase === "loading" || state.phase === "arriving") return;
-    if (state.phase !== "sealed") {
+    if (!dataset.packEager || state.phase === "loading") return;
+    const arriving = state.phase === "arriving";
+    if (!arriving && state.phase !== "sealed") {
       if (state.phase !== "opening") delete dataset.packEager;
       return;
     }
-    const until = performance.now() + EAGER_WAIT_MS;
+    // With the picture in, the arrival is not waited out: it goes on into the
+    // opening, as under a press on the live pack.
+    if (!arriving && rig.coastReady) {
+      dispatch({ type: "OPEN" });
+      return;
+    }
+    const until = arriving ? Infinity : performance.now() + EAGER_WAIT_MS;
     const id = setInterval(() => {
       if (!rig.coastReady && performance.now() < until) return;
       clearInterval(id);
-      dispatch({ type: "OPEN" });
+      dispatch({ type: arriving ? "ARRIVED" : "OPEN" });
     }, 40);
     return () => clearInterval(id);
   }, [state.phase, rig]);
@@ -2451,7 +2469,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // the scene still follows everything they set.
   useEffect(() => takeState.current?.(), [state]);
   const settleEarly = () => {
-    if (state.phase === "arriving") dispatch({ type: "ARRIVED" });
+    if (state.phase !== "arriving") return;
+    // In its first frame or two the scene does not feel a press yet.
+    if (!rig.packGrabbed && !rig.tear.holding) window.dispatchEvent(new Event("pack-missed"));
+    dispatch({ type: "ARRIVED" });
   };
 
   return (
@@ -2596,7 +2617,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           onPointerDownCapture={(e) => {
             const menu = e.ctrlKey && navigator.platform.startsWith("Mac");
             if (e.button !== 0 || menu) e.stopPropagation();
-            else if (state.phase === "arriving" && !invited) setPressedFirst(true);
+            else if (state.phase === "arriving" && !invitedNow) setPressedFirst(true);
           }}
           onPointerDown={settleEarly}
         >
@@ -2753,8 +2774,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         {(invitedNow || coming || state.phase === "opening") && (
           <div
             data-row="sealed"
-            // Out at once while the pack closes: it stood here unseen, not to fade.
-            className={`${sealing ? "" : "transition-[opacity,visibility] duration-200"} ${state.phase === "opening" ? "invisible opacity-0" : sealing || pressedFirst ? "opacity-0" : invitedNow ? "pointer-events-auto" : ""}`}
+            // Out at once while the pack closes, or is pressed before it came:
+            // it stood here unseen, not to fade.
+            className={`${sealing || pressedFirst ? "" : "transition-[opacity,visibility] duration-200"} ${state.phase === "opening" ? "invisible opacity-0" : sealing || pressedFirst ? "opacity-0" : invitedNow ? "pointer-events-auto" : ""}`}
           >
             <button
               type="button"
