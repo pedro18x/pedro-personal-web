@@ -1571,6 +1571,28 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     dispatch({ type: "UNFOLD", route });
   }, []);
 
+  // The other page is asked for while this one's card is still on its way: that
+  // lands at once, and the pages trade places from there.
+  const whenPageIn = useCallback(
+    (then: () => void) => {
+      const { picture } = rig;
+      const coming = () => picture.to === 1 && picture.at.v < 1;
+      if (reducedMotion || !coming()) return then();
+      rig.hurry?.(0.24);
+      const up = () => setPresence((p) => (p === "entering" ? "present" : p));
+      const half = setTimeout(up, 60);
+      const until = performance.now() + 400;
+      const look = () => {
+        if (coming() && performance.now() < until) return void requestAnimationFrame(look);
+        clearTimeout(half);
+        up();
+        then();
+      };
+      requestAnimationFrame(look);
+    },
+    [reducedMotion, rig],
+  );
+
   // The hand's and the open card's hints would otherwise
   // repeat a control on every visit: Pick a card up gives way after the
   // visit's first pick, the turn hint after the first turn by any route
@@ -2543,6 +2565,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           }
           onReturn={onPageReturn}
           onSwap={onPageSwap}
+          whenIn={whenPageIn}
           soundToggle={soundToggle}
         />
       )}

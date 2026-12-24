@@ -1792,6 +1792,8 @@ export function Choreographer({
         else {
           const { held, title } = PAGE_TRIP;
           trip.at.v = trip.cover.v = 0;
+          // From the press on: the words fade under it, the picture holds its ink.
+          trip.print = "shown";
           if (reach)
             timeline.to(
               trip.title,
@@ -1876,6 +1878,10 @@ export function Choreographer({
       else if (rate !== undefined) timeline.timeScale(rate);
     }
     moving.current = timeline;
+    rig.hurry = (over) => {
+      const left = timeline.duration() - timeline.time();
+      if (left > over) timeline.timeScale(left / over);
+    };
     // Make sure the first frame after a change renders even with zero-length tweens.
     invalidate();
     // The page left behind waits for that frame: until now the pack was set out.

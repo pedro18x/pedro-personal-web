@@ -350,7 +350,8 @@ export function PagePictureFlight({
       land();
       // The hand works on the reverse's own print: it stays until the page has it.
       const desk = held && (trip.to === 1 || rig.reach.v > 0);
-      trip.print = onPage ? "gone" : desk ? "shown" : "ink";
+      const leaving = trip.to === 1 && trip.print === "shown";
+      trip.print = onPage ? "gone" : desk || leaving ? "shown" : "ink";
       trip.out = false;
       return;
     }

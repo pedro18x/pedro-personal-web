@@ -63,6 +63,8 @@ interface UnfoldedPageProps {
   onReturn: () => void;
   /** Opens another page in this one's place (Write to me, from /work). */
   onSwap: (route: DetailRoute, leftAt: number) => void;
+  /** Calls back once this page is all there: at once, or as its card, sped up, has landed. */
+  whenIn: (then: () => void) => void;
   /** The stage's sound switch, beside Back (sounds play on the pages too). */
   soundToggle?: ReactNode;
 }
@@ -221,6 +223,7 @@ export function UnfoldedPage({
   backTo,
   onReturn,
   onSwap,
+  whenIn,
   soundToggle,
 }: UnfoldedPageProps) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -272,6 +275,11 @@ export function UnfoldedPage({
       words.current &&
       leavePage(words.current, place(to) > place(route) ? 1 : -1, calm ? "still" : pace, top);
   };
+  /** The page asked for while this one was still on its way in. */
+  const next = useRef<DetailRoute | null>(null);
+  useEffect(() => {
+    if (presence === "leaving") next.current = null;
+  }, [presence]);
   const toPage = (e: React.MouseEvent<HTMLAnchorElement>, to: DetailRoute) => {
     // A new tab or window opens the page the browser's own way.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -279,9 +287,14 @@ export function UnfoldedPage({
     if (presence === "leaving") return;
     const key = e.detail === 0;
     swapPoint.current = key ? null : { t: e.timeStamp, x: e.clientX, y: e.clientY };
-    returnY.current = null;
-    leave(to, key ? "key" : "press", true);
-    onSwap(to, window.scrollY);
+    next.current = to;
+    whenIn(() => {
+      if (next.current !== to) return;
+      next.current = null;
+      returnY.current = null;
+      leave(to, key ? "key" : "press", true);
+      onSwap(to, window.scrollY);
+    });
   };
   // Back and Forward between the two cross the same way. A swipe has shown the
   // move already. First of the listeners, while the old words still stand.
@@ -290,6 +303,7 @@ export function UnfoldedPage({
       const to = window.location.pathname;
       if (presence === "leaving" || to === route || !isDetailRoute(to)) return;
       const y: number = window.history.state?.packY ?? 0;
+      next.current = null;
       returnY.current = y;
       if (e.hasUAVisualTransition) leaving.current = null;
       else leave(to, "press", y < 80);
