@@ -1389,6 +1389,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       document.querySelectorAll<HTMLElement>("[data-quiet-focus]").forEach((el) => {
         delete el.dataset.quietFocus;
       });
+      // A card in the hand draws its ring in the scene.
+      if (cardButtons.current.some((el) => el && el === document.activeElement))
+        setKeyFocused(true);
       if (ringShown) noteRing();
       else focusRing.current = null;
       noteHover();

@@ -83,19 +83,27 @@ const WORDS_IN = 150;
 const BODY_AFTER = 45;
 /** It starts while this much of the picture is still over it: that is gone before there is anything to read (px). */
 const PASSING = 10;
-/** How near the picture still comes to `box` on its way from `now` to `end`. */
-const nearest = (box: Edges, now: Edges, end: Edges) => {
+/** How far the art is off the header's loose strokes, `e` of the way there. */
+const bare = (e: number) => clamp((e - 0.46) / 0.36, 0, 1);
+/**
+ * How near the picture still comes to `box` on its way from `now` to `end`.
+ * Its strokes count as solid until they are `loose` (0 to 1, by the share of the way left).
+ */
+const nearest = (box: Edges, now: Edges, end: Edges, loose: (k: number) => number) => {
   let near = Infinity;
-  for (let k = 0; k <= 1; k += 0.1)
+  for (let k = 0; k <= 1; k += 0.1) {
+    const right = lerp(now.right, end.right, k);
+    const bottom = lerp(now.bottom, end.bottom, k);
     near = Math.min(
       near,
       apart(box, {
-        left: lerp(now.left, end.left, k),
-        right: lerp(now.right, end.right, k),
-        top: lerp(now.top, end.top, k),
-        bottom: lerp(now.bottom, end.bottom, k),
+        left: lerp(lerp(now.left, end.left, k), right, LOOSE.left * loose(k)),
+        right,
+        top: lerp(lerp(now.top, end.top, k), bottom, LOOSE.top * loose(k)),
+        bottom,
       }),
     );
+  }
   return near;
 };
 
@@ -443,34 +451,30 @@ export function PagePictureFlight({
     }
     if (f.frame) f.frame.style.opacity = trim < 1 ? "1" : "0";
     // The header's edges are loose strokes: no ink is left between them when it lands.
-    f.scratch?.(clamp((e - 0.46) / 0.36, 0, 1));
+    f.scratch?.(bare(e));
     f.inks.style.opacity = (1 - smoothstep(e, f.scratch ? 0.84 : 0.55, 0.95)).toFixed(3);
     if (f.words) {
       const { root, blocks, from, line } = f.words;
       root.style.opacity = smoothstep(e, 0.36, 0.8).toFixed(3);
-      // What is left of the picture on the screen, and the page's scroll since.
+      // What is left of the picture on the screen, leaning or not (its
+      // outermost corners), and the page's scroll since.
       const px = (quad[2] - quad[0]) / (width * unit);
       const py = (quad[7] - quad[1]) / (height * unit);
-      const r = quad[2] - right * px;
-      const l = lerp(quad[0] + left * px, r, LOOSE.left * open);
-      const b = quad[7] - bottom * py;
-      const t = lerp(quad[1] + top * py, b, LOOSE.top * open);
+      const r = Math.max(quad[2], quad[4]) - right * px;
+      const l = Math.min(quad[0], quad[6]) + left * px;
+      const b = Math.max(quad[5], quad[7]) - bottom * py;
+      const t = Math.min(quad[1], quad[3]) + top * py;
       const scrolled = to.top - from.top;
       if (line) line.style.borderColor = `rgb(173 181 174 / ${smoothstep(e, 0.8, 1).toFixed(3)})`;
       const now = { left: l, right: r, top: t - scrolled, bottom: b - scrolled };
-      const end = {
-        left: lerp(from.left, from.right, LOOSE.left),
-        right: from.right,
-        top: lerp(from.top, from.bottom, LOOSE.top),
-        bottom: from.bottom,
-      };
+      const loose = (k: number) => (f.scratch ? bare(lerp(e, 1, k)) : lerp(open, 1, k));
       const time = performance.now();
       blocks.forEach((block, i) => {
         // Once, when nothing of the picture is to cross it any more, and in the order it reads.
         const before = i
           ? (blocks[Math.min(i, 2) - 1].since ?? Infinity) + (i > 1 ? BODY_AFTER : 0)
           : 0;
-        if (e > 0.4 && time >= before && nearest(block.box, now, end) > -PASSING)
+        if (e > 0.4 && time >= before && nearest(block.box, now, from, loose) > -PASSING)
           block.since ??= time;
         const shown = block.since === null ? 0 : (time - block.since) / WORDS_IN;
         block.el.style.opacity = smoothstep(shown, 0, 1).toFixed(3);

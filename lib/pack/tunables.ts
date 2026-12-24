@@ -548,6 +548,8 @@ export const TIMING = {
   step: 0.285,
   /** The same step where the reverse is kept: the card turns over on its way. */
   stepTurned: 0.36,
+  /** A step that cuts into a turn lays the turning card flat over this, before the two cards meet. */
+  stepLevel: 0.08,
   /** One arrow's turn of a phone's hand: the front card draws aside, goes behind, and the next comes in. */
   fanTurn: 0.42,
   /** A finger letting go of that hand: this long, and this much more per card still to go. */
@@ -638,6 +640,8 @@ export const PAGE_TRIP = {
     drop: 0.36,
     each: 0.012,
     part: 0.3,
+    /** Under its neighbour it slides `by` card widths clear of it first; a key's trip waits `key` for that. */
+    clear: { by: 0.19, over: 0.24, key: 0.07 },
     back: 0.5,
     /** Home, it hands over to its card before the ones that lie over it are there. */
     land: 0.07,

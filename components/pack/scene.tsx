@@ -114,6 +114,7 @@ import { Choreographer, heldCard } from "./choreographer";
 import { CarriedPrint } from "./carried-print";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
+import { usePrintedAnswer } from "./printed-answer";
 import type { ArtLoop } from "./art-loop";
 import { usePackTextures } from "./textures-hook";
 
@@ -1563,12 +1564,27 @@ function SceneContent({
     },
     [dispatch],
   );
-  /** Where a row of the reverse leads, under the pointer; a finger gets more slack. */
-  const rowHref = (i: number, e: ThreeEvent<PointerEvent>): string | null => {
+  /** The linked row of the reverse under the pointer; a finger gets more slack. */
+  const rowUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
     const s = stateRef.current;
     if (s.phase !== "inspecting" || s.index !== i || s.side !== "back" || !e.uv) return null;
     const slack = e.pointerType === "touch" ? 0.02 : 0.012;
-    return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, slack)?.href ?? null;
+    return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, slack);
+  };
+  const answer = usePrintedAnswer(
+    useCallback(
+      (i) => [textures.cards?.backs[i] ?? null, textures.cards?.backsEarlier[i] ?? null],
+      [textures.cards],
+    ),
+    reducedMotion,
+  );
+  /** What a release here follows, in the order it is asked for (see onCardUp). */
+  const printUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
+    if (calendarAt(i, e) || skyUnder(i, e) || detailUnder(i, e) || !e.uv) return null;
+    // A finger's tap only puts away the day that is shown.
+    if (e.pointerType === "touch" && lastPointerCell.current) return null;
+    if (overReverseAction(i, e)) return actionPlates.get(cards[i].id) ?? null;
+    return rowUnder(i, e);
   };
   const setCursor = useCallback(
     (c: string) => {
@@ -2093,12 +2109,21 @@ function SceneContent({
   // pointer does: the focused card takes the hover, at the keys' pace.
   // The card already current when the focus reaches it (the hand after Enter
   // on the pack) changes no state: keyFocused says so.
+  const wasFocused = useRef(false);
   useEffect(() => {
+    const left = wasFocused.current && !keyFocused;
+    wasFocused.current = !!keyFocused;
     if (state.phase !== "hand" || oneCardHand(vp.current)) return;
-    if (state.via !== "keyboard" && !keyFocused) return;
+    if (state.via !== "keyboard" && !keyFocused && !left) return;
+    const pace = reducedMotion ? TIMING.reducedMotion : TIMING.keyboard;
+    if (left) {
+      // It comes down as the focus goes, unless a press on a card took it.
+      if (hovered.current === state.focus && !cardGesture.current) hoverOwner(null, pace);
+      return;
+    }
     // The hand's timeline has just reset every lift, the hovered card's too.
     hovered.current = null;
-    hoverOwner(state.focus, reducedMotion ? TIMING.reducedMotion : TIMING.keyboard);
+    hoverOwner(state.focus, pace);
   }, [state, keyFocused, hoverOwner, reducedMotion]);
   // Once, at the first opening, and never over a key's own highlight.
   const cameFrom = useRef(state.phase);
@@ -2327,6 +2352,8 @@ function SceneContent({
     },
     [rig, invalidate, reducedMotion],
   );
+  // A card that turns or leaves takes no answer with it.
+  useEffect(() => answer(0, null), [state, answer]);
   useLayoutEffect(() => {
     // The pickup timeline already owns lift now. Stop only our previews.
     peekTweens.current.forEach((tween) => tween.kill());
@@ -2345,6 +2372,7 @@ function SceneContent({
       const self = rig.objects.cards[i];
       if (self && e.intersections.some((h) => h.eventObject === self)) return;
       if (preview.current === i) peek(null);
+      answer(i, null);
       rig.cardTilt[i].tx = 0;
       rig.cardTilt[i].ty = 0;
       if (!cardGesture.current) setCursor("");
@@ -2353,7 +2381,7 @@ function SceneContent({
       if (i === GITHUB_INDEX && e.pointerType !== "touch") pointCalendar(null);
       invalidate();
     },
-    [rig, invalidate, setCursor, pointCalendar, peek],
+    [rig, invalidate, setCursor, pointCalendar, peek, answer],
   );
 
   // Leaving the hand phase clears any hover offsets so the choreographer owns the poses.
@@ -2619,6 +2647,7 @@ function SceneContent({
         startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
         if (e.pointerType !== "touch") setCursor("grabbing");
       }
+      answer(i, printUnder(i, e), e.pointerType !== "touch", true);
       if (e.pointerType === "touch") {
         // A finger has no hover: the card leans to it from the touch itself,
         // and holds still under it on the calendar, as it does for a pointer.
@@ -2628,7 +2657,7 @@ function SceneContent({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [startFlipDrag, setCursor, rig, reducedMotion, invalidate],
+    [startFlipDrag, setCursor, rig, reducedMotion, invalidate, answer, textures.cards],
   );
 
   const onCardMove = useCallback(
@@ -2666,6 +2695,9 @@ function SceneContent({
           startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
           if (e.pointerType !== "touch") setCursor("grabbing");
         }
+        // Held only while a release would follow it: not once it is a drag, or slid off.
+        if (cg.g.dragging) answer(i, null);
+        else if (e.uv !== cg.downUv) answer(i, printUnder(i, e), e.pointerType !== "touch", true);
         const fd = flipDrag.current;
         // Until it becomes a turn, a finger moving on the card leans it there.
         if (e.pointerType === "touch" && !cg.g.dragging && interactive(i)) {
@@ -2729,9 +2761,9 @@ function SceneContent({
       const sky = skyUnder(i, e);
       rig.kite.lead = sky;
       pointCalendar(day);
-      const press =
-        day || sky || detailUnder(i, e) || overReverseAction(i, e) || rowHref(i, e) !== null;
-      setCursor(press ? "pointer" : "grab");
+      const print = printUnder(i, e);
+      answer(i, print, true);
+      setCursor(day || sky || detailUnder(i, e) || print ? "pointer" : "grab");
       invalidate();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2746,6 +2778,7 @@ function SceneContent({
       settleCard,
       stepAside,
       startFlipDrag,
+      answer,
     ],
   );
 
@@ -2766,6 +2799,7 @@ function SceneContent({
       }
       const fd = flipDrag.current;
       flipDrag.current = null;
+      answer(i, e.pointerType === "touch" || g.dragging ? null : printUnder(i, e), true);
       if (s.phase === "inspecting" && e.pointerType !== "touch") setCursor("grab");
       if (e.pointerType === "touch") {
         // The finger is gone, and its lean with it: no pointer stays behind.
@@ -2823,7 +2857,7 @@ function SceneContent({
         else if (detailUnder(i, e)) onDetailPress(e.uv?.x);
         else if (overReverseAction(i, e)) activateAction(i);
         else {
-          const href = rowHref(i, e);
+          const href = rowUnder(i, e)?.href;
           if (href) window.open(href, "_blank", "noopener,noreferrer");
           else dispatch({ type: "FLIP" });
         }
@@ -2843,12 +2877,14 @@ function SceneContent({
       onDetailPress,
       textures.cards,
       reducedMotion,
+      answer,
     ],
   );
 
   const onCardCancel = useCallback(
     (i: number) => {
       if (cardGesture.current?.index === i) cardGesture.current = null;
+      answer(i, null);
       const fd = flipDrag.current;
       if (fd) {
         flipDrag.current = null;
@@ -2860,7 +2896,7 @@ function SceneContent({
       rig.cardTilt[i].ty = 0;
       invalidate();
     },
-    [rig, invalidate, settleCard, endPull],
+    [rig, invalidate, settleCard, endPull, answer],
   );
 
   // A cancelled touch (a system gesture took it) ends what that pointer was
@@ -2963,6 +2999,7 @@ function SceneContent({
             onTop={
               (state.phase === "inspecting" || state.phase === "unfolded") && state.index === i
             }
+            focused={!!keyFocused && state.phase === "hand" && state.focus === i}
           />
         ))}
       </group>

@@ -17,6 +17,7 @@ import { CARD, TIMING } from "@/lib/pack/tunables";
 import { WorkMonitor } from "./work-monitor";
 import { PrintedDetail } from "./printed-detail";
 import { CoastKite } from "./coast-kite";
+import { FocusRing } from "./focus-ring";
 import { Kite, kitePrint, kiteShade } from "./kite";
 import { CalendarSlide } from "./calendar-slide";
 import type { CardTextures } from "./textures-hook";
@@ -52,6 +53,8 @@ interface CardMeshProps {
    * stepping in now lays over the one stepping out from the first frame.
    */
   onTop: boolean;
+  /** Its button has the keyboard's focus. */
+  focused: boolean;
 }
 
 /**
@@ -292,6 +295,7 @@ export function CardMesh({
   onPointerCancel,
   onPointerLeave,
   onTop,
+  focused,
 }: CardMeshProps) {
   const poseGroup = useRef<THREE.Group>(null);
   const tiltGroup = useRef<THREE.Group>(null);
@@ -780,6 +784,7 @@ export function CardMesh({
             )}
           </mesh>
           <mesh geometry={body.edge} material={mats.edge} castShadow receiveShadow />
+          {focused && <FocusRing edge={body.edge} />}
         </group>
       </group>
     </group>

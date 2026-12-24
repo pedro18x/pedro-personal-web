@@ -1512,6 +1512,19 @@ export function Choreographer({
         const pace = !step ? TIMING.pickup : alreadyThere ? TIMING.step : TIMING.stepTurned;
         const dur = direct || sameCard ? 0 : sheet ? sheet.at + sheet.duration : d(pace);
         const flipDur = alreadyThere ? 0 : d(TIMING.flip);
+        // A swap that cuts into a turn, or into another swap, finds a card on
+        // edge: it lies down on its nearer side before the two meet, or one
+        // would cut through the other. At rest there is nothing to lay down.
+        const layDown = (i: number) => {
+          const [flip, grab] = [rig.flip[i], rig.grab[i]];
+          const flat = { flip: Math.round(flip.v), grab: Math.round(grab.v / Math.PI) * Math.PI };
+          const off = Math.abs(flip.v - flat.flip) * Math.PI + Math.abs(grab.v - flat.grab);
+          if (!step || oneCardHand(vp) || reducedMotion || off < 0.05) return 0;
+          const lay = { duration: TIMING.stepLevel, ease: EASE.out };
+          timeline.to(flip, { v: flat.flip, ...lay }, 0);
+          timeline.to(grab, { v: flat.grab, ...lay }, 0);
+          return TIMING.stepLevel;
+        };
 
         rig.cards.forEach((c, i) => {
           rig.cardTilt[i].tx = 0;
@@ -1592,11 +1605,12 @@ export function Choreographer({
               // it stands edge-on half way, while the one it replaces is still
               // there to see, and lands turned.
               const stepping = step && !alreadyThere;
+              const laid = layDown(i);
               const turn = {
-                duration: direct ? 0 : stepping ? dur * 0.84 : flipDur,
+                duration: direct ? 0 : stepping ? dur * 0.84 - laid : flipDur,
                 ease: stepping ? "power2.inOut" : EASE.flip,
               };
-              const at = sameCard || stepping ? 0 : dur * 0.1;
+              const at = sameCard || stepping ? laid : dur * 0.1;
               timeline.to(rig.flip[i], { v: target, ...turn }, at);
               timeline.to(rig.grab[i], { v: 0, ...turn }, at);
             }
@@ -1619,6 +1633,7 @@ export function Choreographer({
               : oneCard
                 ? [0, settle]
                 : [settle * 0.62, settle * 0.38];
+            layDown(i);
             timeline.to(rig.flip[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
             timeline.to(rig.grab[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
           }
@@ -1642,15 +1657,33 @@ export function Choreographer({
           trip.title.v = 0;
           const { behind } = front;
           const under = oneCardHand(vp) && from?.phase === "hand" && from.focus !== state.index;
-          const wait = again || state.via === "keyboard" ? 0 : (under ? behind : front).at;
+          // In the wide hand the card to its right lies over it: it slides
+          // clear of that one, still under it, before it comes forward.
+          const lain =
+            !direct &&
+            !again &&
+            !oneCardHand(vp) &&
+            from?.phase === "hand" &&
+            state.index < rig.cards.length - 1;
+          // A key's trip has no wait: this one comes out of its way across.
+          const keyed = state.via === "keyboard";
+          const wait = again
+            ? 0
+            : !keyed
+              ? (under ? behind : front).at
+              : lain
+                ? front.clear.key
+                : 0;
+          const lift = d(front.lift) * (keyed && lain ? 0.5 : 1);
+          const late = keyed && lain ? wait - lift * 0.5 : 0;
           if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
           else {
             if (!again) trip.at.v = trip.cover.v = 0;
-            timeline.to(trip.cover, { v: 1, duration: d(front.lift), ease: "none" }, wait);
+            timeline.to(trip.cover, { v: 1, duration: lift, ease: "none" }, wait);
             timeline.to(
               trip.at,
-              { v: 1, duration: d((under ? behind : front).out), ease: front.ease },
-              wait + d(front.lift) * 0.5,
+              { v: 1, duration: d((under ? behind : front).out) - late, ease: front.ease },
+              wait + lift * 0.5,
             );
           }
           rig.cards.forEach((c, i) => {
@@ -1677,9 +1710,20 @@ export function Choreographer({
                 0,
               );
             } else if (chosen) {
-              const { y, z } = c;
+              const { x, y, z } = c;
+              const { by, over } = front.clear;
               timeline.to(c, { y: y + front.up, duration: d(front.raise), ease: EASE.out }, 0);
-              timeline.to(c, { z: z + front.near, duration: d(0.2), ease: "power1.in" }, 0);
+              if (lain)
+                timeline.to(
+                  c,
+                  { x: x - by * CARD.width * c.s, duration: d(over), ease: EASE.out },
+                  0,
+                );
+              timeline.to(
+                c,
+                { z: z + front.near, duration: d(0.2), ease: "power1.in" },
+                lain ? wait : 0,
+              );
             } else {
               const steps = i - state.index;
               const part = Math.sign(steps) * front.part * CARD.width * c.s;
@@ -1689,8 +1733,7 @@ export function Choreographer({
               timeline.to(c, { x: c.x + part, duration, ease: EASE.out }, 0);
             }
             // Its picture has it from here.
-            if (chosen)
-              timeline.set(rig.opacity[i], { v: 0 }, direct || again ? 0 : wait + d(front.lift));
+            if (chosen) timeline.set(rig.opacity[i], { v: 0 }, direct || again ? 0 : wait + lift);
           });
           break;
         }

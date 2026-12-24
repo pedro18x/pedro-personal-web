@@ -589,8 +589,24 @@ function wrapLines(ctx: CanvasRenderingContext2D, str: string, maxWidth: number)
   return lines;
 }
 
-/** Where a reverse's printed action lies, as fractions of the card (x right, y down from the top-left). */
-export const actionPlates = new Map<string, { x: number; y: number; w: number; h: number }>();
+/** Something printed on a reverse that is pressed: where it lies, as fractions of the card (x right, y down from the top-left). */
+export interface PrintedAction {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  /** All that its answer reaches: x, y, w, h in design px. */
+  patch: [number, number, number, number];
+  /** Prints the answer over the print at rest: the arrow gone `slide` design px, ink and paper changed over while `held`. */
+  answer: (ctx: CanvasRenderingContext2D, slide: number, held: boolean) => void;
+}
+/** Each reverse's printed action, by card. */
+export const actionPlates = new Map<string, PrintedAction>();
+/** Design px across the card. */
+export const PRINT_WIDTH = DW;
+/** An arrow's place `slide` px along the way it points. */
+const along = (arrow: string, slide: number): [number, number] =>
+  arrow === "↗" ? [slide * Math.SQRT1_2, -slide * Math.SQRT1_2] : [slide, 0];
 
 /**
  * Each reverse's title, by card: where its baseline starts (design px) and how
@@ -601,12 +617,8 @@ export const headings = new Map<
   { x: number; y: number; size: number; spacing: number; weight: number }
 >();
 
-/** A row that is a link: where it lies, as fractions of the card, and where it goes. */
-export interface RowLink {
-  x: number;
-  y: number;
-  w: number;
-  h: number;
+/** A row that is a link, and where it goes. */
+export interface RowLink extends PrintedAction {
   href: string;
 }
 /** Filled in by drawCardBack, by card. */
@@ -709,13 +721,32 @@ export function drawBackScene(
   ctx.strokeStyle = INK;
   ctx.lineWidth = 1.4;
   ctx.stroke();
-  text(ctx, label, x + 15, middle, { font, color: INK, baseline: "middle" });
-  text(ctx, kind === "external" ? "↗" : "→", x + 21 + words, middle, {
-    font: sans(fonts, size - 2),
-    color: INK,
-    baseline: "middle",
+  const arrow = kind === "external" ? "↗" : "→";
+  const print = (on: CanvasRenderingContext2D, color: string, slide = 0) => {
+    const [dx, dy] = along(arrow, slide);
+    text(on, label, x + 15, middle, { font, color, baseline: "middle" });
+    text(on, arrow, x + 21 + words + dx, middle + dy, {
+      font: sans(fonts, size - 2),
+      color,
+      baseline: "middle",
+    });
+  };
+  print(ctx, INK);
+  actionPlates.set(card.id, {
+    x: x / DW,
+    y: y / DH,
+    w: w / DW,
+    h: h / DH,
+    patch: [x - 2, y - 2, w + 4, h + 4],
+    answer: (on, slide, held) => {
+      // Inside the ink line, which stays as it is; held, up to it.
+      const inside = held ? 0 : 2;
+      on.fillStyle = held ? INK : PAPER;
+      rrect(on, x + inside, y + inside, w - 2 * inside, h - 2 * inside, 8 - inside);
+      on.fill();
+      print(on, held ? PAPER : INK, slide);
+    },
   });
-  actionPlates.set(card.id, { x: x / DW, y: y / DH, w: w / DW, h: h / DH });
 }
 
 /**
@@ -835,11 +866,14 @@ function drawRows(
   const links: RowLink[] = [];
   for (const row of rows) {
     const rowTop = y;
-    let w = text(ctx, row.title, x0, y + 2, {
-      font: sans(fonts, type.title, 500),
-      color: INK,
-      baseline: "top",
-    });
+    const name = (on: CanvasRenderingContext2D, color: string) =>
+      text(on, row.title, x0, rowTop + 2, {
+        font: sans(fonts, type.title, 500),
+        color,
+        baseline: "top",
+      });
+    const words = name(ctx, INK);
+    let w = words;
     text(ctx, row.note, x1, y + 5, {
       font: mono(fonts, type.note, 500),
       color: LABEL,
@@ -848,19 +882,22 @@ function drawRows(
       spacing: type.spacing,
       upper: true,
     });
+    const arrow = (on: CanvasRenderingContext2D, color: string, slide = 0) => {
+      const [dx, dy] = along("↗", slide);
+      return text(on, "↗", x0 + words + 5 + dx, rowTop + 4 + dy, {
+        font: sans(fonts, 15),
+        color,
+        baseline: "top",
+      });
+    };
     if (row.href) {
       ctx.fillStyle = "rgba(39,42,41,0.45)";
       ctx.fillRect(x0, y + type.title + 5, w, 1);
-      w +=
-        5 +
-        text(ctx, "↗", x0 + w + 5, y + 4, {
-          font: sans(fonts, 15),
-          color: LABEL,
-          baseline: "top",
-        });
+      w += 5 + arrow(ctx, LABEL);
       y += 2;
     }
     y += type.titleLead;
+    const named = w;
     // A line that only just does not fit is set a little smaller, not in two.
     const inner = x1 - x0;
     const over = row.text
@@ -872,7 +909,22 @@ function drawRows(
       y += type.lead;
     }
     if (row.href)
-      links.push({ x: x0 / DW, y: rowTop / DH, w: w / DW, h: (y - rowTop) / DH, href: row.href });
+      links.push({
+        x: x0 / DW,
+        y: rowTop / DH,
+        w: w / DW,
+        h: (y - rowTop) / DH,
+        href: row.href,
+        patch: [x0 - 6, rowTop - 4, named + 14, type.title + 12],
+        answer: (on, slide, held) => {
+          on.fillStyle = held ? INK : PAPER;
+          if (held) rrect(on, x0 - 5, rowTop - 3, named + 12, type.title + 9, 4);
+          else rrect(on, x0 + words + 3, rowTop - 2, named - words + 2, type.title + 4, 0);
+          on.fill();
+          if (held) name(on, PAPER);
+          arrow(on, held ? PAPER : LABEL, slide);
+        },
+      });
     y += row.text ? type.gap : 8;
   }
   rowLinks.set(cardId, links);
