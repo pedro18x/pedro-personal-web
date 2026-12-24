@@ -3169,7 +3169,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             // A second click where Back just disappeared should keep focus on the list trigger.
             if (listLeaving && event.target === event.currentTarget) event.preventDefault();
           }}
-          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-end transition-[opacity,visibility] duration-150${state.phase === "opening" ? " max-[600px]:invisible max-[600px]:opacity-0" : ""}`}
+          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-end transition-[opacity,visibility] duration-150${state.phase === "opening" || state.phase === "tearing" || sealing ? " max-[600px]:invisible max-[600px]:opacity-0" : ""}`}
         >
           <div className="pack-tools pointer-events-auto">
             {listOpen && state.phase !== "fallback" && (
