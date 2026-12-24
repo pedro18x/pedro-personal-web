@@ -120,6 +120,7 @@ import { CarriedPrint } from "./carried-print";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
 import { usePrintedAnswer } from "./printed-answer";
+import { useEarlyPick } from "./use-early-pick";
 import type { ArtLoop } from "./art-loop";
 import { usePackTextures } from "./textures-hook";
 
@@ -147,6 +148,8 @@ export interface SceneProps {
   artPaused: boolean;
   /** The text collection covers the scene without changing its phase. */
   covered: boolean;
+  /** The list is still handing the cards back: the hand takes no pointer yet. */
+  shut: boolean;
   /** A page lies over the scene, and has settled there: nothing under it moves. */
   underPage: boolean;
   /** The calendar day currently shown (owned by the HTML layer). Weeks are columns of the shown range. */
@@ -1126,6 +1129,7 @@ function SceneContent({
   rig,
   reducedMotion,
   covered,
+  shut,
   underPage,
   artPaused,
   github,
@@ -2320,6 +2324,27 @@ function SceneContent({
     },
     [rig],
   );
+  useEarlyPick(rig, state, shut, {
+    raise: (i) => {
+      gsap.to(rig.lift[i], {
+        v: HAND.hoverLift,
+        duration: reducedMotion ? 0 : TIMING.hover,
+        ease: EASE.hover,
+        overwrite: true,
+        onUpdate: invalidate,
+      });
+    },
+    lower,
+    pick: (i) => {
+      pickRaised(i);
+      dispatch({ type: "PICK", index: i, side: pickSide(oneCardHand(vp.current)) });
+    },
+    point: (i) => {
+      if (reducedMotion || oneCardHand(vp.current)) return;
+      setCursor("pointer");
+      hoverOwner(i);
+    },
+  });
   const onHandDown = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand" || heldByOther(e)) return;
