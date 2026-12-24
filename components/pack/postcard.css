@@ -1,6 +1,11 @@
 /* The inks as the lit card shows them (inksUnderLight in lib/pack/page-picture.ts),
    so the kite is one print wherever it is flown. The "-lit" pictures and gulls
    are the same drawings put through it. */
+/* A stroke begun above the sheet must not pull the page into a refresh: the
+   drawing would be lost. */
+html:has(.flight-table) {
+  overscroll-behavior-y: none;
+}
 .flight-table {
   --ink: #5f1262;
   --bow: #5b105b;
