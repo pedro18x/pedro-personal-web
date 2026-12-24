@@ -149,6 +149,11 @@ const BAR_FIRST = `try{
   }
 }catch(e){}`;
 
+/** The visitor's sound choice (lib/pack/sound.ts), before the first paint: the bar shows it. */
+const SOUND_OFF = `try{
+  if(localStorage.getItem("pack-sound")==="off")document.documentElement.setAttribute("data-muted","");
+}catch(e){}`;
+
 /**
  * The first screen comes first. The projects' pictures (600 KB of them on a
  * phone) are lazy, but a phone's browser counts them as near and fetches them
@@ -212,6 +217,7 @@ export default function RootLayout({
       suppressHydrationWarning
     >
       <head>
+        <script dangerouslySetInnerHTML={{ __html: SOUND_OFF }} />
         <script dangerouslySetInnerHTML={{ __html: BAR_FIRST }} />
       </head>
       <body className="text-base leading-[1.6]">

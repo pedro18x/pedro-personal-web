@@ -1913,8 +1913,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     opacity 160ms var(--ease-strong),
     transform 220ms var(--ease-strong);
 }
-.pack-sound[data-on="0"] .pack-sound-waves,
-.pack-sound[data-on="1"] .pack-sound-off {
+html[data-muted] .pack-sound .pack-sound-waves,
+html:not([data-muted]) .pack-sound .pack-sound-off {
   opacity: 0;
   transform: scale(0.7);
 }

@@ -2,6 +2,8 @@
 /**
  * The sound toggle: a speaker, its waves drawn while sound is on and a
  * stroke across it while off; the two cross-fade (see .pack-sound in the CSS).
+ * Which one shows is html[data-muted], known before the first paint: a page
+ * loaded with the sound off never shows it on.
  */
 /** The sound switch: the same on the stage, the pages and the list. */
 export function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
@@ -13,7 +15,6 @@ export function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => voi
       aria-pressed={on}
       // -mr: the 44 px target's icon lines up with the column's edge, like the mark.
       className="pack-sound pointer-events-auto press -mr-[13px] flex min-h-[44px] min-w-[44px] items-center justify-center text-[#6a6e69]"
-      data-on={on ? "1" : "0"}
       onClick={onToggle}
     >
       <SoundIcon />

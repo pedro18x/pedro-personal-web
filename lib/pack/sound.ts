@@ -279,6 +279,8 @@ export function soundEnabled(): boolean {
 
 /** The toggle: on plays its own confirmation; off lets the "off" cue finish first. */
 export function setSoundEnabled(on: boolean): void {
+  // What the speaker in the bar shows (see SOUND_OFF in app/layout.tsx).
+  document.documentElement.toggleAttribute("data-muted", !on);
   const p = soundPlayer();
   if (!p) return;
   try {

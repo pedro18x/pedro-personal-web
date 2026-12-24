@@ -121,22 +121,37 @@ const loadUnfoldedPage = (tries = 3): Promise<UnfoldedPageComponent> =>
       );
     },
   );
-const LazyUnfoldedPage = dynamic(() => loadUnfoldedPage(), { ssr: true });
+type PageProps = ComponentProps<UnfoldedPageComponent>;
+/** The page as the server drew it. It says so once React has taken it over. */
+const LazyUnfoldedPage = dynamic(
+  () =>
+    loadUnfoldedPage().then(
+      (Page) =>
+        function ServedPage({ onAlive, ...props }: PageProps & { onAlive: () => void }) {
+          useLayoutEffect(onAlive, [onAlive]);
+          return <Page {...props} />;
+        },
+    ),
+  { ssr: true },
+);
 /**
- * Memoized: on /work and /contact the server's HTML of the page stays on
- * screen until this code arrives, but only while nothing re-renders it. The
- * stage re-renders as it mounts (WebGL, media queries), and new handlers then
- * made React drop that HTML for the empty fallback until the code landed:
- * 23 s of a blank page over 3G. Its props are kept stable (see the stage).
+ * On /work and /contact the server's HTML of the page stays on screen until
+ * this code arrives, but only while nothing about it changes: new props before
+ * that made React drop the HTML and build the page again, 23 s of a blank page
+ * over 3G, and with the sound switched off (known only in the browser) on
+ * every visit. So until the page is alive it stays the very element it was
+ * served as, and is memoized with stable props after (see the stage).
  */
-const UnfoldedPage = memo(function UnfoldedPage(props: ComponentProps<UnfoldedPageComponent>) {
+const UnfoldedPage = memo(function UnfoldedPage(props: PageProps) {
   // Out of a card, with its code already here, the page is drawn directly: the
   // lazy one waits out React's 300 ms Suspense reveal (see loadScene). The
   // server's HTML is always the lazy one's, so hydration finds the same.
-  const [Page] = useState(() =>
-    typeof window === "undefined" || !unfoldedPage ? LazyUnfoldedPage : unfoldedPage,
-  );
-  return <Page {...props} />;
+  const [Page] = useState(() => (typeof window === "undefined" ? null : unfoldedPage));
+  const [alive, setAlive] = useState(false);
+  const onAlive = useCallback(() => setAlive(true), []);
+  const [served] = useState(<LazyUnfoldedPage {...props} onAlive={onAlive} />);
+  if (Page) return <Page {...props} />;
+  return alive ? <LazyUnfoldedPage {...props} onAlive={onAlive} /> : served;
 });
 
 const loadPostcard = () => import("./postcard").then((m) => m.Postcard);
