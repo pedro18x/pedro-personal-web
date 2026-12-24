@@ -601,8 +601,11 @@ export function liftAlong(rz: number, v: number): { x: number; y: number } {
   return { x: -Math.sin(rz) * v, y: Math.cos(rz) * v };
 }
 
-/** The lifted, centred card in inspection. */
-export function inspectPose(vp: Viewport): Pose {
+/**
+ * The lifted, centred card in inspection. Drawn on (`drawn`) with its words
+ * beside it, it has the whole height: the drawing covers the status line.
+ */
+export function inspectPose(vp: Viewport, drawn = false): Pose {
   const m = metrics(vp);
   const z = 2.5;
   const depth = (CAMERA.distance - z) / CAMERA.distance;
@@ -617,13 +620,18 @@ export function inspectPose(vp: Viewport): Pose {
   // rows of controls: it is the one thing on the screen.
   const short = wordsBeside(vp);
   const phone = phoneSpace(vp);
-  const top = short ? 58 : m.mobile ? phone.top : 92;
+  const whole = drawn && short;
+  const top = whole ? 14 : short ? 58 : m.mobile ? phone.top : 92;
   const row = vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 68 : 80;
-  const bottom = short ? row : m.mobile ? phone.inspectHud + phone.gap : 144;
+  const bottom = whole ? 14 : short ? row : m.mobile ? phone.inspectHud + phone.gap : 144;
   const available = Math.max(80, vp.height - top - bottom);
   // Set phone width at the actual camera depth. Keep the same stock on
   // both sides and leave room for the kite to fly off its right edge.
-  const desired = m.mobile ? (0.86 * vp.width * CARD.height) / CARD.width : m.inspectCardPx / depth;
+  const desired = whole
+    ? ((vp.width * 0.5 - 32) * CARD.height) / CARD.width
+    : m.mobile
+      ? (0.86 * vp.width * CARD.height) / CARD.width
+      : m.inspectCardPx / depth;
   const constrained = desired > available;
   const height = Math.min(desired, available) * depth;
   const s = (height * m.wpp) / CARD.height;

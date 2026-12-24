@@ -421,7 +421,7 @@ export function CardMesh({
   const veilMat = useMemo(() => {
     const m = Object.assign(mats.back.clone(), { transparent: true, depthWrite: false });
     finishFace(m, index, true);
-    if (!card.detailRoute) return m;
+    if (!card.detailRoute && card.id !== "interests") return m;
     // The picture under the writing leaves for the page by itself, so the
     // paper can be clean there while the writing is still going, or back.
     const finish = m.onBeforeCompile;
@@ -438,7 +438,7 @@ export function CardMesh({
     };
     m.customProgramCacheKey = () => "card-face-sharp-picture";
     return m;
-  }, [mats, index, card.detailRoute, pictureVeil, titleVeil]);
+  }, [mats, index, card.id, card.detailRoute, pictureVeil, titleVeil]);
   const veil = useRef<THREE.Mesh>(null);
   useEffect(() => () => veilMat.dispose(), [veilMat]);
   /** The same clean paper for what moves in the print: one program with the veil. */
@@ -649,10 +649,15 @@ export function CardMesh({
     const trip = rig.picture;
     const away = trip.index === index && trip.print !== "ink" ? +(trip.print === "gone") : a;
     const print = textures.backs[index].userData.print as HTMLCanvasElement | undefined;
-    pictureVeil.value.set(
-      away * o,
-      print ? (CARD.width * print.height) / print.width / CARD.height : 0,
-    );
+    // A hair of the print would show along the edges of the drawing over it
+    // (.flight-shore in postcard.css, which begins 14% down).
+    const under = card.id === "interests" && rig.kite.covered;
+    if (under) pictureVeil.value.set(o, 0.86);
+    else
+      pictureVeil.value.set(
+        away * o,
+        print ? (CARD.width * print.height) / print.width / CARD.height : 0,
+      );
     // What moves in the picture goes with the picture.
     const ink = inkLayer.current?.children[0] as THREE.Mesh<never, THREE.Material> | undefined;
     if (ink) ink.material.opacity = (1 - away) * o;
@@ -662,7 +667,7 @@ export function CardMesh({
       const foot = 1 - (line.y + line.size * 0.3) / 704;
       titleVeil.value.set(o, foot, foot + (line.size * 1.3) / 704);
     } else titleVeil.value.x = 0;
-    const shown = Math.max(a, away, titleVeil.value.x) > 0.001;
+    const shown = under || Math.max(a, away, titleVeil.value.x) > 0.001;
     if (vm && (vm.visible !== shown || veilMat.opacity !== a * o)) {
       vm.visible = shown;
       veilMat.opacity = a * o;

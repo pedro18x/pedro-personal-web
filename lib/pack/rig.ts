@@ -222,6 +222,12 @@ export interface Rig {
       reveal: (print?: HTMLCanvasElement) => void;
       close: (done: () => void) => void;
     } | null;
+    /** The drawing covers the card's print whole: the print under it is clean paper. */
+    covered: boolean;
+    /** The card is as large as a drawing has it (inspectPose), or on its way there. */
+    drawn: boolean;
+    /** Takes the open card there, or back. */
+    grow: ((drawn: boolean, seconds: number, ease?: (t: number) => number) => void) | null;
   };
   /** The open card was let go by a finger that pulled it down, still moving at `v` (cm/s, up the scene). */
   pulled: { v: number } | null;
@@ -314,7 +320,15 @@ export function createRig(count: number): Rig {
     hold: hold(),
     flex: Array.from({ length: count }, () => flex()),
     bend: Array.from({ length: count }, () => bend()),
-    kite: { lead: null, flight: null, wake: null, paper: null },
+    kite: {
+      lead: null,
+      flight: null,
+      wake: null,
+      paper: null,
+      covered: false,
+      drawn: false,
+      grow: null,
+    },
     pulled: null,
     lift: Array.from({ length: count }, () => ({ v: 0 })),
     opacity: Array.from({ length: count }, () => ({ v: 1 })),

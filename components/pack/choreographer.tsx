@@ -4,7 +4,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useCoastHold } from "./use-coast-hold";
 import { useCoastWind } from "./use-coast-wind";
-import { useEffect, useRef, type Dispatch } from "react";
+import { useEffect, useLayoutEffect, useRef, type Dispatch } from "react";
 import * as THREE from "three";
 import {
   gatherPose,
@@ -167,8 +167,12 @@ function asSeen(
 }
 
 /** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
-export function heldCard(vp: Viewport, state: Extract<PackState, { phase: "inspecting" }>) {
-  const target = inspectPose(vp);
+export function heldCard(
+  vp: Viewport,
+  state: Extract<PackState, { phase: "inspecting" }>,
+  drawn = false,
+) {
+  const target = inspectPose(vp, drawn);
   if (isMobile(vp) && state.side === "back" && cards[state.index].id === "interests") {
     target.x -= CARD.width * target.s * 0.018;
   }
@@ -2059,6 +2063,27 @@ export function Choreographer({
     };
   }, [state, rig, dispatch, invalidate, reducedMotion, willArrive, onBeat, grip, get]);
 
+  // The card under the drawing sheet, which follows it every frame (scene.tsx).
+  useLayoutEffect(() => {
+    if (state.phase !== "inspecting") return;
+    const card = rig.cards[state.index];
+    rig.kite.grow = (drawn, duration, ease) => {
+      if (rig.kite.drawn === drawn) return;
+      rig.kite.drawn = drawn;
+      const { x, y, s } = heldCard(vpRef.current, state, drawn);
+      if (Math.abs(card.s - s) < 1e-4) return;
+      gsap.to(card, {
+        ...{ x, y, s, ease, overwrite: "auto" },
+        duration: reducedMotion ? 0 : duration,
+        onUpdate: invalidate,
+      });
+      invalidate();
+    };
+    return () => {
+      rig.kite.grow = null;
+    };
+  }, [state, rig, invalidate, reducedMotion]);
+
   // Resize: re-lay out the current phase instantly.
   const laidOut = useRef(false);
   useEffect(() => {
@@ -2114,7 +2139,9 @@ export function Choreographer({
       case "inspecting":
         rig.cards.forEach((c, i) => {
           if (i !== state.index) rig.opacity[i].v = oneCardHand(vp) ? 0 : HAND.aside;
-          set(c, i === state.index ? heldCard(vp, state) : recededPose(vp, i, state.index));
+          if (i !== state.index) return set(c, recededPose(vp, i, state.index));
+          gsap.killTweensOf(c);
+          set(c, heldCard(vp, state, rig.kite.drawn));
         });
         break;
     }

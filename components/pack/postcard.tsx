@@ -17,7 +17,7 @@ import {
 } from "@/lib/pack/flight";
 import { giveFocus } from "@/lib/give-focus";
 import type { Rig } from "@/lib/pack/rig";
-import { Sky, movePrint, rest } from "./sky";
+import { Sky, glide, movePrint, rest } from "./sky";
 import type { KiteRow } from "./kite-link";
 import { openKiteRow } from "./kite-row";
 import "./postcard.css";
@@ -158,7 +158,9 @@ export function Postcard({ inline }: { inline?: Inline }) {
         focusPaper();
         onMove?.(true);
         const { flight } = rig.kite;
-        if (flight) stop = movePrint(surface, printFlight(onCard.drawing.flat()), flight, seat);
+        const lines = printFlight(onCard.drawing.flat());
+        if (flight) stop = movePrint(surface, lines, flight, seat, undefined, () => cover(true));
+        rig.kite.grow?.(true, 0.6, glide);
         requestAnimationFrame(() => {
           sheet.over = false;
           rig.kite.wake?.();
@@ -171,6 +173,8 @@ export function Postcard({ inline }: { inline?: Inline }) {
         surface.dataset.closing = "true";
         onMove?.(false);
         stop?.();
+        cover(false);
+        rig.kite.grow?.(false, 0.44, glide);
         const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
         // The card's own kite is up before the paper goes.
         const leave = () => {
@@ -188,6 +192,10 @@ export function Postcard({ inline }: { inline?: Inline }) {
       },
     };
     const seat = () => sheet.seat;
+    const cover = (covered: boolean) => {
+      rig.kite.covered = covered;
+      rig.kite.wake?.();
+    };
     let gone = false;
     const sail = new Image();
     sail.src = "/backs/kite-lit.webp";
@@ -202,6 +210,9 @@ export function Postcard({ inline }: { inline?: Inline }) {
     return () => {
       gone = true;
       stop?.();
+      cover(false);
+      rig.kite.grow?.(false, 0);
+      rig.kite.drawn = false;
       rig.kite.paper = null;
       delete surface.dataset.ready;
     };

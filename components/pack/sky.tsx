@@ -279,7 +279,7 @@ const soft = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 /** Off at once from rest, and a long settle. */
-const glide = (v: number) => {
+export const glide = (v: number) => {
   const t = clamp(v, 0, 1);
   return 1 - (1 - t) ** 3 * (1 + 3 * t);
 };
@@ -329,7 +329,10 @@ export function movePrint(
   lines: Flight,
   kite: Kite,
   seat: () => Seat,
+  /** Given, the kite goes back to the card, and this is called once it is there. */
   onReturn?: () => void,
+  /** The sheet lies open over the whole card. */
+  onOpen?: () => void,
 ) {
   const svg = surface.querySelector("svg")!;
   const line = svg.querySelector<SVGPathElement>("[data-string]")!;
@@ -342,6 +345,7 @@ export function movePrint(
     rest(svg, lines);
     if (motion.matches) {
       look(surface, { close: 0, open: 1 });
+      onOpen?.();
       return;
     }
   }
@@ -415,6 +419,7 @@ export function movePrint(
     tail(0);
     delete svg.dataset.lifting;
     rest(svg, lines);
+    onOpen?.();
   }
   svg.dataset.lifting = "";
   if (!onReturn) {

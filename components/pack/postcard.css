@@ -256,16 +256,20 @@ html:has(.flight-table) {
 .flight-card .flight-print::before {
   content: "";
   position: absolute;
-  inset: 14% 0 0;
+  inset: 11.5% 0 0;
   background: linear-gradient(#f7f8f3 0%, #f8f8f3 39%);
-  border-radius: 0 0 4.76% 4.76% / 0 0 4% 4%;
+  border-radius: 0 0 4.76% 4.76% / 0 0 3.89% 3.89%;
 }
 .flight-card .flight-print::before,
 .flight-card .flight-print::after {
   --edge: calc(43% + var(--open, 0) * 58%);
+  /* The card's own edge runs into it with no step, between its head and its words. */
+  --top: linear-gradient(transparent, #000 2.8%);
 }
 .flight-card .flight-print::before {
-  mask-image: linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
+  mask-image:
+    var(--top), linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
+  mask-composite: intersect;
 }
 /* The card's print, cut to the card. Up close it lies on its own place there. */
 .flight-shore {
@@ -289,10 +293,10 @@ html:has(.flight-table) {
   content: "";
   position: absolute;
   pointer-events: none;
-  inset: 14% 0 0;
+  inset: 11.5% 0 0;
   border-inline: max(1px, 0.43cqw) solid #1a29200f;
   mask-image:
-    linear-gradient(black, black 55%, transparent 79%),
+    var(--top), linear-gradient(black, black 55%, transparent 79%),
     linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
   mask-composite: intersect;
 }
