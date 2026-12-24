@@ -511,7 +511,7 @@ html[data-pack-deal="hand"] .dealt-hand {
 @media (max-width: 599px) {
   .dealt-hand {
     --top: 70px;
-    --foot: 142px;
+    --foot: 152px;
     --share: 82vw;
   }
   .dealt-one {
@@ -525,7 +525,7 @@ html[data-pack-deal="hand"] .dealt-hand {
 @media (max-width: 599px) and (max-height: 600px) {
   .dealt-hand {
     --top: 62px;
-    --foot: 126px;
+    --foot: 136px;
   }
   .dealt-one {
     --head: 62px;
@@ -540,12 +540,12 @@ html[data-pack-deal="hand"] .dealt-hand {
 /* The hand's links stand in two lines (NARROW_PHONE in lib/pack/layout.ts). */
 @media (max-width: 319px) {
   .dealt-hand {
-    --foot: 168px;
+    --foot: 178px;
   }
 }
 @media (max-width: 319px) and (max-height: 600px) {
   .dealt-hand {
-    --foot: 152px;
+    --foot: 162px;
   }
 }
 /* WORDS_BESIDE_QUERY in lib/pack/tunables.ts. */

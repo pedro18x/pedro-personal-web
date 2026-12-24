@@ -90,7 +90,7 @@ const deg = (d: number): number => (d * Math.PI) / 180;
  * pills; the hint over the pills), measured from the page. The hand
  * keeps a wider gap: the fan's feet hang a little under the focused card.
  */
-const PHONE = { top: 70, handHud: 120, inspectHud: 116, gap: 14, handGap: 22 };
+const PHONE = { top: 70, handHud: 120, inspectHud: 116, gap: 14, handGap: 32 };
 /**
  * A small phone (an iPhone SE in Safari shows 375 x 553): both rows stand
  * closer together and nearer the edge, and the cards take what that frees.
