@@ -136,6 +136,20 @@ const PAGE_TURN = `(function(){
 })()`;
 
 /**
+ * The page before this one was ours: its bar and this one's are to be matched
+ * in the first frame, so that frame waits until this one's has been read (a few
+ * milliseconds; a first visit waits for nothing).
+ */
+const BAR_FIRST = `try{
+  if(sessionStorage.getItem("page-turn")){
+    var bar=document.createElement("link");
+    bar.rel="expect";bar.href="#page-bar";bar.setAttribute("blocking","render");
+    document.head.appendChild(bar);
+    addEventListener("pagereveal",function(){bar.remove()},{once:true});
+  }
+}catch(e){}`;
+
+/**
  * The first screen comes first. The projects' pictures (600 KB of them on a
  * phone) are lazy, but a phone's browser counts them as near and fetches them
  * beside the header's. data-arriving keeps them out until the page has loaded
@@ -197,6 +211,9 @@ export default function RootLayout({
       className={cn("font-sans", GeistSans.variable, GeistMono.variable)}
       suppressHydrationWarning
     >
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: BAR_FIRST }} />
+      </head>
       <body className="text-base leading-[1.6]">
         <noscript>
           <style dangerouslySetInnerHTML={{ __html: NO_SCRIPT_CSS }} />

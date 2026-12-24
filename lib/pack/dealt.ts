@@ -15,7 +15,9 @@ export const DEALT_JS =
   `try{(function(){var d=document.documentElement.dataset,q=location.search,` +
   `c=/[?&]card=(${cards.map((card) => card.id).join("|")})(&|$)/.exec(q),k=/[?&]return=kite/.test(q);` +
   `if(!c&&!k&&sessionStorage.getItem("pack-opened")!=="1")return;` +
-  `d.packSkip=d.packOut="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand"})()}catch(e){}`;
+  `d.packSkip=d.packOut="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand";` +
+  `if(d.packDeal==="hand")document.documentElement.style.setProperty("--front",sessionStorage.getItem("pack-front")||2)` +
+  `})()}catch(e){}`;
 
 /**
  * They come up whole: once every one that shows is decoded, or 6 s after at
@@ -62,8 +64,26 @@ export function writeSessionOpened(): void {
 export function forgetSessionOpened(): void {
   try {
     sessionStorage.removeItem("pack-opened");
+    sessionStorage.removeItem("pack-front");
   } catch {}
 }
+
+/** The card in front of a one-card hand, for a page loaded again: the middle one if none is known. */
+export function readFront(): number {
+  try {
+    return Number(sessionStorage.getItem("pack-front") ?? 2);
+  } catch {
+    return 2;
+  }
+}
+export function writeFront(index: number): void {
+  try {
+    sessionStorage.setItem("pack-front", `${index}`);
+  } catch {}
+}
+/** And for the pictures that stand in for the hand (`--front` in globals.css). */
+export const placeFront = () =>
+  document.documentElement.style.setProperty("--front", `${readFront()}`);
 
 /** How they come up (`dealt-in` in globals.css), and the scene goes on with it. */
 export const DEALT_EASE = [0.16, 1, 0.3, 1] as const;

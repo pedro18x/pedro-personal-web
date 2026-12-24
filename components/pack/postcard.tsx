@@ -364,7 +364,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
 
   return (
     <main className="postcard">
-      <header className="page-bar">
+      <header id="page-bar" className="page-bar">
         <span className="pack-tools">
           <Link
             className="plain press pack-tool"

@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type MouseEvent } from "react";
-import { readSessionOpened } from "@/lib/pack/dealt";
+import { placeFront, readSessionOpened } from "@/lib/pack/dealt";
 import { requestCards, requestFirstImages } from "@/lib/pack/first-images";
 import { packPose, worldPerPx } from "@/lib/pack/layout";
 import { PACK } from "@/lib/pack/tunables";
@@ -173,8 +173,10 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   const card = /[?&]card=(\w+)/.exec(href);
   const opened = readSessionOpened();
   if (card) root.packDeal = card[1];
-  else if (href === "/" && opened) root.packDeal = "hand";
-  else delete root.packDeal;
+  else if (href === "/" && opened) {
+    root.packDeal = "hand";
+    placeFront();
+  } else delete root.packDeal;
   const page = e.currentTarget.closest("main");
   if (!page) return;
   const copy = page.cloneNode(true) as HTMLElement;

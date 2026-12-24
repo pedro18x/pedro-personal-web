@@ -80,7 +80,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   }
   return (
     <main className="sunset">
-      <header className="page-bar">
+      <header id="page-bar" className="page-bar">
         <span className="pack-tools">
           <PageLinks />
           <SoundToggle

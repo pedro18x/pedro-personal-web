@@ -473,6 +473,10 @@ html[data-pack-deal="hand"] .dealt-hand {
   display: block;
 }
 .dealt-hand {
+  /* Places from the middle card; from the front one where the hand shows one (below). */
+  --n: calc(var(--i) - 2);
+  --away: max(var(--n), -1 * var(--n));
+  --side: clamp(-1, var(--n), 1);
   --hand: min(
     45svh,
     max(100vw / 5.2 * var(--ratio), min(17.47vw + 11.27svh, 100vw / 4.5 * var(--ratio)))
@@ -494,13 +498,21 @@ html[data-pack-deal="hand"] .dealt-hand {
 }
 @media (max-width: 599px), (max-aspect-ratio: 5/6) {
   .dealt-hand {
+    --n: calc(var(--i) - var(--front, 2));
     --top: 92px;
     --foot: 176px;
     --share: 58vw;
     --room: calc(100svh - var(--top) - var(--foot));
     --hand: max(96px, min(var(--share) * var(--ratio), var(--room)));
     --spare: max(0px, var(--room) - var(--hand));
-    --lean: calc(var(--side) * (13deg * min(var(--away), 1) + 10deg * max(var(--away) - 1, 0)));
+    /* FAN.lean in lib/pack/layout.ts. */
+    --lean: calc(
+      var(--side) *
+        (
+          13deg * min(var(--away), 1) + 10deg * clamp(0, var(--away) - 1, 1) + 5deg *
+            clamp(0, var(--away) - 2, 1)
+        )
+    );
     /* Each place is 0.9 further from a camera at 34, and looks that much smaller. */
     --near: calc(34 / (34 + 0.9 * var(--away)));
     --reach: calc(var(--hand) * 0.5);
@@ -1388,24 +1400,96 @@ html:not([data-pack-still]) .pack-poster-shade {
   navigation: auto;
 }
 /* The bar is a picture of its own on every page: it stays where it is and only
-   what differs in it changes. One bar at a time may carry that name, or the
-   browser drops the whole move. */
+   what differs in it changes. So is each word in it: beside a sound button they
+   stand further left, and they slide there. One bar at a time may carry the
+   names, or the browser drops the whole move. */
 .page-bar,
 .pack-status {
-  view-transition-name: page-bar;
+  --bar: page-bar;
+  --bar-back: bar-back;
+  --bar-work: bar-work;
+  --bar-write: bar-write;
+  --bar-sound: bar-sound;
+  view-transition-name: var(--bar);
 }
 .page-carry .page-bar,
 .pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status,
 .pack-page[data-presence="leaving"] .pack-page-bar {
-  view-transition-name: none;
+  --bar: none;
+  --bar-back: none;
+  --bar-work: none;
+  --bar-write: none;
+  --bar-sound: none;
 }
-::view-transition-group(page-bar) {
-  z-index: 2;
+:is(.page-bar, .pack-status) {
+  & > .pack-tool,
+  & .pack-tools > .pack-tool {
+    view-transition-name: var(--bar-back);
+  }
+  & .pack-links > :first-child {
+    view-transition-name: var(--bar-work);
+  }
+  & .pack-links > :last-child {
+    view-transition-name: var(--bar-write);
+  }
+  & .pack-sound {
+    view-transition-name: var(--bar-sound);
+  }
 }
 ::view-transition-group(page-bar),
-::view-transition-old(page-bar),
-::view-transition-new(page-bar) {
+::view-transition-group(bar-back),
+::view-transition-group(bar-work),
+::view-transition-group(bar-write),
+::view-transition-group(bar-sound) {
+  z-index: 2;
   animation-duration: 220ms;
+}
+::view-transition-image-pair(page-bar),
+::view-transition-image-pair(bar-back),
+::view-transition-image-pair(bar-work),
+::view-transition-image-pair(bar-write),
+::view-transition-image-pair(bar-sound) {
+  animation-duration: inherit;
+}
+::view-transition-old(page-bar),
+::view-transition-new(page-bar),
+::view-transition-old(bar-back),
+::view-transition-new(bar-back),
+::view-transition-old(bar-work),
+::view-transition-new(bar-work),
+::view-transition-old(bar-write),
+::view-transition-new(bar-write),
+::view-transition-old(bar-sound),
+::view-transition-new(bar-sound) {
+  animation-duration: inherit;
+}
+/* A word only one of the two has makes way first, or comes once the others have
+   slid past. */
+::view-transition-old(bar-back):only-child,
+::view-transition-old(bar-work):only-child,
+::view-transition-old(bar-write):only-child,
+::view-transition-old(bar-sound):only-child {
+  animation-duration: 80ms;
+}
+::view-transition-new(bar-back):only-child,
+::view-transition-new(bar-work):only-child,
+::view-transition-new(bar-write):only-child,
+::view-transition-new(bar-sound):only-child {
+  animation: 140ms 140ms ease-out both pack-fade-in-still;
+}
+/* "to the pack" and "to the cards" are not one length: neither is stretched. */
+::view-transition-old(bar-back),
+::view-transition-new(bar-back) {
+  width: auto;
+  height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(bar-back),
+  ::view-transition-group(bar-work),
+  ::view-transition-group(bar-write),
+  ::view-transition-group(bar-sound) {
+    animation-name: none;
+  }
 }
 /* Without its paper: the sheet under it shows through. */
 html[data-turn] .pack-page[data-presence] .pack-page-bar,

@@ -16,7 +16,7 @@ export const metadata: Metadata = {
 export default function NotFound() {
   return (
     <main className="lost">
-      <div className="page-bar">
+      <div id="page-bar" className="page-bar">
         <LostBack />
       </div>
       <div className="mx-auto w-full max-w-[48rem] px-(--column-side)">

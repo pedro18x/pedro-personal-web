@@ -3,8 +3,11 @@
 import dynamic from "next/dynamic";
 import {
   forgetSessionOpened,
+  placeFront,
+  readFront,
   readSessionOpened,
   showDealt,
+  writeFront,
   writeSessionOpened,
 } from "@/lib/pack/dealt";
 import { usePathname } from "next/navigation";
@@ -33,6 +36,7 @@ import {
 } from "@/lib/pack/github-card";
 import type { CalendarCell } from "./scene";
 import { details } from "@/lib/pack/illustrations";
+import { oneCardHand } from "@/lib/pack/layout";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { createRig } from "@/lib/pack/rig";
 import {
@@ -559,6 +563,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // As the layout's script had it, or for a link that did not load the page again.
     if (!returning || rig.souvenir || stageEntry().packList) delete root.dataset.packDeal;
     else root.dataset.packDeal = wantedIndex >= 0 ? cards[wantedIndex].id : "hand";
+    if (root.dataset.packDeal === "hand") placeFront();
     showDealt();
     const webgl2 = hasWebGL();
     let frame = 0;
@@ -684,7 +689,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         dispatch({ type: "PICK", index: wantedIndex, side: "back" });
         return;
       }
-      if (opened) dispatch({ type: "SHOW_HAND" });
+      if (!opened) return;
+      const oneCard = oneCardHand({ width: window.innerWidth, height: window.innerHeight });
+      dispatch({ type: "SHOW_HAND", focus: oneCard ? readFront() : undefined });
     };
     if (!cardsDrawn.current && !arrivePlanRef.current) {
       enterAfterPrint.current = enter;
@@ -712,6 +719,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (state.phase === "hand" || state.phase === "inspecting") writeSessionOpened();
     else if (state.phase === "sealed") forgetSessionOpened();
   }, [state.phase]);
+  // And which card was in front.
+  const front =
+    state.phase === "hand" ? state.focus : state.phase === "inspecting" ? state.index : -1;
+  useEffect(() => {
+    if (front >= 0) writeFront(front);
+  }, [front]);
 
   const onSceneFailed = useCallback(() => dispatch({ type: "SCENE_FAILED" }), []);
 
@@ -3048,6 +3061,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           Keep the stage controls first in tab order. */}
       {!hold && (!hudHidden || listShown || underPage) && (
         <div
+          id={servedRoute ? undefined : "page-bar"}
           data-row="status"
           onMouseDown={(event) => {
             // A second click where Back just disappeared should keep focus on the list trigger.

@@ -348,7 +348,7 @@ export function UnfoldedPage({
       onClickCapture={eatSecondClick}
     >
       {/* The bar is the stage's own, in its place: the paper comes and goes under it. */}
-      <div className="page-bar pack-page-bar">
+      <div id={direct ? "page-bar" : undefined} className="page-bar pack-page-bar">
         <span className="pack-tools">
           {/* A link, so it leads there before the scripts have arrived, or without them. */}
           <a

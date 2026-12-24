@@ -24,16 +24,9 @@ export function DealtCards({ shown }: { shown: boolean }) {
     >
       <style dangerouslySetInnerHTML={{ __html: LINKED_CSS }} />
       {cards.map((card, i) => {
-        const n = i - (cards.length - 1) / 2;
         const src = picture(i + 1);
         return (
-          <div
-            key={card.id}
-            className="dealt dealt-hand"
-            style={
-              { "--n": n, "--away": Math.abs(n), "--side": Math.sign(n), "--i": i } as CSSProperties
-            }
-          >
+          <div key={card.id} className="dealt dealt-hand" style={{ "--i": i } as CSSProperties}>
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={`${src}.webp`}
