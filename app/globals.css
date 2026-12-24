@@ -537,13 +537,31 @@ html[data-pack-deal="hand"] .dealt-hand {
     --top: 54px;
   }
 }
-@media (min-width: 548px) and (max-height: 480px) {
+/* The hand's links stand in two lines (NARROW_PHONE in lib/pack/layout.ts). */
+@media (max-width: 319px) {
+  .dealt-hand {
+    --foot: 168px;
+  }
+}
+@media (max-width: 319px) and (max-height: 600px) {
+  .dealt-hand {
+    --foot: 152px;
+  }
+}
+/* WORDS_BESIDE_QUERY in lib/pack/tunables.ts. */
+@media (min-width: 548px) and (max-height: 480px),
+  (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
   .dealt-one {
     --head: 58px;
     --foot: 68px;
     --room: calc(100svh - var(--head) - var(--foot));
     --x: 25%;
     --y: calc(50svh + (var(--head) - var(--foot)) / 2);
+  }
+}
+@media (min-height: 481px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
+  .dealt-one {
+    --foot: 80px;
   }
 }
 /* The canvas has them now. */
@@ -1234,6 +1252,8 @@ html:not([data-pack-still]) .pack-poster-shade {
    on a line of its own length. */
 .pack-calendar-range .pack-swap {
   justify-items: center;
+  /* By its box: by its baseline the arrow would lift the word off the kite link's line. */
+  vertical-align: top;
   text-decoration: inherit;
 }
 .pack-calendar-range .pack-swap > span {
@@ -1595,6 +1615,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
    Keep the full touch targets without drawing boxes around them. */
 .pack-invitation,
 .pack-hand-actions button,
+.pack-hud .postcard-link,
 .pack-calendar-range button {
   min-height: 44px;
   padding: 0 6px;
@@ -1670,6 +1691,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   .pack-hint,
   .pack-invitation,
   .pack-hand-actions button,
+  .pack-hud .postcard-link,
   .pack-calendar-range button {
     font-size: 14px;
   }
@@ -1876,7 +1898,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 }
 .pack-inspect-context {
   position: absolute;
-  bottom: calc(100% + 12px);
+  bottom: calc(100% + 1px);
   left: 50%;
   transform: translateX(-50%);
   display: flex;
@@ -1885,6 +1907,16 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   gap: 12px;
   width: max-content;
   max-width: calc(100vw - 32px);
+}
+/* An action shown on focus wears a ring: that stands clear of the pills too. */
+.pack-inspect-context:has(> .pack-inspect-action:focus-visible) {
+  margin-bottom: 8px;
+}
+/* The card's own link (Draw with the kite, Earlier) keeps to the pills it
+   stands with, clear of the shadow under the card. */
+.pack-hud > .pack-draw-hint {
+  display: flex;
+  margin-bottom: -11px;
 }
 .pack-hand-controls > .pack-pill-primary {
   width: min(200px, calc(100vw - 144px));
@@ -1915,17 +1947,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     margin-bottom: -10px;
   }
   .pack-hud > .pack-draw-hint {
-    margin-bottom: -4px;
-  }
-}
-/* The card's own link (Draw with the kite, Earlier) keeps to the pills it
-   stands with, clear of the shadow under the card. */
-@media (min-height: 601px) {
-  .pack-hud > .pack-draw-hint {
-    margin-bottom: -8px;
+    margin-bottom: -15px;
   }
   .pack-inspect-context {
-    bottom: calc(100% + 1px);
+    bottom: calc(100% - 3px);
   }
 }
 /* Keep the full illustration beside a readable caption in landscape. */
@@ -1978,19 +2003,27 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   color: #272a29;
   font-weight: 540;
 }
-@media (max-width: 599px) and (max-height: 600px) {
-  .pack-inspect-context {
-    bottom: calc(100% - 3px);
+@media (min-height: 481px) {
+  .pack-reading {
+    bottom: 80px;
   }
 }
-/* A landscape phone's inspection: the hint left of the controls and the
-   card's own link (the calendar's range, the kite) right of them, so the card keeps the height above the one row (inspectPose,
-   SHORT_SCREEN_MAX_HEIGHT). Not on narrow screens: the row spans them. */
-@media (max-height: 480px) and (min-width: 548px) {
+/* Outside a phone the cards on their way cross its place: it waits for them. */
+@media (min-height: 481px), (max-width: 547px) {
+  .pack-reading.pack-fade-in-place {
+    animation-delay: 140ms;
+  }
+}
+/* An open card with its words beside it: the hint left of the controls and the
+   card's own link (the calendar's range, the kite) right of them, so the card
+   keeps the height above the one row (WORDS_BESIDE_QUERY in lib/pack/tunables.ts). */
+@media (min-width: 548px) and (max-height: 480px),
+  (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
   .pack-hud:has(> [data-row="inspect"]) {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
     align-items: center;
+    align-content: end;
     column-gap: 28px;
   }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
@@ -1999,9 +2032,9 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     text-align: right;
   }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="draw"] {
-    display: flex;
     grid-area: 1 / 3;
     justify-self: start;
+    margin-bottom: 0;
   }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="inspect"] {
     grid-area: 1 / 2;
@@ -2014,26 +2047,87 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     justify-content: flex-start;
     max-width: calc(50vw - 196px);
   }
+  /* Too little room there for an action's words: it stands over the row. */
+  @media (max-width: 819px) {
+    .pack-inspect-context {
+      display: contents;
+    }
+    .pack-calendar-range {
+      position: absolute;
+      top: calc(50% - 22px);
+      left: calc(100% + 28px);
+    }
+    .pack-inspect-action:focus-visible {
+      position: absolute;
+      bottom: calc(100% + 8px);
+      left: 50%;
+      translate: -50%;
+    }
+  }
+  /* Narrower still, only Earlier fits beside the row: the longer lines stand
+     over it, under the words. */
+  @media (max-width: 547px) {
+    .pack-calendar-range {
+      left: calc(100% + 12px);
+    }
+    .pack-hud:has(> [data-row="inspect"]) > :is([data-row="hint"], [data-row="draw"]) {
+      grid-area: auto;
+      position: absolute;
+      bottom: 55px;
+      left: 48%;
+    }
+    .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
+      bottom: 66px;
+    }
+    .pack-reading:has(+ .pack-hud > :is([data-row="hint"], [data-row="draw"])) {
+      bottom: 88px;
+    }
+    /* A note that does not fit beside its name goes under it whole. */
+    .pack-reading strong {
+      margin-right: 0.75em;
+    }
+    .pack-reading small {
+      display: inline-block;
+      margin-left: 0;
+    }
+  }
 }
 @media (max-width: 547px), (max-width: 599px) and (min-height: 481px) {
   .pack-inspect-context {
-    flex-direction: column-reverse;
-    gap: 8px;
+    flex-wrap: wrap-reverse;
+    gap: 8px 12px;
   }
 }
-@media (max-width: 359px) {
+@media (max-width: 359px), (min-width: 480px) and (max-width: 547px) and (min-aspect-ratio: 3/2) {
   .pack-inspect-controls {
-    grid-template-columns: 44px 92px 80px 44px;
+    grid-template-columns: 44px minmax(0, 92fr) minmax(0, 80fr) 44px;
     gap: 6px;
+    width: min(278px, calc(100vw - 16px));
   }
   /* The hand's pills span the same 278 px as the grid above (44 + 6 + 178 +
      6 + 44), so the arrows that carry over between them stand still. Below
-     318 px the pill narrows, keeping the row 20 px from each edge as before. */
+     294 px both narrow, 8 px from each edge. */
   .pack-hand-controls {
     gap: 6px;
   }
   .pack-hand-controls > .pack-pill-primary {
-    width: min(178px, calc(100vw - 140px));
+    width: min(178px, calc(100vw - 116px));
+  }
+}
+/* The links under the hand no longer fit on one line. */
+@media (max-width: 319px) {
+  .pack-hud > [data-row="hand"] {
+    flex-wrap: wrap;
+    justify-content: center;
+    column-gap: 20px;
+  }
+  .pack-hud > [data-row="hand"] button {
+    min-height: 32px;
+  }
+}
+@media (max-width: 319px) and (max-height: 600px) {
+  .pack-hud > [data-row="hand"] {
+    margin-bottom: -4px;
   }
 }
 
@@ -2414,10 +2508,35 @@ form[data-due] [type="submit"] {
   /* The words change places with the plane's in one frame, both ways. */
   transition: none;
 }
-/* Forced colours drop the ink rule: the focused field gets a real outline. */
+/* Forced colours paint the ink rule in the paper's colour, over the row's own
+   line: that line stays instead, twice as thick when a field is wrong, and the
+   focused field gets a real outline. */
 @media (forced-colors: active) {
+  .letter-row::after {
+    content: none;
+  }
+  .letter-row {
+    border-bottom: 1px solid CanvasText;
+  }
+  .letter-row[data-invalid] {
+    border-bottom-width: 2px;
+    margin-bottom: -1px;
+  }
   .letter .field-input:focus-visible {
     outline: 2px solid CanvasText;
+  }
+  /* On a phone the label stands right above the message: its outline lies
+     inside the box, and the words clear of that. */
+  @media (max-width: 599px) {
+    .letter textarea.field-input:focus-visible {
+      outline-offset: -2px;
+    }
+    .letter .letter-row textarea.field-input {
+      padding-inline: 8px;
+    }
+    .letter .letter-row:has(textarea) .letter-error {
+      left: 8px;
+    }
   }
 }
 /* The message takes the height the window has left (672px is the rest of the
@@ -3077,11 +3196,21 @@ form[data-due] [type="submit"] {
   .postcard-link:hover > span {
     background-size: 100% 1px;
   }
+  .pack-hud .postcard-link:hover {
+    color: #272a29;
+  }
 }
+/* Under the card it is as quiet as Earlier. Its ring lies inside its own box,
+   clear of the card and the pills, and wide of the words. */
 .pack-hud .postcard-link {
-  margin-block: -11px;
+  margin-inline: -12px;
+  padding-inline: 12px;
+}
+.pack-hud .postcard-link:focus-visible {
+  outline-offset: -6px;
 }
 .pack-hud .postcard-link > span {
+  padding-block: 0;
   --line: color-mix(in srgb, currentColor 30%, transparent);
 }
 /* A finger is pulling the open card down over these words and controls. Let go
@@ -3110,5 +3239,81 @@ form[data-due] [type="submit"] {
   }
   .postcard-link:is(:hover, :focus-visible) svg {
     transform: translateY(-3px) rotate(-10deg);
+  }
+}
+
+/* On paper: the open page or the list alone, as it reads once everything has
+   arrived. */
+@media print {
+  @page {
+    margin: 1.4cm;
+  }
+  *,
+  ::before,
+  ::after {
+    /* At their end, not taken off: they would play again after printing. */
+    animation-duration: 0s !important;
+    animation-delay: 0s !important;
+    transition: none !important;
+    /* Soft shadows print as grey blocks. */
+    box-shadow: none !important;
+  }
+  .pack-stage:has(> :is(.pack-page, .pack-list)) > :not(.pack-page, .pack-list),
+  .pack-page-lip,
+  .paper-lede .pack-copy {
+    visibility: hidden !important;
+  }
+  /* Ways to other places, of no use on paper. */
+  .pack-page-bar,
+  nav[aria-label="Work sections"],
+  .paper-light {
+    display: none;
+  }
+  html,
+  .pack-stage,
+  .page-body,
+  .pack-list {
+    --column-side: 0px;
+    min-height: 0;
+    padding-top: 0;
+    background: none;
+  }
+  :is(.page-body, .pack-list) > div {
+    padding-bottom: 0;
+  }
+  h1,
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  .pack-page article,
+  .project-figure,
+  .paper-intro,
+  .letter-pad,
+  .collection-entry {
+    break-inside: avoid;
+  }
+  /* Whole, wherever the page is scrolled to: the map before its dive, the
+     ruling marked, the pack open. */
+  .project-figure {
+    --p: 1 !important;
+    --on: 0 !important;
+    left: 0;
+    translate: none;
+    width: auto;
+    max-width: 100%;
+    height: 7cm;
+    justify-self: start;
+    print-color-adjust: exact;
+  }
+  html[data-arriving] .project-figure img {
+    display: inline;
+  }
+  .figure-dive picture img {
+    transform: none !important;
+    visibility: hidden !important;
+  }
+  .figure-dive picture:first-child img {
+    visibility: visible !important;
   }
 }

@@ -637,7 +637,7 @@ const REVERSE_TYPE = {
     heading: { y: 115, size: 30, lead: 36, gap: 12 },
     body: { size: 20, lead: 28, gap: 10 },
     row: { title: 21, note: 16, spacing: 0.4, titleLead: 30, text: 20, lead: 26, gap: 15, fit: 1 },
-    calendar: { month: 17, monthLead: 23, total: 17, totalLead: 24, range: 16, gap: 36 },
+    calendar: { month: 17, monthLead: 23, total: 17, totalLead: 32, range: 16, gap: 32 },
     plate: { x: 28, h: 40, size: 19 },
   },
   phone: {
@@ -656,7 +656,7 @@ const REVERSE_TYPE = {
       gap: 14,
       fit: 1.12,
     },
-    calendar: { month: 18, monthLead: 24, total: 18, totalLead: 25, range: 16.5, gap: 32 },
+    calendar: { month: 18, monthLead: 24, total: 18, totalLead: 33, range: 16.5, gap: 28 },
     plate: { x: 24, h: 46, size: 22 },
   },
 };
@@ -879,9 +879,9 @@ function drawRows(
 }
 
 /**
- * Half a year of contributions at a readable cell size, with month names
- * above, the total, the legend and the range below. Returns where the next
- * line may start.
+ * The year's total under the heading, then half a year of contributions at a
+ * readable cell size: month names above, the range and the legend below.
+ * Returns where the next line may start.
  */
 function drawCalendar(
   ctx: CanvasRenderingContext2D,
@@ -894,8 +894,19 @@ function drawCalendar(
   x1: number,
   top: number,
 ): number {
-  let y = top;
+  // The total keeps to the heading, clear of the months.
+  let y = top - 4;
   const inner = x1 - x0;
+  const label = {
+    font: mono(fonts, type.total, 500),
+    color: LABEL,
+    baseline: "top",
+    upper: true,
+  } as const;
+  // The range under the squares is of the half year shown, this of the whole one.
+  text(ctx, `${github.total} contributions in the last year`, x0, y, { ...label, spacing: 0.4 });
+  y += type.totalLead;
+  const names = y;
   const { offset, count } = rangeWeeks(github, range);
   const gap = 2;
   const cell = (inner - gap * (count - 1)) / count;
@@ -924,14 +935,6 @@ function drawCalendar(
     });
   }
   y += 7 * step + 9;
-  const label = {
-    font: mono(fonts, type.total, 500),
-    color: LABEL,
-    baseline: "top",
-    upper: true,
-  } as const;
-  text(ctx, `${github.total} contributions in the last year`, x0, y, { ...label, spacing: 0.4 });
-  y += type.totalLead;
   // A size down: a range over two years and the legend only just share the line.
   const small = { ...label, font: mono(fonts, type.range, 500) };
   const w = text(ctx, rangeLabel(github, range), x0, y, { ...small, color: INK });
@@ -945,7 +948,7 @@ function drawCalendar(
     gapY: gap / DH,
     cols: count,
     rows: 7,
-    top: top / DH,
+    top: names / DH,
     dates: { y: y / DH, w: w / DW, h: type.range / DH },
   });
   // Legend, right-aligned: less ▢▢▢▢▢ more.

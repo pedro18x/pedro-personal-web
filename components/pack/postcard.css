@@ -307,7 +307,9 @@
     bottom: max(8px, env(safe-area-inset-bottom));
   }
 }
-@media (max-height: 480px) and (min-width: 548px) {
+/* WORDS_BESIDE_QUERY in lib/pack/tunables.ts: the card stands on the left. */
+@media (min-width: 548px) and (max-height: 480px),
+  (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
   .flight-card .flight-tools {
     left: 74%;
     bottom: 50%;

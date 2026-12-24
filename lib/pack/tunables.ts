@@ -776,9 +776,14 @@ export const HAND = {
   touchLean: 5,
 };
 
-/**
- * Stages at most this tall (a landscape phone) set the hint and the calendar's
- * range beside the bottom row, not above it. The same 480 px as the
- * `max-height: 480px` rules in globals.css.
- */
+/** A landscape phone's height: its rows stand nearer the edge. The same 480 px as in globals.css. */
 export const SHORT_SCREEN_MAX_HEIGHT = 480;
+
+/**
+ * Where an open card has its words beside it, and its hint and link beside the
+ * bottom row: a landscape phone, and a laptop zoomed in until the card is too
+ * small to read. At 100% a laptop's window is taller. `wordsBeside` (layout.ts)
+ * is the same rule, and globals.css repeats it.
+ */
+export const WORDS_BESIDE_QUERY =
+  "(min-width: 548px) and (max-height: 480px), (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2)";

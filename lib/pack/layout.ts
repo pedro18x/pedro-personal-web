@@ -59,6 +59,10 @@ export const isMobile = (vp: Viewport): boolean => vp.width < MOBILE_MAX_WIDTH;
  */
 export const oneCardHand = (vp: Viewport): boolean => isMobile(vp) || vp.width * 6 <= vp.height * 5;
 
+/** An open card stands on the left, its words beside it (WORDS_BESIDE_QUERY in tunables). */
+export const wordsBeside = ({ width: w, height: h }: Viewport): boolean =>
+  (w >= 548 && h <= SHORT_SCREEN_MAX_HEIGHT) || (w >= 480 && h <= 600 && w * 2 >= h * 3);
+
 /**
  * A phone's GPU and memory budget, decided by the screen's short side rather
  * than the window's current width: a phone held sideways is still a phone
@@ -93,13 +97,16 @@ const PHONE = { top: 70, handHud: 120, inspectHud: 116, gap: 14, handGap: 22 };
  * The same query sits in globals.css (the small phone's rows).
  */
 const SMALL_PHONE = { maxHeight: 600, top: 62, handHud: 104, inspectHud: 92, gap: 10 };
+/** Under this width the links under the hand take a second line (globals.css). */
+const NARROW_PHONE = { width: 320, line: 26 };
 const phoneSpace = (vp: Viewport) => (vp.height <= SMALL_PHONE.maxHeight ? SMALL_PHONE : PHONE);
 const handSpace = (vp: Viewport) => {
   if (!isMobile(vp)) return { top: 92, bottom: 176 };
   const { top, handHud } = phoneSpace(vp);
+  const second = vp.width < NARROW_PHONE.width ? NARROW_PHONE.line : 0;
   return {
     top: vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 54 : top,
-    bottom: handHud + PHONE.handGap,
+    bottom: handHud + second + PHONE.handGap,
   };
 };
 
@@ -602,16 +609,17 @@ export function inspectPose(vp: Viewport): Pose {
   // On short screens the printed reverse must finish above the controls.
   // Keep the approved composition wherever it fits; constrain only the
   // inspected card, leaving the pack, entrance and hand layouts unchanged.
-  // Clear of the status line, so the card never crowds it. On short screens
-  // (SHORT_SCREEN_MAX_HEIGHT, a landscape phone) the hint and the calendar's
-  // range sit beside the controls instead of above them (globals.css), so
-  // the card needs clearance for only the status line and one row.
+  // Clear of the status line, so the card never crowds it. With its words
+  // beside it the hint and the calendar's range sit beside the controls too,
+  // not above them (globals.css), so the card needs clearance for only the
+  // status line and one row, which stands higher in a laptop's window.
   // A phone gives the card everything between the status line and its two
   // rows of controls: it is the one thing on the screen.
-  const short = vp.height <= SHORT_SCREEN_MAX_HEIGHT && vp.width >= 548;
+  const short = wordsBeside(vp);
   const phone = phoneSpace(vp);
   const top = short ? 58 : m.mobile ? phone.top : 92;
-  const bottom = short ? 68 : m.mobile ? phone.inspectHud + phone.gap : 144;
+  const row = vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 68 : 80;
+  const bottom = short ? row : m.mobile ? phone.inspectHud + phone.gap : 144;
   const available = Math.max(80, vp.height - top - bottom);
   // Set phone width at the actual camera depth. Keep the same stock on
   // both sides and leave room for the kite to fly off its right edge.
@@ -619,7 +627,7 @@ export function inspectPose(vp: Viewport): Pose {
   const constrained = desired > available;
   const height = Math.min(desired, available) * depth;
   const s = (height * m.wpp) / CARD.height;
-  const y = constrained || m.mobile ? ((bottom - top) / 2) * m.wpp * depth : 0.55;
+  const y = constrained || m.mobile || short ? ((bottom - top) / 2) * m.wpp * depth : 0.55;
   // Slightly above centre so the hint and the pills sit below the card.
   // Below this height, a readable copy sits beside the physical card.
   const x = short ? -vp.width * 0.25 * m.wpp * depth : 0;
@@ -674,7 +682,7 @@ export function recededPose(vp: Viewport, i: number, selected: number): Pose {
   const n = SET_SIZE - 1;
   // The controls own the bottom centre: the others rest in two pairs either
   // side of them. When the tray cannot fit, park them below the edge.
-  const aside = vp.width >= 900 && vp.height > SHORT_SCREEN_MAX_HEIGHT;
+  const aside = vp.width >= 900 && !wordsBeside(vp);
   const clearPx = CONTROLS_HALF_PX + 24;
   // A pair takes 2.2 card widths. A tall stage has a large card and little
   // room beside the controls, so there the width sets the tray's size.

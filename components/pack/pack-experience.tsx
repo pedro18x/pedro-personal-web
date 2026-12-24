@@ -50,13 +50,13 @@ import { requestFirstImages } from "@/lib/pack/first-images";
 import {
   CSS_EASE_STRONG,
   ONE_CARD_QUERY,
-  SHORT_SCREEN_MAX_HEIGHT,
   ENTRANCE,
   GESTURE,
   PAGE_TRIP,
   SHEET,
   STILL_READY_JS,
   TIMING,
+  WORDS_BESIDE_QUERY,
 } from "@/lib/pack/tunables";
 import { PREROLL_CSS, settleKeyframes } from "@/lib/pack/preroll";
 import type { EntranceBeat } from "@/lib/pack/entrance";
@@ -142,6 +142,14 @@ if (
 // Sound gets ready while the pack loads, so the first touch of the pack (the
 // gesture that unlocks it) does not pay for it mid-tear.
 if (typeof window !== "undefined") warmAudio();
+
+// On paper a page is shorter, and the window would keep that page's last place:
+// after printing it stands where it was.
+if (typeof window !== "undefined") {
+  let y = 0;
+  window.addEventListener("beforeprint", () => (y = window.scrollY));
+  window.addEventListener("afterprint", () => window.scrollTo({ top: y, behavior: "instant" }));
+}
 
 /** The move under way is a swipe the browser has shown (see data-swiped in the layout). */
 const swiped = () => document.documentElement.dataset.swiped === "1";
@@ -462,7 +470,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       [matchMedia("(prefers-reduced-motion: reduce)"), setReducedMotion],
       [matchMedia(ONE_CARD_QUERY), setNarrow],
       [matchMedia("(pointer: coarse)"), setCoarse],
-      [matchMedia(`(min-width:548px) and (max-height:${SHORT_SCREEN_MAX_HEIGHT}px)`), setLandscape],
+      [matchMedia(WORDS_BESIDE_QUERY), setLandscape],
     ];
     const sync = () => asks.forEach(([query, set]) => set(query.matches));
     sync();
