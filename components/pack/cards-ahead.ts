@@ -154,6 +154,26 @@ function handOverLinks(copy: HTMLElement) {
   }).onfinish = () => links.remove();
 }
 
+/**
+ * One id is enough on a page, so the copy has none; but its drawings are put
+ * together by theirs, and have names of their own. They went blank with the
+ * page they were copied from.
+ */
+function renameIds(all: Element[]) {
+  const parts = new Set(all.filter((el) => el.closest("svg")).map((el) => el.id));
+  parts.delete("");
+  for (const el of all) {
+    if (!el.closest("svg")) el.removeAttribute("id");
+    else
+      for (const { name, value } of [...el.attributes]) {
+        const own = (id: string) => (parts.has(id) ? `${id}-carried` : id);
+        const now =
+          name === "id" ? own(value) : value.replace(/#([\w-]+)/g, (_, id) => "#" + own(id));
+        if (now !== value) el.setAttribute(name, now);
+      }
+  }
+}
+
 /** The page left behind holds this long at most for the stage: after that the loader shows. */
 const CARRY_MS = 12_000;
 
@@ -187,7 +207,7 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   const copy = page.cloneNode(true) as HTMLElement;
   const from = [page, ...page.querySelectorAll("*")];
   const to = [copy, ...copy.querySelectorAll<HTMLElement>("*")];
-  to.forEach((el) => el.removeAttribute("id"));
+  renameIds(to);
   to[from.indexOf(e.currentTarget)].dataset.picked = "";
   // Nothing hovers or presses the copy: the picked print goes on from where it was raised.
   const print = e.currentTarget.querySelector("img");
