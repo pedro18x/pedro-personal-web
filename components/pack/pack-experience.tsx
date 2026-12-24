@@ -288,8 +288,8 @@ function rowBox(el: HTMLElement): DOMRect {
  * mount: the timing is set on the running animation, so a later mount, or a
  * row shown again after being hidden, starts from the CSS. A fade that would
  * end after `end` ms is shortened to end then, and by 0.2 s under reduced
- * motion. What it sets is noted in `held`, so a copy of the row is held the
- * same.
+ * motion; a wait of its own leaves it half of that to be seen in. What it sets
+ * is noted in `held`, so a copy of the row is held the same.
  */
 function holdFade(
   el: Element,
@@ -304,7 +304,7 @@ function holdFade(
     const effect = a.effect;
     if (!(effect instanceof KeyframeEffect) || !effect.target) continue;
     const t = effect.getTiming();
-    const wait = Math.max(Number(t.delay) || 0, delay);
+    const wait = Math.max(Math.min(Number(t.delay) || 0, end / 2), delay);
     const timing: OptionalEffectTiming =
       wait + (Number(t.duration) || 0) > by
         ? { delay: wait, duration: Math.max(0, by - wait) }
@@ -325,8 +325,8 @@ const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are th
 
 /** How long a pack pressed before it was there waits for the opening's picture, once it has landed. */
 const EAGER_WAIT_MS = 1600;
-/** This far into the loading picture's move, a scene that is not there is late. */
-const LATE_SCENE_MS = 2000;
+/** This far into the loading picture's move the line under the pack no longer waits for the scene. */
+const LATE_SCENE_MS = 1200;
 
 interface PackExperienceProps {
   /** Render already unfolded into this route (direct load of /work or /contact). */
@@ -719,6 +719,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const [invited, setInvited] = useState(false);
   /** The still has been up a while without it (LATE_SCENE_MS). */
   const [lateScene, setLateScene] = useState(false);
+  /** Tab reached Open the pack before the pack was ready: its line shows at once. */
+  const [tabbed, setTabbed] = useState(false);
   const onBeat = useCallback((beat: EntranceBeat) => {
     if (beat === "invite") setInvited(true);
   }, []);
@@ -1452,6 +1454,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // A press on the pack itself takes no control away, so Tab still starts at
   // card 01: only the Open the pack button's opening hands focus on.
   const openedByButton = useRef(false);
+  // Its button was reached, and maybe pressed, before this could hear it.
+  useEffect(() => {
+    if (document.activeElement !== openButton.current) return;
+    setTabbed(true);
+    openedByButton.current = document.documentElement.dataset.packEager !== undefined;
+  }, []);
   const phaseBefore = useRef(state.phase);
   const [resealed, setResealed] = useState(false);
   useEffect(() => {
@@ -2052,8 +2060,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       : [];
   // The invitation: functional, quiet, once the composition is ready. Where
   // the scene is late it comes with the pack's picture: a press on that counts.
+  // For the keyboard its button is there from the first paint, unseen.
+  const coming = state.phase === "loading" || state.phase === "arriving";
   const invitedNow =
-    (lateScene && (state.phase === "loading" || state.phase === "arriving")) ||
+    (coming && (lateScene || tabbed)) ||
     state.phase === "sealed" ||
     state.phase === "tearing" ||
     (state.phase === "arriving" && invited);
@@ -2344,10 +2354,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       img?.removeEventListener("load", decoded);
     };
   }, [arrivePlan, state.phase]);
-  // Two seconds into the still's move and still no scene: the line under the
+  // A second into the still's move and no invitation yet: the line under the
   // pack comes up now, or a slow phone has a pack and no word of what to do.
   useEffect(() => {
-    if (!arrivePlan || state.phase !== "loading" || lateScene) return;
+    if (!arrivePlan || !coming || lateScene) return;
     if (process.env.NODE_ENV !== "production" && entryParams.current?.get("state")) return;
     const run = posterAnimation("pack-preroll");
     if (!run) return;
@@ -2365,7 +2375,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       gone = true;
       window.clearTimeout(id);
     };
-  }, [arrivePlan, state.phase, lateScene]);
+  }, [arrivePlan, coming, lateScene]);
   // The arrival waits for the still's image (STILL_READY_JS). Where the
   // inline script did not run (a render on the client), release it here.
   useEffect(() => {
@@ -2740,23 +2750,28 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           </p>
         )}
 
-        {(invitedNow || state.phase === "opening") && (
+        {(invitedNow || coming || state.phase === "opening") && (
           <div
             data-row="sealed"
-            className={`transition-[opacity,visibility] duration-200 ${state.phase === "opening" ? "invisible opacity-0" : sealing || pressedFirst ? "opacity-0" : "pointer-events-auto"}`}
+            // Out at once while the pack closes: it stood here unseen, not to fade.
+            className={`${sealing ? "" : "transition-[opacity,visibility] duration-200"} ${state.phase === "opening" ? "invisible opacity-0" : sealing || pressedFirst ? "opacity-0" : invitedNow ? "pointer-events-auto" : ""}`}
           >
             <button
               type="button"
               ref={openButton}
               aria-label="Open the pack"
-              className="pack-invitation pack-fade-in press"
+              className={`pack-invitation press${!invitedNow || tabbed ? "" : " pack-fade-in"}`}
+              data-waits={invitedNow ? undefined : ""}
+              onFocus={() => {
+                if (coming && lastInput.current === "keyboard") setTabbed(true);
+              }}
               onClick={(event) => {
                 if (onSwapSpot(event)) return;
                 openedByButton.current = true;
                 if (event.detail > 0) restMouse();
                 if (state.phase === "loading") {
                   // Kept, like a press on the pack's picture (STILL_READY_JS).
-                  document.documentElement.dataset.packEager = "1";
+                  document.documentElement.dataset.packEager ||= "1";
                 } else if (state.phase === "arriving") {
                   openQueued.current = true;
                   dispatch({ type: "ARRIVED" });

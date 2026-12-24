@@ -1,28 +1,17 @@
 "use client";
 
-import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { type CSSProperties, useEffect, useRef, useState } from "react";
 import { cards } from "@/lib/cards";
+import { BackWords } from "./back-words";
 import { towardCards, useCardsAhead } from "./cards-ahead";
 import { PackAtRest } from "./pack-at-rest";
 
-/**
- * The 404's way back, in its bar. It leads to the hand once the pack has been
- * opened (the layout marks that before the first paint), to the pack until then.
- */
+/** The 404's way back, in its bar: to the hand once the pack has been opened, to the pack until then. */
 export function LostBack() {
   return (
     <Link href="/" onClick={towardCards} className="plain press pack-tool text-[#272a29]">
-      <ArrowLeft size={15} aria-hidden="true" />
-      <span>
-        Back
-        <span className="max-sm:sr-only">
-          {" to the "}
-          <span className="hidden [html[data-pack-out]_&]:inline">cards</span>
-          <span className="[html[data-pack-out]_&]:hidden">pack</span>
-        </span>
-      </span>
+      <BackWords />
     </Link>
   );
 }

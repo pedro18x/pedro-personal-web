@@ -314,14 +314,16 @@ function cutout(ctx: CanvasRenderingContext2D, a: ArtRect) {
   ctx.restore();
 }
 
-/** Card front. Texture size follows CARD.texturePxPerCm × dpr. */
+/**
+ * Card front. Texture size follows CARD.texturePxPerCm × dpr. The print fills
+ * the canvas and the card's shape cuts its corners: cut here too, the empty
+ * pixels past a corner showed at its rim as dark specks.
+ */
 export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElement {
   const w = CARD.width * CARD.texturePxPerCm * dpr;
   const h = CARD.height * CARD.texturePxPerCm * dpr;
   const [c, ctx] = canvas(w, h);
   ctx.scale(w / DW, h / DH);
-  rrect(ctx, 0, 0, DW, DH, DR);
-  ctx.clip();
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, DW, DH);
   const layout = layoutOf(card);
@@ -682,8 +684,8 @@ const SCENE_BLEED: Partial<Record<Card["id"], number>> = { learning: 14, github:
  * The scene on a reverse's lower half: the front's own art reprinted in one
  * ink, with his hoodie's yellow, breaking up into paper at the top; then the
  * action's paper plate over it. Drawn when the print has loaded, into a
- * reverse that may already be on a card: the canvas keeps the scale and the
- * rounded clip drawCardBack gave it.
+ * reverse that may already be on a card: the canvas keeps the scale
+ * drawCardBack gave it.
  */
 export function drawBackScene(
   c: HTMLCanvasElement,
@@ -767,8 +769,6 @@ export function drawCardBack(
   const h = CARD.height * CARD.texturePxPerCm * dpr;
   const [c, ctx] = canvas(w, h);
   ctx.scale(w / DW, h / DH);
-  rrect(ctx, 0, 0, DW, DH, DR);
-  ctx.clip();
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, DW, DH);
   // The card's own edge: a hairline the white stage cannot swallow; firmer on the reverse.

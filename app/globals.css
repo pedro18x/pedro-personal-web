@@ -394,6 +394,14 @@ html[data-pack-skip] .pack-poster {
 html[data-pack-eager] .pack-invitation {
   visibility: hidden;
 }
+/* Open the pack, before its line has come up: there for Tab from the first
+   paint. A visit that skips the pack has none. */
+.pack-invitation[data-waits]:not(:focus-visible) {
+  opacity: 0;
+}
+html[data-pack-skip] .pack-invitation[data-waits] {
+  display: none;
+}
 /*
  * A visit that skips the pack (lib/pack/dealt.ts): the cards it starts on, as
  * pictures, where the scene will have them. The places are handPose's and
@@ -1121,14 +1129,15 @@ html:not([data-pack-still]) .pack-poster-shade {
   }
 }
 /* The calendar's range comes up where the hint stood, once the hint has
-   faded out (100 ms). This outranks the shorthands above, reduced motion
-   included. */
+   faded out (100 ms) and the lower corner of the card on its way has cleared
+   the line. This outranks the shorthands above, reduced motion included. */
 .pack-calendar-range.pack-fade-in-place {
-  animation-delay: 100ms;
+  animation-delay: 190ms;
 }
 /* Reduced motion: the same wait, a shorter fade, so the range lands by 0.2 s. */
 @media (prefers-reduced-motion: reduce) {
   .pack-calendar-range.pack-fade-in-place {
+    animation-delay: 100ms;
     animation-duration: 100ms;
   }
 }
@@ -2194,6 +2203,19 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 @media (min-height: 481px) {
   .pack-reading {
     bottom: 80px;
+  }
+}
+/* A phone on its side with Safari's tabs on show: Work's words still fit whole,
+   down to their link. */
+@media (max-height: 340px) {
+  .pack-reading {
+    inset-block: 50px 62px;
+    font-size: 0.8125rem;
+    line-height: 1.36;
+    --fade: 8px;
+  }
+  .pack-reading p {
+    margin-top: 0.4em;
   }
 }
 /* Outside a phone the cards on their way cross its place: it waits for them. */
@@ -3501,9 +3523,10 @@ form[data-busy] .letter-pad {
   transition: opacity 110ms ease-out;
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* Let the kite round the edge before its invitation appears. */
+  /* Let the kite round the edge, and the card's corner clear the line, before
+     its invitation appears. */
   .pack-draw-hint {
-    animation-delay: 165ms;
+    animation-delay: 255ms;
   }
   .pack-draw-hint:focus-within {
     animation-delay: 0s;
@@ -3536,6 +3559,23 @@ form[data-busy] .letter-pad {
   .pack-page-lip,
   .paper-lede .pack-copy {
     visibility: hidden !important;
+  }
+  /* The pack and its cards don't print: the same five cards as a list do. */
+  .pack-stage:not(:has(> :is(.pack-page, .pack-list))) {
+    & > :not([data-pack-list]) {
+      display: none !important;
+    }
+    & > [data-pack-list] {
+      position: static;
+      width: auto;
+      height: auto;
+      margin: 0;
+      overflow: visible;
+      clip-path: none;
+      white-space: normal;
+      color: #272a29;
+      visibility: visible;
+    }
   }
   /* Ways to other places, of no use on paper. */
   .pack-page-bar,

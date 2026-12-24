@@ -275,13 +275,14 @@ html:has(.flight-table) {
   transform: scale(var(--close-x, 1), var(--close-y, 1));
   transform-origin: 0 100%;
 }
-/* Reprint the hairline only where the new sky reaches the edge. */
+/* Reprint the hairline only where the new sky reaches the edge: as wide as the
+   card's own (2 of its 504 units) and as light. */
 .flight-card .flight-print::after {
   content: "";
   position: absolute;
   pointer-events: none;
   inset: 14% 0 0;
-  border-inline: 1px solid #1a292015;
+  border-inline: max(1px, 0.43cqw) solid #1a29200f;
   mask-image:
     linear-gradient(black, black 55%, transparent 79%),
     linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));

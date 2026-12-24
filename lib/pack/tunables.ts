@@ -240,7 +240,7 @@ export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspe
  * (globals.css), and opens as soon as it has landed. Heard on the way down:
  * while React takes the page over it stops a click before it comes back up.
  * A pull at the seal counts once it is one, not where it ends: the live pack
- * may have come by then.
+ * may have come by then. So does Enter on Open the pack, its button.
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
@@ -251,8 +251,10 @@ export const STILL_READY_JS =
   "function go(){d.dataset.packStill='1';if(!d.dataset.packSkip)prints()}" +
   "function ok(){i.decode?i.decode().then(go,go):go()}" +
   "function keep(o,p){" +
-  "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip||o.closest('a,button'))return;" +
-  "var h=innerHeight;if(Math.abs(p.clientX-innerWidth/2)<h*.25&&Math.abs(p.clientY-h*.472)<h*.33)" +
+  "var h=innerHeight,b=o.closest('a,button');" +
+  "if(!document.querySelector('[data-phase=loading]')||d.dataset.packSkip)return;" +
+  "if(b?b.matches('.pack-invitation'):" +
+  "Math.abs(p.clientX-innerWidth/2)<h*.25&&Math.abs(p.clientY-h*.472)<h*.33)" +
   "d.dataset.packEager=1+(+d.dataset.packEager||0)%2}" +
   // `t`: where the press went down; 0 once it has counted as a pull.
   "var t,o={capture:true,passive:true};function down(p){t=p}" +
