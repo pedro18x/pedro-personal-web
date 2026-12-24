@@ -727,6 +727,23 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   }, [state.phase]);
   /** A put-away is playing: the sealed pack's words wait until its seam is whole (the scene says when). */
   const [sealing, setSealing] = useState(false);
+  // Pressed before the invitation had come: it would only show up to leave
+  // again. It waits until the press is let go and has not opened the pack.
+  const [pressedFirst, setPressedFirst] = useState(false);
+  useEffect(() => {
+    if (!pressedFirst) return;
+    let id: ReturnType<typeof setTimeout>;
+    const letGo = () => {
+      id = setTimeout(() => setPressedFirst(false), 150);
+    };
+    window.addEventListener("pointerup", letGo, { once: true });
+    window.addEventListener("pointercancel", letGo, { once: true });
+    return () => {
+      clearTimeout(id);
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+    };
+  }, [pressedFirst]);
   const onResealed = useCallback(() => setSealing(false), []);
   useEffect(() => {
     if (state.phase !== "sealed") setSealing(false);
@@ -2404,8 +2421,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const dealt = !listOpen && !initialRoute && webgl === "yes" && state.phase !== "fallback";
   // Into the opening shot the still and the live frame are as good as the
   // same pixels, so the hand-over is a cut, softened over 80 ms (see the
-  // CSS), before the pack starts to turn (ENTRANCE.beats).
+  // CSS), before the pack starts to turn (ENTRANCE.beats). A press within those
+  // moves the pack at once, and the still goes with that frame.
   const cutToScene = state.phase === "arriving";
+  const [cutBegun, setCutBegun] = useState(false);
+  if (cutToScene && !cutBegun) setCutBegun(true);
   // So is it from the first cards' pictures to the cards, once the scene has
   // drawn them in the pictures' places (data-pack-due). At rest there the
   // light comes onto them over a moment (--dealt-over).
@@ -2471,7 +2491,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           ref={poster}
           className="pack-poster"
           data-shown={showPoster ? "1" : "0"}
-          data-cut={cutToScene ? "1" : undefined}
+          data-cut={cutToScene ? "1" : cutBegun ? "2" : undefined}
           data-slow={slowLoad ? "" : undefined}
           style={{ "--settle": `${ENTRANCE.preroll.settle}s` } as CSSProperties}
           aria-hidden="true"
@@ -2566,6 +2586,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           onPointerDownCapture={(e) => {
             const menu = e.ctrlKey && navigator.platform.startsWith("Mac");
             if (e.button !== 0 || menu) e.stopPropagation();
+            else if (state.phase === "arriving" && !invited) setPressedFirst(true);
           }}
           onPointerDown={settleEarly}
         >
@@ -2722,7 +2743,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         {(invitedNow || state.phase === "opening") && (
           <div
             data-row="sealed"
-            className={`transition-[opacity,visibility] duration-200 ${state.phase === "opening" ? "invisible opacity-0" : sealing ? "opacity-0" : "pointer-events-auto"}`}
+            className={`transition-[opacity,visibility] duration-200 ${state.phase === "opening" ? "invisible opacity-0" : sealing || pressedFirst ? "opacity-0" : "pointer-events-auto"}`}
           >
             <button
               type="button"

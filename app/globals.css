@@ -876,6 +876,11 @@ body:has(.page-carry:not([data-over])) .pack-dealing {
     opacity: 0;
   }
 }
+.pack-poster[data-cut="2"],
+.pack-poster[data-cut="2"] .pack-poster-still {
+  opacity: 0;
+  transition: none;
+}
 /* The still's own box, so it can carry its arrival (the focus pull, in PREROLL_CSS). */
 .pack-poster-motion {
   position: absolute;

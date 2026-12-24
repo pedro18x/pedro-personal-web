@@ -188,7 +188,7 @@ export const ENTRANCE = {
   /** Shadow softness (VSM radius drive) at frame one and just before the settle. */
   shadow: { start: 0.85, lifted: 0.45 },
   /** A press or a key during the sequence finishes it from where it is. */
-  earlySettle: 0.2,
+  earlySettle: 0.3,
   /**
    * The still's own move. The page shows the shot's first frame while the
    * scene loads (0.3 s on a fast laptop, seconds on a phone), and a frozen

@@ -21,7 +21,7 @@
 import * as THREE from "three";
 import { isMobile, packPose, stackPose, type Viewport } from "./layout";
 import { prerollAt, stillView } from "./preroll";
-import type { Rig } from "./rig";
+import type { EntranceParams, Rig } from "./rig";
 import { CAMERA, ENTRANCE, IDLE, PACK } from "./tunables";
 
 const deg = (d: number): number => (d * Math.PI) / 180;
@@ -319,7 +319,15 @@ export function buildEntrance(
   e.u = 0;
   e.w = 0;
   e.g = 0;
+  for (const k of PARAMS) speed[k] = 0;
+  let last = { ...e, t: 0 };
   const apply = () => {
+    const t = timeline.time();
+    const dt = (t - last.t) / timeline.timeScale();
+    if (dt > 0) {
+      for (const k of PARAMS) speed[k] = (e[k] - last[k]) / dt;
+      last = { ...e, t };
+    }
     applyEntrance(rig, vp);
     hooks.onUpdate();
   };
@@ -358,10 +366,16 @@ export function buildEntrance(
   return timeline;
 }
 
+const PARAMS = ["d", "u", "w", "g"] as const;
+/** How fast each parameter moves (per second), kept for a press that cuts the shot short. */
+const speed: EntranceParams = { d: 0, u: 0, w: 0, g: 0 };
+
 /**
  * A deliberate input finishes the scene from wherever it is: every
- * parameter eases to its end value together, so the camera, the pack and
- * the light arrive at the interactive composition as one movement.
+ * parameter goes on to its end value at the speed it had, picks up and comes
+ * to rest, all together, so the camera, the pack and the light arrive at the
+ * interactive composition as one movement. Begun again part way (a tear, an
+ * opening) with the time that is left, it is the same movement still.
  */
 export function settleEntrance(
   timeline: gsap.core.Timeline,
@@ -371,16 +385,26 @@ export function settleEntrance(
   onUpdate: () => void,
 ): void {
   const e = rig.entrance;
+  // What is left of each: s^3 (a + b s), s running from 1 to 0. Its value and
+  // speed are the parameter's at s = 1, and it stops without a jolt at 0.
+  const left = PARAMS.map((k) => {
+    const rest = 1 - e[k];
+    const v = Math.min(speed[k] * duration, 3 * rest);
+    return { k, a: 4 * rest - v, b: v - 3 * rest };
+  });
+  const clock = { s: 1 };
   timeline.to(
-    e,
+    clock,
     {
-      d: 1,
-      u: 1,
-      w: 1,
-      g: 1,
+      s: 0,
       duration,
-      ease: "power3.out",
+      ease: "none",
       onUpdate: () => {
+        const { s } = clock;
+        for (const { k, a, b } of left) {
+          e[k] = 1 - s ** 3 * (a + b * s);
+          speed[k] = (s ** 2 * (3 * a + 4 * b * s)) / duration;
+        }
         applyEntrance(rig, vp);
         onUpdate();
       },

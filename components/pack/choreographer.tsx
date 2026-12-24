@@ -432,6 +432,7 @@ export function Choreographer({
     const settle = (duration: number) => {
       settleEntrance(timeline, rig, vp, duration, invalidate);
       settleFor.current = duration;
+      fromNextFrame(timeline);
     };
     // The picture a card shares with its page goes back to the card with it.
     // A trip still under way turns round where it is; one cut short by a
@@ -1130,7 +1131,7 @@ export function Choreographer({
         const pull = auto ? pullSeal : pullOn((t.handVelocity.x * run) / Math.max(1e-3, remaining));
         // Setting all this up takes a frame or two. A tap's pull may start
         // that far in; a strip already in the hand would leap over it.
-        if (!auto) fromNextFrame(timeline);
+        if (!auto && !resume) fromNextFrame(timeline);
         // Freeze the choice before moving. A late print must never switch
         // the choreography halfway through an opening.
         const coast = rig.coastReady;
