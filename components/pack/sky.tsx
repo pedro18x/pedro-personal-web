@@ -82,23 +82,30 @@ function sailAt(svg: SVGSVGElement, p: Point, lift: number, bank = 0, landing = 
 /** Between two strokes nothing runs from the kite to the paper. */
 const unhook = (svg: SVGSVGElement) => svg.querySelector("[data-lead]")!.setAttribute("d", "");
 
+/** The string from the hands to where the ink begins, or to the kite in the breeze. */
+const stringTo = (start?: Point) =>
+  start
+    ? `${hand}Q${HANDS.x + (start.x - HANDS.x) * 0.64 + Math.min(70, Math.abs(start.y - HANDS.y) * 0.15)} ${HANDS.y + (start.y - HANDS.y) * 0.39} ${start.x} ${start.y}`
+    : breezy;
+
 function showPrint(svg: SVGSVGElement, lines: Flight) {
   svg.querySelector("[data-ink]")!.setAttribute("d", lines.map(inkPath).join(""));
   const start = lines[0]?.[0];
-  svg
-    .querySelector("[data-string]")!
-    .setAttribute(
-      "d",
-      start
-        ? `${hand}Q${HANDS.x + (start.x - HANDS.x) * 0.64 + Math.min(70, Math.abs(start.y - HANDS.y) * 0.15)} ${HANDS.y + (start.y - HANDS.y) * 0.39} ${start.x} ${start.y}`
-        : breezy,
-    );
+  svg.querySelector("[data-string]")!.setAttribute("d", stringTo(start));
   if (!start) {
     svg.querySelector("[data-lead]")!.setAttribute("d", "");
     svg
       .querySelector("[data-sail]")!
       .setAttribute("transform", `translate(${home.x} ${home.y}) rotate(26) scale(1.32)`);
   }
+}
+
+/** Ink that is taken off the paper, and the string that ran from it, fade where they were. */
+function fadeInk(svg: SVGSVGElement, ink: string, lead: string) {
+  if (!ink) return;
+  const gone = svg.querySelector<SVGGElement>("[data-gone]")!;
+  gone.querySelectorAll("path").forEach((path, i) => path.setAttribute("d", i ? ink : lead));
+  gone.animate({ opacity: [1, 0] }, { duration: 180, easing: "ease-out" });
 }
 
 // Local to the sail. Use the same knots as the wind simulation so that
@@ -439,6 +446,68 @@ export function flySail(svg: SVGSVGElement, from: { x: number; y: number; size: 
   };
 }
 
+/** Takes the string from the way it runs to `d`: a frame of it for each `m`, 0 to 1. Returns its end. */
+function swingString(svg: SVGSVGElement, d: string) {
+  const line = svg.querySelector<SVGPathElement>("[data-string]")!;
+  const same = line.getAttribute("d") === d;
+  const was = readString(line);
+  line.setAttribute("d", d);
+  const next = readString(line);
+  let there = same;
+  return (m: number): Point => {
+    if (there) return next.end;
+    if (m >= 1) {
+      there = true;
+      line.setAttribute("d", d);
+      return next.end;
+    }
+    const end = {
+      x: was.end.x + (next.end.x - was.end.x) * m,
+      y: was.end.y + (next.end.y - was.end.y) * m,
+    };
+    line.setAttribute(
+      "d",
+      next.loop ? pullString(next, was, 1 - m, HANDS, end) : pullString(was, next, m, HANDS, end),
+    );
+    return end;
+  };
+}
+
+/** Runs the string on from its end to the kite, wherever that is. */
+function followKite(svg: SVGSVGElement, from: Point, slack: number) {
+  const { x, y } = poseOf(svg);
+  svg
+    .querySelector("[data-lead]")!
+    .setAttribute("d", leadPath(from, x - from.x, y - from.y, slack));
+}
+
+/** The kite goes back up to its place in the breeze, over an empty paper. */
+function flyHome(svg: SVGSVGElement, taken: () => boolean) {
+  const sail = svg.querySelector<SVGGElement>("[data-sail]")!;
+  const was = poseOf(svg);
+  const string = swingString(svg, breezy);
+  const start = performance.now();
+  const duration = clamp(260 + distance(was, home) * 0.3, 280, 460);
+  let id = 0;
+  const frame = (now: number) => {
+    // A pen that comes down on the way takes the kite with it.
+    if (taken() || svg.parentElement?.dataset.closing || "lifting" in svg.dataset) return;
+    const t = (now - start) / duration;
+    if (t >= 1) return showPrint(svg, []);
+    const m = glide(t);
+    const mix = (a: number, b: number) => a + (b - a) * m;
+    const turn = mix((was.a * 180) / Math.PI, 26);
+    sail.setAttribute(
+      "transform",
+      `translate(${mix(was.x, home.x)} ${mix(was.y, home.y)}) rotate(${turn}) scale(${mix(was.sx, 1.32)})`,
+    );
+    followKite(svg, string(m), 1 - m);
+    id = requestAnimationFrame(frame);
+  };
+  frame(start);
+  return () => cancelAnimationFrame(id);
+}
+
 // Ease just the ends of a stroke. The middle follows the ink at a
 // steady pace, including around tight loops. The pen lifts between marks.
 function strokeProgress(t: number) {
@@ -449,7 +518,10 @@ function strokeProgress(t: number) {
   return t < 0.5 ? eased : 1 - eased;
 }
 
+/** The kite flies to where the ink begins, and lays it down again behind it. */
 function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
+  const string = swingString(svg, stringTo(lines[0][0]));
+  const behind = callSail(svg, lines[0][0], 0);
   const ink = svg.querySelector<SVGPathElement>("[data-ink]")!;
   const measure = svg.querySelector<SVGPathElement>("[data-measure]")!;
   let total = 0;
@@ -467,8 +539,13 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
     return { d, start, length, write, end: total, from, to: line[0], travel, gap };
   });
   let id = 0,
-    current = -1;
-  const start = performance.now();
+    current = -1,
+    // The ink of the lines that are done, and of this one up to the kite.
+    finished = "",
+    laid = "",
+    reach = 0;
+  // The pen is off once the kite is nearly at it.
+  const start = performance.now() + Math.min(150, Math.hypot(behind.x, behind.y) * 0.4);
   const duration = clamp(total, parts.length === 1 && parts[0].length < 30 ? 220 : 540, 4300);
   function fly(now: number) {
     if (svg.parentElement?.dataset.closing) return;
@@ -479,16 +556,15 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
     const elapsed = pos - part.start;
     if (current !== i) {
       current = i;
-      // A zero-length dash with a round cap would print the next dot
-      // while the sail is still in the air.
-      measure.removeAttribute("d");
-      ink.setAttribute(
-        "d",
-        parts
-          .slice(0, i)
-          .map((p) => p.d)
-          .join(""),
-      );
+      finished = parts
+        .slice(0, i)
+        .map((p) => p.d)
+        .join("");
+      measure.setAttribute("d", part.d);
+      const { x, y } = measure.getPointAtLength(0);
+      laid = `M${x} ${y}`;
+      reach = 0;
+      ink.setAttribute("d", finished);
     }
     if (elapsed < 0) {
       const r = 1 + elapsed / part.travel;
@@ -502,13 +578,20 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
       sailAt(svg, tip, 0, clamp(dx * 0.12, -18, 18) * arc);
       unhook(svg);
     } else {
-      if (!measure.hasAttribute("d")) measure.setAttribute("d", part.d);
       const progress = part.length * strokeProgress(clamp(elapsed / part.write, 0, 1));
       const tip = measure.getPointAtLength(progress);
       const before = measure.getPointAtLength(Math.max(0, progress - 16));
       const level = Math.min(1, (part.length - progress) / 16);
-      measure.style.strokeDasharray = progress + " " + (part.length + 1);
-      sailAt(svg, tip, 0, clamp(tip.x - before.x, -16, 16) * level);
+      // Safari does not repaint a dash that grows, so the line itself does.
+      while (reach + 4 < progress) {
+        const { x, y } = measure.getPointAtLength((reach += 4));
+        laid += `L${x.toFixed(1)} ${y.toFixed(1)}`;
+      }
+      if (t) ink.setAttribute("d", `${finished}${laid}L${tip.x} ${tip.y}`);
+      sailAt(svg, tip, 0, clamp(tip.x - before.x, -16, 16) * level, tip, behind);
+      const late = lateness(behind);
+      const end = string(1 - late);
+      if (late) followKite(svg, end, late);
     }
     if (t < 1) id = requestAnimationFrame(fly);
     else done();
@@ -569,20 +652,28 @@ export function Sky({
     }
     const tilt = bank.current;
     bank.current = 0;
+    const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    const flies = !motion.matches && !pen.current && !("lifting" in svg.dataset);
+    const ink = svg.querySelector("[data-ink]")!.getAttribute("d") ?? "";
+    const lead = svg.querySelector("[data-lead]")!.getAttribute("d") ?? "";
+    if (flies && playing && lines.length) {
+      fadeInk(svg, ink, lead);
+      return replay(svg, lines, onEnd);
+    }
+    if (flies && !lines.length) {
+      fadeInk(svg, ink, lead);
+      if (distance(poseOf(svg), home) > 1) {
+        svg.querySelector("[data-ink]")!.setAttribute("d", "");
+        return flyHome(svg, () => !!pen.current && !!called.current);
+      }
+    }
     showPrint(svg, lines);
     // A hand off the paper has ended a stroke and still holds the kite.
     if (!lines.length || pen.current) return;
-    const motion = matchMedia("(prefers-reduced-motion: reduce)");
-    if (playing && !motion.matches) {
-      const stop = replay(svg, lines, onEnd);
-      return () => {
-        stop();
-        const measure = svg.querySelector<SVGPathElement>("[data-measure]")!;
-        measure.setAttribute("d", "");
-        measure.style.strokeDasharray = "";
-      };
-    }
     if (playing) onEnd();
+    // The last line, taken back.
+    const left = svg.querySelector("[data-ink]")!.getAttribute("d")!;
+    if (flies && ink.startsWith(left)) fadeInk(svg, ink.slice(left.length), lead);
     const last = lines[lines.length - 1],
       tip = last[last.length - 1];
     const landing = openSky(lines, tip);
@@ -755,10 +846,8 @@ export function Sky({
         <mask id="shore">
           <rect x="456" y="396" width="552" height="704" fill="url(#sea-fade)" />
         </mask>
-        <g id="flight-ink">
-          <path data-ink="" />
-          <path data-measure="" />
-        </g>
+        <path id="flight-ink" data-ink="" />
+        <path data-measure="" />
         <clipPath id="flight-crop">
           <path d="M0 0H1008V1052Q1008 1100 960 1100H48Q0 1100 0 1052Z" />
         </clipPath>
@@ -786,10 +875,15 @@ export function Sky({
       </g>
       <g fill="none" strokeLinecap="round" strokeLinejoin="round" stroke="var(--ink)">
         {onCard && <path data-edge="" strokeWidth="7" stroke="#f7f8f4" />}
+        {/* The ink's pale edge lies under the string, so the string reaches the ink. */}
+        <use href="#flight-ink" stroke="#f9faf3" strokeWidth="12" opacity="0.8" />
         <path data-string="" strokeWidth="3.3" d={breezy} />
         <path data-lead="" strokeWidth="3.3" />
-        <use href="#flight-ink" stroke="#f9faf3" strokeWidth="12" opacity="0.8" />
         <use href="#flight-ink" strokeWidth="7.5" />
+        <g data-gone="" opacity="0">
+          <path strokeWidth="3.3" />
+          <path strokeWidth="7.5" />
+        </g>
       </g>
       <g data-sail="" transform="translate(724 240) rotate(26) scale(1.32)">
         <path

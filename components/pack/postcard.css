@@ -51,7 +51,8 @@ html:has(.flight-table) {
   user-select: none;
 }
 .flight-paper:focus-visible:not([data-quiet-focus]) + .flight-invitation,
-.flight-paper[data-drawing] + .flight-invitation {
+.flight-paper[data-drawing] + .flight-invitation,
+[data-sent] .flight-invitation {
   visibility: hidden;
 }
 .flight-tools {
@@ -98,7 +99,8 @@ html:has(.flight-table) {
   display: block;
   width: 100%;
   aspect-ratio: 1008/1100;
-  background: #f8f8f2;
+  /* The paper of the shore's own picture, which begins part way down. */
+  background: #f8f9f4;
   border-radius: 4.5% / 4.12%;
   overflow: hidden;
   box-shadow:
@@ -125,12 +127,27 @@ html:has(.flight-table) {
   justify-content: center;
   gap: 8px;
 }
+.flight-actions[data-gone] {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50%;
+  pointer-events: none;
+}
+.flight-actions[data-gone] .flight-back {
+  visibility: hidden;
+}
 .flight-actions button[data-replay] {
   min-width: 96px;
 }
 .flight-actions button:last-child {
   color: var(--ink);
   border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+}
+@media (hover: hover) and (pointer: fine) {
+  .flight-actions button:last-child:hover:not(:only-child, :disabled, [aria-disabled="true"]) {
+    border-color: color-mix(in srgb, var(--ink) 46%, transparent);
+  }
 }
 @media (max-width: 599px) {
   .flight-table {
@@ -328,6 +345,15 @@ html:has(.flight-table) {
   }
 }
 @media (prefers-reduced-motion: no-preference) {
+  .flight-actions:not([data-gone]) > :not(.flight-back) {
+    animation: clear-copy 160ms ease-out;
+  }
+  .flight-actions[data-late] > .flight-back {
+    animation: clear-copy 140ms 100ms ease-out backwards;
+  }
+  .flight-invitation[data-late] {
+    animation: clear-copy 200ms 220ms ease-out backwards;
+  }
   .flight-card .flight-print[data-ready] .flight-invitation,
   .flight-list .flight-invitation {
     animation: clear-copy 220ms 380ms ease-out backwards;
@@ -367,7 +393,7 @@ html:has(.flight-table) {
   content: "";
   position: absolute;
   inset: 0;
-  background: #f8f8f2;
+  background: #f8f9f4;
   border-radius: 4.5% / 4.12%;
   box-shadow:
     0 0 0 1px #1a292019,
@@ -418,7 +444,7 @@ html:has(.flight-table) {
 .flight-card :is(use, [data-lead]) {
   transition: opacity 160ms ease-out;
 }
-.flight-card [data-closing] :is(use, [data-lead], [data-cursor]) {
+.flight-card [data-closing] :is(use, [data-lead], [data-cursor], [data-gone]) {
   opacity: 0;
   transition: opacity 120ms ease-out;
 }

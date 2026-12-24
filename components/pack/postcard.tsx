@@ -51,6 +51,19 @@ function fit(print: HTMLCanvasElement, surface: HTMLElement): HTMLCanvasElement 
   return half;
 }
 
+/** The buttons of a drawing go as it does, a moment behind the press. */
+function fadeButtons(row: HTMLElement) {
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const gone = row.cloneNode(true) as HTMLElement;
+  gone.inert = true;
+  gone.setAttribute("aria-hidden", "true");
+  gone.dataset.gone = "";
+  gone.style.width = `${row.offsetWidth}px`;
+  row.after(gone);
+  const fade = gone.animate({ opacity: [1, 0] }, { duration: 120, easing: "ease-out" });
+  fade.onfinish = fade.oncancel = () => gone.remove();
+}
+
 export function Postcard({ inline }: { inline?: Inline }) {
   const rig = inline?.rig;
   const row = inline?.row;
@@ -67,6 +80,9 @@ export function Postcard({ inline }: { inline?: Inline }) {
   const [notice, setNotice] = useState("");
   const endReplay = useCallback(() => setPlaying(false), []);
   const paper = useRef<SVGSVGElement>(null);
+  const actions = useRef<HTMLDivElement>(null);
+  /** The paper has been cleared: its words wait for the kite to be back up. */
+  const [cleared, setCleared] = useState(false);
   const lines = useMemo(() => (received ? strokes : printFlight(strokes)), [received, strokes]);
   const empty = !lines.length;
   const full = lines.length === MAX_STROKES;
@@ -175,6 +191,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
       setReceived(!!drawing);
       setPlaying(!!drawing && !motion.matches);
       setNotice(code && !drawing ? "Incomplete link." : "");
+      delete document.documentElement.dataset.sent;
     }
     readPreference();
     motion.addEventListener("change", readPreference);
@@ -197,6 +214,8 @@ export function Postcard({ inline }: { inline?: Inline }) {
   function fresh() {
     // A step of its own: the browser's Back brings the friend's drawing again.
     if (received) history.pushState(history.state, "", "/postcard");
+    fadeButtons(actions.current!);
+    setCleared(true);
     setStrokes([]);
     setReceived(false);
     setPlaying(false);
@@ -223,7 +242,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
           onEnd={endReplay}
         />
         {empty && (
-          <span className="flight-invitation" aria-hidden="true">
+          <span className="flight-invitation" data-late={cleared || undefined} aria-hidden="true">
             Drag to draw
           </span>
         )}
@@ -237,7 +256,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
         <p className="flight-notice" role="status">
           {notice || (full && !received ? "Undo to draw more." : "")}
         </p>
-        <div className="flight-actions">
+        <div className="flight-actions" data-late={(cleared && empty) || undefined} ref={actions}>
           {inline && (
             <button
               type="button"
