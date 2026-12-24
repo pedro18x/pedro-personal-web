@@ -356,17 +356,24 @@ html[data-pack-skip] .pack-poster {
   opacity: 0;
 }
 /* A press on the still, before there is a pack to tear (STILL_READY_JS): it
-   gives in the hand at once, and tears when it has landed. Two names, so a
-   second press moves it again. */
+   gives in the hand at once, rocks there for as long as it has to wait, and
+   tears when it has landed. Two names, so a second press moves it again. The
+   live pack moves with its still, so the one can take over from the other at
+   any moment. */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-pack-eager="1"] .pack-poster {
-    animation: pack-give-1 560ms ease-in-out;
+  html[data-pack-eager="1"] :is(.pack-poster, .pack-canvas) {
+    animation:
+      pack-give-1 560ms ease-in-out,
+      pack-rock-1 1500ms ease-in-out 560ms infinite;
   }
-  html[data-pack-eager="2"] .pack-poster {
-    animation: pack-give-2 560ms ease-in-out;
+  html[data-pack-eager="2"] :is(.pack-poster, .pack-canvas) {
+    animation:
+      pack-give-2 560ms ease-in-out,
+      pack-rock-2 1500ms ease-in-out 560ms infinite;
   }
 }
-.pack-poster {
+.pack-poster,
+.pack-canvas {
   transform-origin: 50% calc(50% - 2.77svh);
 }
 @keyframes pack-give-1 {
@@ -389,6 +396,22 @@ html[data-pack-skip] .pack-poster {
   }
   66% {
     transform: rotate(1.2deg) scale(1.02);
+  }
+}
+@keyframes pack-rock-1 {
+  30% {
+    transform: rotate(-2deg) scale(1.03);
+  }
+  66% {
+    transform: rotate(1.4deg) scale(1.02);
+  }
+}
+@keyframes pack-rock-2 {
+  30% {
+    transform: rotate(-2deg) scale(1.03);
+  }
+  66% {
+    transform: rotate(1.4deg) scale(1.02);
   }
 }
 /* It is on its way to being torn: nobody has to be told how. */

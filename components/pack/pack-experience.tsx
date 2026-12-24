@@ -344,6 +344,10 @@ const FALLBACK_INTRO = "This browser can’t show the pack in 3D, so here are th
 
 /** How long a pack pressed before it was there waits for the opening's picture, once it has landed. */
 const EAGER_WAIT_MS = 1600;
+/** The still's last trace, over the live pack (.pack-poster[data-cut]). */
+const STILL_FADES_MS = 90;
+/** Its rocking goes out as the hand sets off. */
+const REST = { duration: 280, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" };
 /** This far into the loading picture's move the line under the pack no longer waits for the scene. */
 const LATE_SCENE_MS = 1200;
 
@@ -1524,7 +1528,15 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (!dataset.packEager || state.phase === "loading") return;
     const arriving = state.phase === "arriving";
     if (!arriving && state.phase !== "sealed") {
-      if (state.phase !== "opening") delete dataset.packEager;
+      // It has rocked in the hand since the press (globals.css), and comes to
+      // rest under the tear.
+      const canvas = stage.current?.querySelector(".pack-canvas");
+      if (canvas && +dataset.packEager) {
+        const { transform } = getComputedStyle(canvas);
+        if (transform !== "none") canvas.animate([{ transform }, { transform: "none" }], REST);
+      }
+      if (state.phase === "opening") dataset.packEager = "0";
+      else delete dataset.packEager;
       return;
     }
     // With the picture in, the arrival is not waited out: it goes on into the
@@ -1533,9 +1545,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       dispatch({ type: "OPEN" });
       return;
     }
-    const until = arriving ? Infinity : performance.now() + EAGER_WAIT_MS;
+    const now = performance.now();
+    // The arrival is cut short once the still has faded out over it: any sooner
+    // and the pack moves away under its own picture.
+    const after = arriving ? now + STILL_FADES_MS : 0;
+    const until = arriving ? Infinity : now + EAGER_WAIT_MS;
     const id = setInterval(() => {
-      if (!rig.coastReady && performance.now() < until) return;
+      if (performance.now() < after || (!rig.coastReady && performance.now() < until)) return;
       clearInterval(id);
       dispatch({ type: arriving ? "ARRIVED" : "OPEN" });
     }, 40);

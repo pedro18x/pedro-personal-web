@@ -69,6 +69,8 @@ export function useEarlyPick(
   useEffect(() => {
     const down = (e: PointerEvent) => {
       if (!now.current.landing || !e.isPrimary || e.button !== 0 || taken.current !== null) return;
+      // In the wrapper still: a second press on the pack is meant for the pack.
+      if (rig.withdraw < 1) return;
       if (e.ctrlKey && navigator.platform.startsWith("Mac")) return;
       if (e.target instanceof Element && e.target.closest("a, button, input, textarea")) return;
       const index = frontAt(rig, camera, e.clientX, e.clientY);
