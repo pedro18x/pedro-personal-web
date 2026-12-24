@@ -3028,7 +3028,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
               Five cards, as a list.
             </ListHeading>
             {state.phase === "fallback" && (
-              <p className="mt-2 text-[15px] leading-[1.6] text-[#6a6e69]">{FALLBACK_INTRO}</p>
+              <p className="mt-2 text-[0.9375rem] leading-[1.6] text-[#6a6e69]">{FALLBACK_INTRO}</p>
             )}
           </header>
           <ol className="mt-8">
@@ -3051,7 +3051,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   ) : (
                     <StillPrint card={card} />
                   ))}
-                <h2 className="text-[22px] font-medium leading-tight tracking-[-0.03em]">
+                <h2 className="text-[1.375rem] font-medium leading-tight tracking-[-0.03em]">
                   {card.title}
                 </h2>
                 <div className="collection-copy">
@@ -3080,7 +3080,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                         )}
                         {/* A wide space, not a margin: it goes when the note wraps. */}
                         <span className="[word-spacing:4px]"> </span>
-                        <span className="inline-block text-[13px] font-normal text-faint">
+                        <span className="inline-block text-[0.8125rem] font-normal text-faint">
                           {row.note}
                         </span>
                       </p>

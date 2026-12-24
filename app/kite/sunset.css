@@ -150,7 +150,7 @@
 .bay-notice {
   position: absolute;
   bottom: calc(100% + 9px);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 /* The buttons stand where a card's do (.pack-hud), 26px or more under the
    sheet: the words between them keep 10px clear of it. */

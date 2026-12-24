@@ -40,7 +40,7 @@
   left: 30%;
   transform: translate(-50%, -50%);
   color: #6e3266;
-  font-size: clamp(14px, 1.9vmin, 17px);
+  font-size: clamp(0.875rem, 1.9vmin, 1.0625rem);
   letter-spacing: -0.015em;
   pointer-events: none;
   user-select: none;
@@ -60,7 +60,7 @@
   align-items: center;
   justify-content: center;
   color: #6e3266;
-  font-size: 14px;
+  font-size: 0.875rem;
 }
 .flight-paper:focus:not(:focus-visible) {
   outline: none;
@@ -87,7 +87,7 @@
   inset-inline: 0;
   color: #51554e;
   text-align: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .flight-paper {
   display: block;
@@ -144,7 +144,7 @@
 }
 @media (max-width: 354px) {
   .flight-actions .pack-pill {
-    font-size: 13px;
+    font-size: 0.8125rem;
   }
   .flight-actions button:not(:last-child) svg {
     display: none;

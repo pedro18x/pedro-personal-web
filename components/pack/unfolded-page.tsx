@@ -71,7 +71,7 @@ interface UnfoldedPageProps {
 const CONTACT_LABEL =
   cards.find((c) => c.detailRoute === "/contact")?.primaryAction?.label ?? "Write to me";
 
-const MONO_LABEL = "font-mono text-[12px] uppercase tracking-[0.1em] text-[#5f635e]";
+const MONO_LABEL = "font-mono text-[0.75rem] uppercase tracking-[0.1em] text-[#5f635e]";
 
 /** "Mar 2026 – Present" reads "Mar 2026 to now", as on the cards. */
 const period = (p: string) => p.replace("Present", "now").split(/\s[–-]\s/);
@@ -163,10 +163,10 @@ function Entry({ entry }: { entry: TimelineEntry }) {
         </span>
       </Meta>
       <div>
-        <h3 className="text-[19px] font-medium leading-[1.35] tracking-[-0.025em]">
+        <h3 className="text-[1.1875rem] font-medium leading-[1.35] tracking-[-0.025em]">
           {entry.title}
         </h3>
-        <p className="mt-1 text-[15px] leading-[1.5] text-[#5f635e]">
+        <p className="mt-1 text-[0.9375rem] leading-[1.5] text-[#5f635e]">
           {entry.orgUrl ? (
             <a
               href={entry.orgUrl}
@@ -181,7 +181,7 @@ function Entry({ entry }: { entry: TimelineEntry }) {
             entry.org
           )}
         </p>
-        <div className="mt-1.5 space-y-3 text-[16px] leading-[1.55] text-[#4d524c]">
+        <div className="mt-1.5 space-y-3 text-[1rem] leading-[1.55] text-[#4d524c]">
           {entry.paragraphs.map((paragraph) => (
             <p key={paragraph}>
               <Linked text={paragraph} link={entry.link} />
@@ -449,7 +449,7 @@ export function UnfoldedPage({
                                 </span>
                               ))}
                             </Meta>
-                            <h3 className="text-[22px] font-medium leading-[1.3] tracking-[-0.03em]">
+                            <h3 className="text-[1.375rem] font-medium leading-[1.3] tracking-[-0.03em]">
                               <a
                                 className="project-link"
                                 href={item.url}
@@ -463,7 +463,7 @@ export function UnfoldedPage({
                           </div>
                           <ProjectFigure kind={item.art} />
                           <div className={ENTRY_GRID}>
-                            <p className="text-balance text-[16px] leading-[1.55] text-[#4d524c] sm:col-start-2">
+                            <p className="text-balance text-[1rem] leading-[1.55] text-[#4d524c] sm:col-start-2">
                               {item.description}
                             </p>
                           </div>
@@ -481,7 +481,7 @@ export function UnfoldedPage({
                 {route === "/contact" && (
                   <div className="letter-page mt-5 flex flex-col gap-4 sm:mt-8 sm:gap-8">
                     <ContactForm />
-                    <p className="text-[15px] leading-[1.55] text-[#5f635e]">
+                    <p className="text-[0.9375rem] leading-[1.55] text-[#5f635e]">
                       I’m also on{" "}
                       <a
                         href={site.github}
