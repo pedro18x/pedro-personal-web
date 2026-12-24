@@ -35,7 +35,7 @@ const CARDS_AHEAD_MS = 2500;
 /** How long the visitor's hands are still before the cards are set out behind that page. */
 const STILL_MS = 700;
 /** And where nothing has moved at all since they were fetched. */
-const UNTOUCHED_MS = 8000;
+const UNTOUCHED_MS = 3000;
 const MOVES = ["pointermove", "pointerdown", "touchmove", "wheel", "scroll", "keydown"];
 
 /**

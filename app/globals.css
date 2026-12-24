@@ -1317,6 +1317,17 @@ html:not([data-pack-still]) .pack-poster-shade {
   opacity: 0;
   transition-duration: 110ms;
 }
+/* The bar's own paper is gone at once: a strip of the page's stands in for it,
+   so what had passed under the links does not show again on its way out. */
+.pack-page[data-presence="leaving"] .page-paper::after {
+  content: "";
+  position: absolute;
+  z-index: 5;
+  inset: 0 0 auto;
+  height: var(--under-bar, 0);
+  background: linear-gradient(#f7f8f3 calc(100% - 14px), rgba(247, 248, 243, 0));
+  pointer-events: none;
+}
 /* Back was pressed before the cards behind it were drawn: the page lets go of
    its words from that frame on, and holds its picture for the card to take. */
 .pack-stage[data-going] :is(.paper-title, .paper-lede, .paper-intro ~ *) {
@@ -1553,7 +1564,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   font-family: var(--font-sans);
   text-transform: none;
   white-space: nowrap;
-  font-size: 0.875rem;
+  /* With the browser's text set large, the bar still holds all its words. */
+  font-size: min(0.875rem, max(14px, 5.1vw));
   font-weight: 480;
   letter-spacing: -0.015em;
   padding: 0 var(--tool-pad);
@@ -1583,6 +1595,11 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   opacity: 0;
   transition: opacity 110ms ease-out;
 }
+/* The keyboard's ring is drawn over its place. */
+.pack-tools .pack-sound:not(:only-child, [data-quiet-focus]):focus-visible::before {
+  opacity: 0;
+  transition: none;
+}
 .pack-tools .pack-sound:not(:only-child)::before {
   content: "";
   position: absolute;
@@ -1597,6 +1614,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   color: #505952;
   width: 44px;
   padding: 0;
+}
+/* Inside its box: the address ends where the box starts. */
+.pack-copy:focus-visible {
+  outline-offset: -2px;
 }
 .pack-copy .check-draw {
   color: #272a29;
@@ -1761,7 +1782,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   transform: scale(0.7);
 }
 @media (hover: hover) and (pointer: fine) {
-  .pack-sound:hover {
+  .pack-sound:hover,
+  .pack-pause:hover {
     color: #272a29;
   }
 }
@@ -1876,7 +1898,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-page-bar .pack-back {
   transition:
     opacity 160ms 80ms ease-out,
-    visibility 0s;
+    visibility 0s,
+    color 150ms ease;
 }
 /* One is gone before the other comes: two words never lie over each other. */
 .pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status .pack-pause,
@@ -2833,6 +2856,12 @@ form[data-due] [type="submit"] {
 .paper-view canvas {
   aspect-ratio: 720 / 333;
 }
+/* Between a phone and a tablet the column is a phone's, and so is its type. */
+@media (max-width: 699px) {
+  .paper-lede {
+    font-size: 1rem;
+  }
+}
 /* The plate spans both columns, so the picture's loose edge can reach under
    the words. The illustration itself belongs to the right column. */
 @media (min-width: 600px) {
@@ -3086,9 +3115,6 @@ form[data-due] [type="submit"] {
   }
   .paper-title {
     font-size: clamp(2rem, 9.5vw, 2.625rem);
-  }
-  .paper-lede {
-    font-size: 1rem;
   }
   /* The print hangs in the corner and the words run beside it, then under it. */
   .collection-entry {

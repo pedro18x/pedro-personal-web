@@ -57,6 +57,12 @@ export function writeSessionOpened(): void {
     /* no storage: the next visit simply opens the pack again */
   }
 }
+/** Put away again: a page loaded now starts on the sealed pack. */
+export function forgetSessionOpened(): void {
+  try {
+    sessionStorage.removeItem("pack-opened");
+  } catch {}
+}
 
 /** How they come up (`dealt-in` in globals.css), and the scene goes on with it. */
 export const DEALT_EASE = [0.16, 1, 0.3, 1] as const;

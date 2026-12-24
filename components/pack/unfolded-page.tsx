@@ -102,13 +102,16 @@ function Meta({ children }: { children: React.ReactNode }) {
 /** A sentence with some of its words as a link. */
 function Linked({ text, link }: { text: string; link: TimelineEntry["link"] }) {
   const at = link ? text.indexOf(link.words) : -1;
+  const code = link?.url.startsWith("https://github.com/");
   if (!link || at < 0) return <>{text}</>;
   return (
     <>
       {text.slice(0, at)}
       <a href={link.url} target="_blank" rel="noopener noreferrer" className="text-[#272a29]">
         {link.words}
-        <span className="sr-only"> (opens in a new tab)</span>
+        <span className="sr-only">
+          {code ? " (opens its code on GitHub, in a new tab)" : " (opens in a new tab)"}
+        </span>
       </a>
       {text.slice(at + link.words.length)}
     </>
@@ -295,7 +298,14 @@ export function UnfoldedPage({
     shownRoute.current = route;
     const y = returnY.current ?? 0;
     returnY.current = null;
-    window.scrollTo({ top: y, behavior: "instant" });
+    // Safari's own bar grows back at the foot of a page and moves the next one
+    // down with it, a frame or two late: held in place until that is over.
+    let frames = 6;
+    const hold = () => {
+      if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: "instant" });
+      if (frames-- > 0) requestAnimationFrame(hold);
+    };
+    hold();
     // The link in the text if that is where the window stands, else the bar's.
     const links = [...document.querySelectorAll<HTMLElement>(`.pack-page a[href="${pressed}"]`)];
     const link = links.reverse().find((el) => {
@@ -373,10 +383,13 @@ export function UnfoldedPage({
                         <p>I read everything and reply from</p>
                         <div className="flex items-center">
                           <a
-                            className="min-w-0 [overflow-wrap:anywhere]"
+                            className="min-w-0 [overflow-wrap:break-word]"
                             href={`mailto:${site.email}`}
                           >
-                            {site.email}
+                            {/* In one piece; where it cannot be, it parts after the @. */}
+                            {site.email.replace(/@.*/, "@")}
+                            <wbr />
+                            {site.email.replace(/.*@/, "")}
                           </a>
                           <CopyButton />
                         </div>

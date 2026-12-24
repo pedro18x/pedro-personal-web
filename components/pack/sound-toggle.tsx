@@ -12,7 +12,7 @@ export function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => voi
       title={on ? "Mute sound" : "Enable sound"}
       aria-pressed={on}
       // -mr: the 44 px target's icon lines up with the column's edge, like the mark.
-      className="pack-sound pointer-events-auto press -mr-[13px] flex min-h-11 min-w-11 items-center justify-center text-[#6a6e69]"
+      className="pack-sound pointer-events-auto press -mr-[13px] flex min-h-[44px] min-w-[44px] items-center justify-center text-[#6a6e69]"
       data-on={on ? "1" : "0"}
       onClick={onToggle}
     >

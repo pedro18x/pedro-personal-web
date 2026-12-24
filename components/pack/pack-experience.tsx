@@ -1,7 +1,12 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { readSessionOpened, showDealt, writeSessionOpened } from "@/lib/pack/dealt";
+import {
+  forgetSessionOpened,
+  readSessionOpened,
+  showDealt,
+  writeSessionOpened,
+} from "@/lib/pack/dealt";
 import type { Flight } from "@/lib/pack/flight";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -77,6 +82,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle } from "./sound-toggle";
 import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
+import { settleLines, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { holdPicture } from "./page-stain";
 import { addressedCard, stageEntry, useStageHistory, type Step } from "./stage-history";
@@ -95,10 +101,22 @@ import { PackAtRest } from "./pack-at-rest";
 
 type UnfoldedPageComponent = typeof import("./unfolded-page").UnfoldedPage;
 let unfoldedPage: UnfoldedPageComponent | null = null;
-/** The long-form pages (experience, contact form) stay out of the first load until a card leads to one. */
-const loadUnfoldedPage = () =>
-  import("./unfolded-page").then((m) => (unfoldedPage = m.UnfoldedPage));
-const LazyUnfoldedPage = dynamic(loadUnfoldedPage, { ssr: true });
+/**
+ * The long-form pages (experience, contact form) stay out of the first load
+ * until a card leads to one. A file lost on the way is asked for again: until
+ * it is here the server's page stays on screen.
+ */
+const loadUnfoldedPage = (tries = 3): Promise<UnfoldedPageComponent> =>
+  import("./unfolded-page").then(
+    (m) => (unfoldedPage = m.UnfoldedPage),
+    (lost) => {
+      if (tries <= 1) throw lost;
+      return new Promise<void>((again) => setTimeout(again, 700)).then(() =>
+        loadUnfoldedPage(tries - 1),
+      );
+    },
+  );
+const LazyUnfoldedPage = dynamic(() => loadUnfoldedPage(), { ssr: true });
 /**
  * Memoized: on /work and /contact the server's HTML of the page stays on
  * screen until this code arrives, but only while nothing re-renders it. The
@@ -275,8 +293,8 @@ interface PackExperienceProps {
 
 export function PackExperience({ initialRoute: servedRoute, github = null }: PackExperienceProps) {
   const pathname = usePathname();
-  // Back can lead to a page that was opened from the one the server sent.
-  const [initialRoute] = useState(servedRoute && isDetailRoute(pathname) ? pathname : servedRoute);
+  // Back and Forward can lead to a page that was opened from the one the server sent.
+  const [initialRoute] = useState(isDetailRoute(pathname) ? pathname : servedRoute);
   /**
    * `screen` is what the visitor looks at. A page opened from the top bar
    * while the cards are in their pack lies over the stage, and `state` is then
@@ -654,9 +672,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     if (state.phase !== "sealed") setSealing(false);
   }, [state.phase]);
 
-  // Remember that the pack was opened, for the rest of this session only.
+  // Remember that the pack was opened, for the rest of this session or until it is put away.
   useEffect(() => {
     if (state.phase === "hand" || state.phase === "inspecting") writeSessionOpened();
+    else if (state.phase === "sealed") forgetSessionOpened();
   }, [state.phase]);
 
   const router = useRouter();
@@ -714,7 +733,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // URL → state (browser Back/Forward). The router hears of a swipe first, so
   // one is left to onPop, which knows the browser has shown the move already.
   useEffect(() => {
-    if (swiped() && webgl === "yes") return;
+    if ((swiped() || readAgain(pathname) > 80) && webgl === "yes") return;
     if (isDetailRoute(pathname)) {
       if (!(screen.phase === "unfolded" && screen.route === pathname))
         dispatch({ type: "UNFOLD", route: pathname });
@@ -739,11 +758,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const comesUp = useRef(false);
   /** Still on the page the address opened, with no card unfolded yet. */
   const directPage = useRef(!!initialRoute);
+  /** How far down each page was read when it folded: the browser's Forward opens it there. */
+  const readTo = useRef<Partial<Record<DetailRoute, number>>>({});
+  const readAgain = (route: string) =>
+    (isDetailRoute(route) && screen.phase !== "unfolded" && readTo.current[route]) || 0;
   useLayoutEffect(() => {
     const page = stage.current?.querySelector<HTMLElement>(".page-body");
     if (wasUnfolded.current && screen.phase !== "unfolded") {
       // Restore the stage before the first refold frame, even from a page's foot.
       const y = window.scrollY;
+      readTo.current[shownRoute.current] = y;
       window.scrollTo({ top: 0, behavior: "instant" });
       // Hold the leaving page where the visitor left it while it goes. Only
       // what was in the window is the sheet.
@@ -754,8 +778,14 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // Its bar rode up with the scroll: the stage's, in its place now, comes
       // back down from there.
       const bars = stage.current?.querySelectorAll<HTMLElement>(".pack-page-bar, .pack-status");
+      const up = bars?.length ? Math.max(-y, parseFloat(getComputedStyle(bars[0]).top) || 0) : 0;
+      // What was out of sight under it stays so while the page goes.
+      if (y && bars?.length)
+        page?.parentElement?.style.setProperty(
+          "--under-bar",
+          `${bars[0].getBoundingClientRect().bottom + up + 14}px`,
+        );
       bars?.forEach((bar) => {
-        const up = Math.max(-y, parseFloat(getComputedStyle(bars[0]).top) || 0);
         if (up < 0)
           bar.animate([{ transform: `translateY(${up}px)` }, { transform: "none" }], {
             duration: SHEET.down,
@@ -764,6 +794,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       });
     } else if (screen.phase === "unfolded") {
       if (page) page.style.transform = page.style.clipPath = "";
+      page?.parentElement?.style.removeProperty("--under-bar");
     }
     wasUnfolded.current = screen.phase === "unfolded";
   }, [screen.phase]);
@@ -1015,6 +1046,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const onSwipe = () => {
       const { packList: onList, packPick } = stageEntry();
       const route = window.location.pathname;
+      const y = readAgain(route);
       const id = new URLSearchParams(window.location.search).get("card");
       const picked = packPick ? cards.findIndex((c) => c.id === id) : -1;
       if (isDetailRoute(route)) {
@@ -1023,6 +1055,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             setPresence("present");
             dispatch({ type: "UNFOLD", route, via: "browser" });
           });
+        if (y) window.scrollTo({ top: y, behavior: "instant" });
       } else if (screen.phase === "unfolded") {
         land(() => {
           setPresence("gone");
@@ -1052,9 +1085,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     };
     const onPop = () => {
       if (steps.current.wasOurs?.()) return;
-      if (swiped() && webgl === "yes") {
+      // Forward to a page read some way down opens it there, and at once: its
+      // card has only the head of it to turn into.
+      if ((swiped() || readAgain(window.location.pathname) > 80) && webgl === "yes") {
+        const shown = swiped();
         delete document.documentElement.dataset.swiped;
         onSwipe();
+        if (!shown)
+          stage.current
+            ?.querySelector(".page-body")
+            ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: CSS_EASE_STRONG });
         return;
       }
       const { packList: onList, packPick } = stageEntry();
@@ -1174,6 +1214,21 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // Browser history can restore the list over a direct card link.
   const listOrigin = inspectedIndex >= 0 ? flipButton : listButton;
   const listWasOpen = useRef(false);
+  // Before anything reads where the rows are.
+  const listInPlace = state.phase === "fallback" || listOpen;
+  useLayoutEffect(() => {
+    const list = listSection.current;
+    if (!listInPlace || !list) return;
+    settleLines(list);
+    let width = list.clientWidth;
+    const resized = new ResizeObserver(() => {
+      if (list.clientWidth === width) return;
+      width = list.clientWidth;
+      settleLines(list);
+    });
+    resized.observe(list);
+    return () => resized.disconnect();
+  }, [listInPlace]);
   useLayoutEffect(() => {
     if (listWasOpen.current === listOpen) return;
     listWasOpen.current = listOpen;
@@ -3048,7 +3103,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 </h2>
                 <div className="collection-copy">
                   {card.reverseBody.map((paragraph) => (
-                    <p key={paragraph}>{paragraph}</p>
+                    <p key={paragraph}>{whole(paragraph)}</p>
                   ))}
                   {card.id === "github" && github && (
                     <p>{`${github.total} contributions in\u00A0the\u00A0last\u00A0year.`}</p>
@@ -3063,7 +3118,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                             target="_blank"
                             rel="noopener noreferrer"
                           >
-                            {row.title}
+                            {whole(row.title)}
                             <span aria-hidden="true"> ↗</span>
                             <span className="sr-only"> (opens in a new tab)</span>
                           </a>
@@ -3076,7 +3131,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                           {row.note}
                         </span>
                       </p>
-                      {row.text && <p>{row.text}</p>}
+                      {/* Its breaks are the card's: the column here is another. */}
+                      {row.text && <p>{whole(row.text.replace(/\u00A0/g, " "))}</p>}
                     </div>
                   ))}
                   {(listAccessible || listLeaving) &&
