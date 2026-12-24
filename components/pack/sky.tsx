@@ -655,6 +655,12 @@ export function Sky({
       pen.current = null;
       delete svg.dataset.drawing;
     }
+    if ("landed" in svg.dataset) {
+      delete svg.dataset.landed;
+      const fades = svg.closest(".flight-table")!.getAnimations({ subtree: true });
+      fades.forEach((fade) => fade.finish());
+      return rest(svg, lines);
+    }
     const tilt = bank.current;
     bank.current = 0;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");

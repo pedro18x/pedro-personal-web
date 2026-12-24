@@ -185,13 +185,18 @@ export function Postcard({ inline }: { inline?: Inline }) {
       if (motion.matches) setPlaying(false);
     }
     function readLink() {
+      // A swipe on a phone has shown the paper it goes to: it is simply there.
+      const { dataset } = document.documentElement;
+      const shown = dataset.swiped === "1";
+      delete dataset.swiped;
+      if (shown) paper.current!.dataset.landed = "";
       const code = location.hash.slice(1);
       const drawing = decodeFlight(code);
       setStrokes(drawing || []);
       setReceived(!!drawing);
-      setPlaying(!!drawing && !motion.matches);
+      setPlaying(!!drawing && !motion.matches && !shown);
       setNotice(code && !drawing ? "Incomplete link." : "");
-      delete document.documentElement.dataset.sent;
+      delete dataset.sent;
     }
     readPreference();
     motion.addEventListener("change", readPreference);
