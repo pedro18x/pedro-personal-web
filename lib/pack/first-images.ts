@@ -9,6 +9,7 @@
 import { artSrc, cards, reverseScene } from "@/lib/cards";
 import { loadFonts } from "./fonts";
 import { portraitCoast, textureDpr } from "./layout";
+import { PAGE_PICTURE } from "./page-picture";
 import { refreshPeriod } from "./refresh";
 
 type Picture = HTMLImageElement | null;
@@ -92,14 +93,34 @@ export function requestCards(id: string | null): void {
   );
 }
 
+const sparing = () =>
+  !!(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
+
 /**
  * The first card's reverse, the one most visitors turn over first, while the
  * pack is still sealed and the line is free. Laid down where it always was,
- * once the hand is still (Scene, `prepare`).
+ * once the hand is still (Scene, `prepare`). Then the pictures the top bar's
+ * pages open on, which a card turns into on its way there.
  */
-export function fetchFirstReverse(): void {
-  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
-  if (!connection?.saveData) void fetchAhead(reversePicture(cards[0]));
+export async function fetchFirstReverse(): Promise<void> {
+  if (sparing()) return;
+  await fetchAhead(reversePicture(cards[0]));
+  for (const { src } of [PAGE_PICTURE["/work"], PAGE_PICTURE["/contact"]]) await fetchAhead(src);
+}
+
+let reverses: Promise<unknown> = Promise.resolve();
+/** The reverse in front of the visitor, or the next one to be. */
+export function reverseAsked(coming: Promise<unknown>): void {
+  reverses = Promise.all([reverses, coming]);
+}
+/** The next card's reverse comes right behind the open one's. */
+export function fetchReverse(card: (typeof cards)[number]): void {
+  if (!sparing()) reverseAsked(fetchAhead(reversePicture(card)));
+}
+/** For what only a press on a card needs: it never shares the line with a reverse. */
+export async function afterReverses(): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve));
+  await reverses;
 }
 
 let pending: Promise<FirstImages> | null = null;

@@ -2860,6 +2860,10 @@ form[data-due] [type="submit"] {
   width: auto;
   max-width: none;
 }
+/* Only on a slow line (comeWhole in unfolded-page.tsx). */
+.paper-view img[data-coming] {
+  opacity: 0;
+}
 /* Its own shape to the fraction: half a px off, it softens as the picture takes over. */
 .paper-view canvas {
   aspect-ratio: 720 / 333;

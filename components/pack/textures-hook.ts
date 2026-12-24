@@ -15,13 +15,16 @@ import { coastUniforms } from "@/lib/pack/coast-wind";
 import {
   coastPicture,
   fetchFirstReverse,
+  fetchReverse,
   picture,
   requestCards,
   requestFirstImages,
+  reverseAsked,
   reversePicture,
 } from "@/lib/pack/first-images";
 import { lowPowerDevice, oneCardHand, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
+import type { DetailRoute } from "@/lib/pack/routes";
 import { inksUnderLight, PAGE_PICTURE } from "@/lib/pack/page-picture";
 import {
   drawArtMask,
@@ -64,6 +67,10 @@ export interface CardTextures {
   backs: THREE.CanvasTexture[];
   /** Fetch and lay down the illustration, while the front is still showing. */
   illustrate: (index: number) => void;
+  /** Only fetch it, right behind the open card's. */
+  expect: (index: number) => void;
+  /** The pictures the pages open on, ready for a press in the top bar. */
+  readyPages: () => void;
   /** The On GitHub reverse with the earlier half year; null on every other card. */
   backsEarlier: (THREE.CanvasTexture | null)[];
   blanks: THREE.CanvasTexture[];
@@ -362,11 +369,25 @@ export function usePackTextures(
         return made(wrap(face));
       };
       const requested = new Set<number>();
+      const expect = (index: number) => {
+        if (cards[index] && !requested.has(index)) fetchReverse(cards[index]);
+      };
+      // A card's print turns into its page's header picture (page-picture).
+      const opened = new Set<DetailRoute>();
+      const readyPage = async (route: DetailRoute) => {
+        if (!alive || opened.has(route)) return;
+        opened.add(route);
+        const img = await picture(PAGE_PICTURE[route].src);
+        if (alive && img) await readyScratch(img);
+      };
+      const readyPages = () => void readyPage("/work").then(() => readyPage("/contact"));
       const illustrate = (index: number) => {
         if (requested.has(index)) return;
         requested.add(index);
         const card = cards[index];
-        const laid = picture(reversePicture(card)).then(async (img) => {
+        const coming = picture(reversePicture(card));
+        reverseAsked(coming);
+        const laid = coming.then(async (img) => {
           if (!alive || !img) return null;
           const { card: open, since } = inHand.current;
           // Its card is being read already: it comes up out of the paper.
@@ -395,12 +416,8 @@ export function usePackTextures(
           invalidate();
           return img;
         });
-        // Then the page's header picture: the print turns into it (page-picture).
         const { detailRoute } = card;
-        if (detailRoute)
-          void laid
-            .then(() => (alive ? picture(PAGE_PICTURE[detailRoute].src) : null))
-            .then((img) => img && readyScratch(img));
+        if (detailRoute) void laid.then(() => readyPage(detailRoute));
         // Its page turns into this print, or the sky that is drawn on.
         const lit = laid.then(async (img) => {
           if (!img || (!card.detailRoute && card.id !== "interests")) return;
@@ -499,6 +516,8 @@ export function usePackTextures(
         backs,
         backsEarlier,
         illustrate,
+        expect,
+        readyPages,
         blanks,
         kite,
         masks,
@@ -508,7 +527,7 @@ export function usePackTextures(
       }
       setCardTex(cardsMade);
       invalidate();
-      if (linked < 0) return fetchFirstReverse();
+      if (linked < 0) return void fetchFirstReverse();
       const all = await Promise.all(first.posters);
       if (!alive) return;
       const own = cardsMade.posters[linked];

@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { ProjectItem } from "@/lib/content";
 import { useLean } from "@/lib/pack/lean";
 import { useScrub } from "@/lib/pack/scrub";
@@ -30,6 +30,9 @@ function CityDive() {
   const box = useRef<HTMLElement>(null);
   const layers = useRef<(HTMLImageElement | null)[]>([]);
   const loaded = useRef<boolean[]>([]);
+  // Nothing shows before the whole city does. The rest follows it, so a page
+  // that opens on this picture's line has its own first.
+  const [open, setOpen] = useState(false);
   useLean(box);
 
   const nudge = useScrub(box, {
@@ -67,6 +70,7 @@ function CityDive() {
           .then(() => {
             if (gone) return;
             loaded.current[k] = true;
+            setOpen(true);
             nudge();
           })
           // A browser that cannot read the picture stays at the last one it could.
@@ -77,7 +81,7 @@ function CityDive() {
     return () => {
       gone = true;
     };
-  }, [nudge]);
+  }, [nudge, open]);
 
   return (
     <figure
@@ -87,7 +91,7 @@ function CityDive() {
       aria-label="João Pessoa in pixel art, from the whole city down to the round hotel on the beach"
     >
       <span className="figure-dive">
-        {Array.from({ length: DIVE_LEGS + 1 }, (_, k) => (
+        {Array.from({ length: open ? DIVE_LEGS + 1 : 1 }, (_, k) => (
           <picture key={k}>
             <source media="(max-width: 639px)" srcSet={`/projects/city-tall-${k}.avif`} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -103,7 +107,6 @@ function CityDive() {
               width={1600}
               height={900}
               loading="lazy"
-              // Nothing shows before the whole city does; the rest is for later.
               fetchPriority={k === 0 ? "high" : "low"}
               decoding="async"
             />

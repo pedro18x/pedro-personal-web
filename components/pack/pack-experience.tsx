@@ -698,6 +698,24 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const pageLeftAt = useRef<number | null>(null);
   const unfoldedRoute = screen.phase === "unfolded" ? screen.route : null;
 
+  // A page come back to scrolled there itself (packY). A refresh of it, or a
+  // visit elsewhere and back, is the browser's to put where it was.
+  useEffect(() => {
+    const left = () => {
+      if (isDetailRoute(window.location.pathname)) window.history.scrollRestoration = "auto";
+    };
+    const kept = (e: PageTransitionEvent) => {
+      if (e.persisted && window.history.state?.packY !== undefined)
+        window.history.scrollRestoration = "manual";
+    };
+    window.addEventListener("pagehide", left);
+    window.addEventListener("pageshow", kept);
+    return () => {
+      window.removeEventListener("pagehide", left);
+      window.removeEventListener("pageshow", kept);
+    };
+  }, []);
+
   // State → URL.
   useEffect(() => {
     if (typeof window === "undefined") return;

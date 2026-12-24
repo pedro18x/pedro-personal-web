@@ -195,6 +195,17 @@ function Entry({ entry }: { entry: TimelineEntry }) {
   );
 }
 
+/** Still on the line as its page opens, it shows once all of it is there. */
+function comeWhole(picture: HTMLImageElement | null) {
+  if (!picture || picture.complete) return;
+  picture.dataset.coming = "";
+  const show = () => {
+    delete picture.dataset.coming;
+    picture.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+  };
+  picture.decode().then(show, show);
+}
+
 /**
  * What a card becomes once you jump into it: the same paper and the card's
  * heading, then the long content the card only hinted at.
@@ -406,6 +417,7 @@ export function UnfoldedPage({
                     {/* In the document so the browser can fetch the horizon with the first line of text. */}
                     {/* eslint-disable-next-line @next/next/no-img-element */}
                     <img
+                      ref={direct ? undefined : comeWhole}
                       src={PAGE_PICTURE[route].src}
                       width="720"
                       height="333"

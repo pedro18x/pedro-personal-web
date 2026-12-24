@@ -2,6 +2,7 @@ import { useFrame, useThree } from "@react-three/fiber";
 import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CardId } from "@/lib/cards";
+import { afterReverses } from "@/lib/pack/first-images";
 import { createIllustration, HAND_PRINT, type PrintDetail } from "@/lib/pack/illustrations";
 import { textureDpr } from "@/lib/pack/layout";
 import { printUniforms } from "@/lib/pack/print-wind";
@@ -65,13 +66,15 @@ export function PrintedDetail({
   useEffect(() => {
     if (id !== "learning") return;
     let here = true;
-    const image = new Image();
-    image.src = `/backs/hand-up${small ? "-m" : ""}.webp`;
-    // Unpacked before it is needed, so the first frame of the arm is not late.
-    image.decode().then(
-      () => here && setSheet(image),
-      () => {},
-    );
+    void afterReverses().then(async () => {
+      if (!here) return;
+      const image = new Image();
+      image.fetchPriority = "low";
+      image.src = `/backs/hand-up${small ? "-m" : ""}.webp`;
+      // Unpacked before it is needed, so the first frame of the arm is not late.
+      await image.decode().catch(() => {});
+      if (here && image.naturalWidth) setSheet(image);
+    });
     return () => {
       here = false;
     };

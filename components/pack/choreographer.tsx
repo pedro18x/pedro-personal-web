@@ -1745,8 +1745,26 @@ export function Choreographer({
               timeline.to(c, { y: droppedPose(c).y, duration, ease: "power1.in" }, d(at));
               timeline.to(c, { x: c.x + part, duration, ease: EASE.out }, 0);
             }
-            // Its picture has it from here.
-            if (chosen) timeline.set(rig.opacity[i], { v: 0 }, direct || again ? 0 : wait + lift);
+            if (!chosen) return;
+            // Its picture has it from here. One that is still on the line
+            // keeps nothing waiting: the card drops with the others.
+            if (direct || again) timeline.set(rig.opacity[i], { v: 0 }, 0);
+            else
+              timeline.call(
+                () => {
+                  if (reducedMotion || headerPicture()) return void (rig.opacity[i].v = 0);
+                  gsap.killTweensOf([trip.at, trip.cover]);
+                  trip.at.v = trip.cover.v = 0;
+                  gsap.killTweensOf(c, "y");
+                  timeline.to(
+                    c,
+                    { y: droppedPose(c).y, duration: d(front.drop), ease: "power1.in" },
+                    timeline.time(),
+                  );
+                },
+                undefined,
+                wait + lift,
+              );
           });
           break;
         }

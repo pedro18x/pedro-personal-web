@@ -2094,9 +2094,19 @@ function SceneContent({
   useEffect(() => {
     // The hand's front card on a phone, and the next one while a card is read.
     if (state.phase === "hand" && oneCardHand(vp.current)) prepare(state.focus, 1000);
-    else if (state.phase === "inspecting") prepare(state.index + 1, 800);
+    else if (state.phase === "inspecting") {
+      textures.cards?.expect(state.index + 1);
+      prepare(state.index + 1, 800);
+    }
     return () => window.clearTimeout(likely.current);
-  }, [state, prepare]);
+  }, [state, prepare, textures.cards]);
+  // The pages in the top bar are a press away from here.
+  const resting = state.phase === "hand";
+  useEffect(() => {
+    if (!resting || !textures.cards) return;
+    const id = window.setTimeout(textures.cards.readyPages, 700);
+    return () => window.clearTimeout(id);
+  }, [resting, textures.cards]);
   /** The first card is up by itself, just out of the pack (HAND.first). */
   const showsFirst = useRef(false);
   const hoverOwner = useCallback(
