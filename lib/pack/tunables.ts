@@ -545,6 +545,11 @@ export const TIMING = {
   dropTail: { wide: 0.2, phone: 0.14 },
   /** Wall-clock seconds for the printed opening, measured from stack lift. */
   coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.64, deal: 0.8 },
+  /**
+   * Torn open on a slow line, the pack holds its cards back until they are
+   * printed: this much for the picture they make, and at most this long.
+   */
+  printWait: { picture: 0.185, most: 2.5 },
   /** The five-card picture stays this much longer the first time it is seen. */
   firstLook: 0.36,
   /** The hand joined into the picture again: the opening's last turn, run back. */

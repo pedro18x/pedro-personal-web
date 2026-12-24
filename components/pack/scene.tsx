@@ -1161,6 +1161,12 @@ function SceneContent({
       rig.coastReady = false;
     };
   }, [rig, textures.coast]);
+  useLayoutEffect(() => {
+    rig.cardsReady = !!textures.cards;
+    return () => {
+      rig.cardsReady = false;
+    };
+  }, [rig, textures.cards]);
   const [afterReady, setAfterReady] = useState(false);
   const studios = useStudios(afterReady, generation);
   const scene = useThree((s) => s.scene);

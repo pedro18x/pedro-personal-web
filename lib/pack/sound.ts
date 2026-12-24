@@ -493,18 +493,22 @@ const landing = (wood: Hit, click: Hit) => () => {
   playHit(click, { retrigger: "overlap" });
 };
 
+/** The opening, from the choreographer's labels: the seal gives at `free`. */
+export function scoreSeal(tl: Scorable, free: string): void {
+  tl.call(() => playHit(hitFor("seal")), undefined, free);
+}
+
 /**
- * The opening, from the choreographer's labels: the seal gives at `free`, the
- * stack rises at `rise`, the empty wrapper falls away under it at `fall`,
- * the stack lands as the fan takes it, and the cards riffle out from `fan`.
+ * Then the stack rises at `rise`, the empty wrapper falls away under it at
+ * `fall`, the stack lands as the fan takes it, and the cards riffle out from
+ * `fan`.
  */
 export function scoreOpening(
   tl: Scorable,
-  labels: { free: string; rise: string; fall: string; fan: string },
+  labels: { rise: string; fall: string; fan: string },
   fanStagger: number,
   count: number,
 ): void {
-  tl.call(() => playHit(hitFor("seal")), undefined, labels.free);
   tl.call(() => playHit(hitFor("rise")), undefined, labels.rise);
   tl.call(() => playHit(MIX.fall, { retrigger: "overlap" }), undefined, labels.fall);
   tl.call(landing(MIX.settle, MIX.settleClick), undefined, `${labels.fan}-=0.05`);

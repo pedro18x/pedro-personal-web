@@ -85,6 +85,7 @@ import {
   scorePutAway,
   scorePutBack,
   scoreReplay,
+  scoreSeal,
 } from "@/lib/pack/sound";
 
 interface ChoreographerProps {
@@ -1132,9 +1133,10 @@ export function Choreographer({
         // Setting all this up takes a frame or two. A tap's pull may start
         // that far in; a strip already in the hand would leap over it.
         if (!auto && !resume) fromNextFrame(timeline);
-        // Freeze the choice before moving. A late print must never switch
-        // the choreography halfway through an opening.
-        const coast = rig.coastReady;
+        // How the cards come out: as the picture the five make, or straight
+        // into the hand where its print is missing. Settled before they move:
+        // a late print must never switch the choreography halfway.
+        let coast = rig.coastReady ? true : null;
         timeline.addLabel("run", runAt);
         // The seam keeps ticking under the timeline's hand until the strip lets go.
         timeline.call(
@@ -1159,7 +1161,6 @@ export function Choreographer({
         timeline.call(
           () => {
             t.autoRun = false;
-            if (!coast) timeline.timeScale(TIMING.openingRate);
           },
           undefined,
           "free",
@@ -1187,132 +1188,189 @@ export function Choreographer({
         timeline.to(t, { edge: 0.3, duration: 0.5, ease: "power2.out" }, "free+=0.1");
         timeline.to(t, { flight: 1, duration: TIMING.flight, ease: "none" }, "free");
         timeline.to(t, { mouth: 1, duration: TIMING.mouth, ease: "power2.out" }, "free+=0.05");
-        const fall = coast ? COAST.clear - TIMING.coast.drop : TIMING.withdraw;
-        const freeAt = timeline.labels.free;
-        timeline.addLabel(
-          "rise",
-          Math.max(
-            freeAt + (coast ? TIMING.coast.riseDelay : TIMING.riseDelay),
-            resume ? settleLeft : 0,
-          ),
-        );
-        // Split the separation between the stack and the foil. The top card
-        // stays in frame as the wrapper accelerates off its lower edge.
-        timeline.addLabel("drop", `rise+=${coast ? TIMING.coast.drop : TIMING.dropAfterRise}`);
-        // The pouch already squares withdrawal to get falling distance.
-        // Squaring it twice left almost all the travel for the last two frames.
-        timeline.to(
-          rig,
-          { withdraw: 1, duration: fall, ease: coast ? "none" : "power1.in" },
-          "drop",
-        );
-        timeline.set(rig, { pouchOpacity: 0 }, `drop+=${fall}`);
-
-        // The coast goes straight to the final hand. Only the quick deal
-        // without a print needs the phone's intermediate fan.
-        const mobile = oneCardHand(vp);
-        const spread = { u: 0 };
-        restFan(rig, 2);
-        const fan = rig.cards.map((_, i) =>
-          mobile && !coast ? openingFanPose(vp, i, slot[i]) : handPose(vp, i, 2),
-        );
-        if (coast) {
-          const start = timeline.labels.rise;
-          const clock = coastClock(seenPicture.current ? 0 : TIMING.firstLook);
-          const { duration } = clock;
-          let previous = 0;
+        scoreSeal(timeline, "free");
+        /** Everything from the cards' first move on. */
+        const comeOut = (joined: boolean, at: number) => {
+          coast = joined;
+          if (!coast) timeline.timeScale(TIMING.openingRate);
+          const fall = coast ? COAST.clear - TIMING.coast.drop : TIMING.withdraw;
+          timeline.addLabel("rise", at);
+          // Split the separation between the stack and the foil. The top card
+          // stays in frame as the wrapper accelerates off its lower edge.
+          timeline.addLabel("drop", `rise+=${coast ? TIMING.coast.drop : TIMING.dropAfterRise}`);
+          // The pouch already squares withdrawal to get falling distance.
+          // Squaring it twice left almost all the travel for the last two frames.
           timeline.to(
-            spread,
-            {
-              u: 1,
-              duration,
-              ease: "none",
-              onUpdate: () => {
-                let seconds = clock.at(spread.u * duration);
-                // Catch the grip before drawing or sounding a later beat.
-                if (grip.current.id !== -1 && !grip.current.held && !timeline.paused()) {
-                  const at = coastHoldAt(previous, seconds);
-                  if (at !== null) {
-                    grip.current.held = true;
-                    seconds = at;
-                    timeline.pause(start + clock.when(at), true);
+            rig,
+            { withdraw: 1, duration: fall, ease: coast ? "none" : "power1.in" },
+            "drop",
+          );
+          timeline.set(rig, { pouchOpacity: 0 }, `drop+=${fall}`);
+
+          // The coast goes straight to the final hand. Only the quick deal
+          // without a print needs the phone's intermediate fan.
+          const mobile = oneCardHand(vp);
+          const spread = { u: 0 };
+          restFan(rig, 2);
+          const fan = rig.cards.map((_, i) =>
+            mobile && !coast ? openingFanPose(vp, i, slot[i]) : handPose(vp, i, 2),
+          );
+          if (coast) {
+            const start = timeline.labels.rise;
+            const clock = coastClock(seenPicture.current ? 0 : TIMING.firstLook);
+            const { duration } = clock;
+            let previous = 0;
+            timeline.to(
+              spread,
+              {
+                u: 1,
+                duration,
+                ease: "none",
+                onUpdate: () => {
+                  let seconds = clock.at(spread.u * duration);
+                  // Catch the grip before drawing or sounding a later beat.
+                  if (grip.current.id !== -1 && !grip.current.held && !timeline.paused()) {
+                    const at = coastHoldAt(previous, seconds);
+                    if (at !== null) {
+                      grip.current.held = true;
+                      seconds = at;
+                      timeline.pause(start + clock.when(at), true);
+                    }
                   }
-                }
-                previous = seconds;
-                if (seconds > COAST.gather) seenPicture.current = true;
-                rig.transfer = openingAt(seconds);
-                rig.cardsInPack = seconds < COAST.clear;
-                const frame = vpRef.current;
-                runIn(rig, oneCardHand(frame) ? duration * (1 - spread.u) : Infinity);
-                const { at } = rig.fan;
-                rig.cards.forEach((c, i) =>
-                  set(
-                    c,
-                    coastPose(
-                      frame,
-                      pack,
-                      i,
-                      rig.transfer,
-                      frame === vp && at === 2 ? fan[i] : handPose(frame, i, at),
+                  previous = seconds;
+                  if (seconds > COAST.gather) seenPicture.current = true;
+                  rig.transfer = openingAt(seconds);
+                  rig.cardsInPack = seconds < COAST.clear;
+                  const frame = vpRef.current;
+                  runIn(rig, oneCardHand(frame) ? duration * (1 - spread.u) : Infinity);
+                  const { at } = rig.fan;
+                  rig.cards.forEach((c, i) =>
+                    set(
+                      c,
+                      coastPose(
+                        frame,
+                        pack,
+                        i,
+                        rig.transfer,
+                        frame === vp && at === 2 ? fan[i] : handPose(frame, i, at),
+                      ),
                     ),
-                  ),
-                );
-                invalidate();
+                  );
+                  invalidate();
+                },
               },
-            },
-            start,
-          );
-          timeline.addLabel("fan", start + clock.when(COAST.riffle));
-        } else {
-          const tail = mobile ? TIMING.dropTail.phone : TIMING.dropTail.wide;
-          timeline.addLabel("stack", `drop+=${fall - tail}`);
-          let released: Pose[] | undefined;
-          timeline.to(
-            spread,
-            {
-              u: 1,
-              duration: mobile ? TIMING.riffleAt : TIMING.wideDeal,
-              ease: mobile ? "sine.inOut" : "none",
-              onUpdate: () => {
-                if (!released) {
-                  releaseStack();
-                  released = rig.cards.map((c) => ({ ...c }));
-                }
-                released.forEach((from, i) =>
-                  set(
-                    rig.cards[i],
-                    mobile
-                      ? gatherPose(from, fan[i], pack, spread.u, spread.u, 0)
-                      : wideDealPose(from, fan[i], pack, i, spread.u),
-                  ),
-                );
-                invalidate();
+              start,
+            );
+            timeline.addLabel("fan", start + clock.when(COAST.riffle));
+          } else {
+            const tail = mobile ? TIMING.dropTail.phone : TIMING.dropTail.wide;
+            timeline.addLabel("stack", `drop+=${fall - tail}`);
+            let released: Pose[] | undefined;
+            timeline.to(
+              spread,
+              {
+                u: 1,
+                duration: mobile ? TIMING.riffleAt : TIMING.wideDeal,
+                ease: mobile ? "sine.inOut" : "none",
+                onUpdate: () => {
+                  if (!released) {
+                    releaseStack();
+                    released = rig.cards.map((c) => ({ ...c }));
+                  }
+                  released.forEach((from, i) =>
+                    set(
+                      rig.cards[i],
+                      mobile
+                        ? gatherPose(from, fan[i], pack, spread.u, spread.u, 0)
+                        : wideDealPose(from, fan[i], pack, i, spread.u),
+                    ),
+                  );
+                  invalidate();
+                },
               },
-            },
-            "stack",
-          );
-          timeline.addLabel("fan", `stack+=${TIMING.riffleAt}`);
-        }
+              "stack",
+            );
+            timeline.addLabel("fan", `stack+=${TIMING.riffleAt}`);
+          }
 
-        // The riffle follows the fastest part of the wide deal. On a phone
-        // it cues the move from the compact fan into the focused hand.
-        if (mobile && !coast)
-          rig.cards.forEach((c, i) => {
-            const { z, rz, ...target } = handPose(vp, i, 2);
-            const at = `fan+=${TIMING.fanStagger * (front - slot[i])}`;
-            timeline.to(c, { ...target, duration: TIMING.fan, ease: EASE.fan }, at);
-            timeline.to(c, { z, duration: TIMING.fan, ease: EASE.fan }, "fan");
-            timeline.to(c, { rz, duration: TIMING.fan, ease: "back.out(1.15)" }, at);
-          });
-        timeline.addLabel("fall", coast ? timeline.labels.rise + COAST.fall : "drop+=0.22");
-        scoreOpening(
-          timeline,
-          { free: "free", rise: "rise", fall: "fall", fan: "fan" },
-          TIMING.fanStagger,
-          rig.cards.length,
+          // The riffle follows the fastest part of the wide deal. On a phone
+          // it cues the move from the compact fan into the focused hand.
+          if (mobile && !coast) {
+            const [ease, turn] = [gsap.parseEase(EASE.fan), gsap.parseEase("back.out(1.15)")];
+            const duration = TIMING.fan + TIMING.fanStagger * front;
+            const clock = { s: 0 };
+            const middle = rig.cards.map((_, i) => handPose(vp, i, 2));
+            timeline.to(
+              clock,
+              {
+                s: duration,
+                duration,
+                ease: "none",
+                onUpdate: () => {
+                  // Its last moment is the start of the turn to the first card.
+                  runIn(rig, (duration - clock.s) / TIMING.openingRate);
+                  rig.cards.forEach((c, i) => {
+                    const from = fan[i];
+                    const to = middle[i];
+                    const on = handPose(vp, i, rig.fan.at);
+                    const s = clock.s - TIMING.fanStagger * (front - slot[i]);
+                    const u = ease(gsap.utils.clamp(0, 1, s / TIMING.fan));
+                    const r = turn(gsap.utils.clamp(0, 1, s / TIMING.fan));
+                    const deep = ease(Math.min(1, clock.s / TIMING.fan));
+                    const go = (key: keyof Pose, k: number) =>
+                      from[key] + (to[key] - from[key]) * k + on[key] - to[key];
+                    set(c, {
+                      x: go("x", u),
+                      y: go("y", u),
+                      z: go("z", deep),
+                      rx: go("rx", u),
+                      ry: go("ry", u),
+                      rz: go("rz", r),
+                      s: go("s", u),
+                    });
+                  });
+                  invalidate();
+                },
+              },
+              "fan",
+            );
+          }
+          timeline.addLabel("fall", coast ? timeline.labels.rise + COAST.fall : "drop+=0.22");
+          scoreOpening(
+            timeline,
+            { rise: "rise", fall: "fall", fan: "fan" },
+            TIMING.fanStagger,
+            rig.cards.length,
+          );
+          // A phone holds one card up: its hand runs on through to the first.
+          timeline.call(() => dispatch({ type: "OPENING_COMPLETE", focus: rig.fan.v ? 0 : 2 }));
+        };
+        const outAt = Math.max(
+          timeline.labels.free + TIMING.coast.riseDelay,
+          resume ? settleLeft : 0,
         );
-        // A phone holds one card up: its hand runs on through to the first.
-        timeline.call(() => dispatch({ type: "OPENING_COMPLETE", focus: rig.fan.v ? 0 : 2 }));
+        if (coast) comeOut(true, outAt);
+        else {
+          // Pressed before the prints were in: the pack tears open at once, and
+          // its cards wait inside for the picture, or at least their own faces.
+          const { picture, most } = TIMING.printWait;
+          const waited = { s: 0 };
+          const look = () => {
+            if (coast !== null) return;
+            const plain = waited.s >= (rig.cardsReady ? picture : most);
+            if (!rig.coastReady && !plain) return;
+            waiting.kill();
+            comeOut(rig.coastReady, timeline.time());
+          };
+          const waiting = gsap.to(waited, {
+            s: most,
+            duration: most,
+            ease: "none",
+            onUpdate: look,
+            onComplete: look,
+          });
+          timeline.add(waiting, outAt);
+        }
         break;
       }
 
