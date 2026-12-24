@@ -153,13 +153,15 @@ test("the sealed pack sleeps and the hand shares one loop until pickup", async (
   await page.getByRole("button", { name: "Open the pack" }).click();
   await expect(page.locator('main[data-phase="hand"]')).toBeVisible({ timeout: 15000 });
   expect([...media]).toEqual(["/art/cover-fan.mp4"]);
-  expect([...illustrations]).toEqual([]);
+  // The first card's reverse comes ahead, after everything else: it is picked first on a phone.
+  const ahead = /^\/backs\/pedro(-m)?\.webp$/;
+  expect([...illustrations].filter((path) => !ahead.test(path))).toEqual([]);
   if (isMobile) await page.locator(".pack-pill-primary").tap();
   else await page.keyboard.press("Enter");
   // A phone's hand runs on through to its first card.
   const [back, art] = isMobile ? ["pedro", "desk"] : ["interests", "trail"];
   await expect
-    .poll(() => [...illustrations])
+    .poll(() => [...illustrations].filter((path) => isMobile || !ahead.test(path)))
     .toEqual([expect.stringMatching(new RegExp(`^/backs/${back}(-m)?\\.webp$`))]);
   // It comes up on its reverse there, and moves again on its front.
   if (isMobile) await page.getByRole("button", { name: "Turn back" }).tap();
