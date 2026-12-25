@@ -21,7 +21,8 @@ export const DEALT_JS =
 
 /**
  * They come up whole: once every one that shows is decoded, or 6 s after at
- * most (`data-pack-dealt`: "up", then "still"). In the page right after them,
+ * most (`data-pack-dealt`: "up", then "still"; "over" where the cards take over
+ * in between, see takeOver). In the page right after them,
  * so it may use nothing from outside.
  */
 export function showDealt() {
@@ -48,10 +49,20 @@ export const DEALT_READY_JS = `(${showDealt.toString()})()`;
 /**
  * The scene has drawn the cards where their pictures stand (`data-pack-due`,
  * set as it comes up, or a page that carries them here): the pictures go, and
- * the cards set off, together.
+ * the cards set off, together. While they still come up fast that is one
+ * frame's work. Nearly up, the light and the shadow would be seen to switch
+ * on: the cards come through their pictures instead, which go on up with them.
  */
 export function takeOver(rig: { drawn: (() => void) | null }): void {
-  delete document.documentElement.dataset.packDue;
+  const root = document.documentElement.dataset;
+  if (root.packDue && root.packDealt === "up") {
+    const picture = Array.from(document.querySelectorAll<HTMLElement>(".dealt")).find(
+      (el) => el.offsetHeight,
+    );
+    const gone = Number(picture?.getAnimations()[0]?.currentTime ?? 0);
+    if (gone > DEALT_NEAR_MS) root.packDealt = "over";
+  }
+  delete root.packDue;
   rig.drawn?.();
   rig.drawn = null;
 }
@@ -110,6 +121,9 @@ export function writeFront(index: number): void {
 /** And for the pictures that stand in for the hand (`--front` in globals.css). */
 export const placeFront = () =>
   document.documentElement.style.setProperty("--front", `${readFront()}`);
+
+/** Their way up is all but done this long into it (ms, of 620). */
+const DEALT_NEAR_MS = 200;
 
 /** How they come up (`dealt-in` in globals.css), and the scene goes on with it. */
 export const DEALT_EASE = [0.16, 1, 0.3, 1] as const;

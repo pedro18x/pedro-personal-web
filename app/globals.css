@@ -479,8 +479,8 @@ html[data-pack-dealt] .dealt {
 html {
   --dealt-over: 0ms;
 }
-html[data-pack-dealt="still"] {
-  --dealt-over: 200ms;
+html:is([data-pack-dealt="still"], [data-pack-dealt="over"]) {
+  --dealt-over: 240ms;
 }
 /* The page is zoomed in: a finger on the scene moves it about. */
 html[data-zoomed] {
@@ -658,7 +658,8 @@ html[data-pack-due] .pack-dealing .dealt {
   transition: none !important;
 }
 /* They go on meanwhile, up or afloat. */
-html[data-pack-due][data-pack-dealt] .pack-dealing .dealt {
+html[data-pack-due][data-pack-dealt] .pack-dealing .dealt,
+html[data-pack-dealt="over"] .pack-dealing .dealt {
   animation-play-state: running;
 }
 /* A linked card is held from the first moment: so is the stage. */

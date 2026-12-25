@@ -1159,7 +1159,8 @@ function SceneContent({
   ensureSpin(rig);
   const size = useThree((s) => s.size);
   // The GPU budget follows the device, not the window's width (lowPowerDevice).
-  const lowPower = lowPowerDevice();
+  // Asked once: a screen that changes size (a folding phone) keeps the map it has.
+  const [lowPower] = useState(lowPowerDevice);
   const shadowMap = lowPower ? 768 : 1024;
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);

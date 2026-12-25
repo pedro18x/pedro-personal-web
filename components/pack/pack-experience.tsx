@@ -2585,8 +2585,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const [posterGone, setPosterGone] = useState(false);
   useEffect(() => {
     if (showPoster || posterGone) return;
+    // Twice in a row: the cards may be coming through their pictures just now.
+    let clear = false;
     const id = setInterval(() => {
-      if (!rig.preroll && !document.documentElement.dataset.packDue) setPosterGone(true);
+      const free = !rig.preroll && !document.documentElement.dataset.packDue;
+      if (free && clear) setPosterGone(true);
+      clear = free;
     }, 700);
     return () => clearInterval(id);
   }, [showPoster, posterGone, rig]);
@@ -2742,7 +2746,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             zIndex: (dealing && listDrawn) || sceneOver ? 21 : 1,
             pointerEvents: sceneHidden || inCard || (listLeaving && dealing) ? "none" : "auto",
             ...(cutToCards
-              ? { transitionDelay: "0ms", transitionDuration: "var(--dealt-over)" }
+              ? {
+                  transitionDelay: "0ms",
+                  transitionDuration: "var(--dealt-over)",
+                  transitionTimingFunction: "ease",
+                }
               : {
                   transitionDelay: presence === "present" && !sheet ? "150ms" : "0ms",
                   transitionDuration:
