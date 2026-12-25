@@ -1285,6 +1285,8 @@ export function Choreographer({
             const clock = coastClock(seenPicture.current ? 0 : TIMING.firstLook);
             const { duration } = clock;
             let previous = 0;
+            let sentOn = false;
+            grip.current.go = false;
             timeline.to(
               spread,
               {
@@ -1304,6 +1306,17 @@ export function Choreographer({
                   }
                   previous = seconds;
                   if (seconds > COAST.gather) seenPicture.current = true;
+                  // Sent on, the picture's own time runs out at the turn's pace.
+                  if (grip.current.go && seconds >= COAST.aligned) {
+                    grip.current.go = false;
+                    sentOn = seconds < COAST.gather;
+                    if (sentOn) gsap.to(timeline, { timeScale: 5.5, duration: 0.05 });
+                  }
+                  if (sentOn && seconds >= COAST.gather) {
+                    sentOn = false;
+                    gsap.killTweensOf(timeline);
+                    gsap.to(timeline, { timeScale: 1, duration: 0.07 });
+                  }
                   rig.transfer = openingAt(seconds);
                   rig.cardsInPack = seconds < COAST.clear;
                   const frame = vpRef.current;
