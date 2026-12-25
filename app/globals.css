@@ -2448,9 +2448,14 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 /* The projects on the Work page: a large print each, moved by the page's own
    scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. Pointed
    at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print.
-   The print is wider than the words. */
+   The print is wider than the words. In a short window it is no taller than
+   leaves the name over it and the sentence under it in sight. */
 .project-entry {
-  --print: min(100vw - 2 * max(24px, var(--inset-x)), 64rem);
+  --print: min(
+    100vw - 2 * max(24px, var(--inset-x)),
+    64rem,
+    max(45rem, (100vh - 15.5rem) * 16 / 9)
+  );
   position: relative;
   isolation: isolate;
   display: grid;
