@@ -1238,7 +1238,7 @@ export function Choreographer({
           : Math.max(
               0.14,
               Math.min(
-                TIMING.tearRun + 0.16 * (1 - p0),
+                TIMING.tearRun + 0.24 * (1 - p0),
                 remaining / Math.max(16, t.handVelocity.x),
               ),
             );

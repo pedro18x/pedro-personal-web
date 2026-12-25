@@ -499,12 +499,38 @@ export function Pouch({
       }),
     };
   }, []);
+  /**
+   * The shadow of the lid in flight. It lies to the left of it and lower, so
+   * it was still on the paper when the lid had left the window, and went out
+   * with it in one frame. It thins out on the way instead: ever more of its
+   * pixels are left out, and the shadow's own blur makes that one even grey.
+   */
+  const shade = useMemo(() => {
+    const left = { value: 1 };
+    const film = () => {
+      const m = new THREE.MeshDepthMaterial();
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uShade = left;
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform float uShade;")
+          .replace(
+            "#include <logdepthbuf_fragment>",
+            `if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uShade) discard;
+#include <logdepthbuf_fragment>`,
+          );
+      };
+      m.customProgramCacheKey = () => "lid-shade";
+      return m;
+    };
+    return { left, films: [film(), film(), film()] };
+  }, []);
   useEffect(
     () => () => {
       mats.glow.map?.dispose();
       Object.values(mats).forEach((m) => m.dispose());
+      shade.films.forEach((m) => m.dispose());
     },
-    [mats],
+    [mats, shade],
   );
 
   const sealSweep = useRef({ value: 0 });
@@ -575,6 +601,7 @@ export function Pouch({
     }
     mats.inner.alphaMap = textures.alpha;
     mats.inner.needsUpdate = true;
+    for (const m of shade.films) m.needsUpdate = true;
     // The lid is one sheet; its far side samples the back print mirrored, as
     // the back sheet does (its grid runs u the other way). The cut outline is
     // the sheet's own, so the alpha map stays as it is.
@@ -598,7 +625,7 @@ export function Pouch({
     mats.stripBack.needsUpdate = true;
     invalidate();
     return () => mirrored.forEach((t) => t.dispose());
-  }, [textures, mats, invalidate]);
+  }, [textures, mats, shade, invalidate]);
 
   useEffect(() => {
     for (const m of [mats.front, mats.back, mats.strip, mats.stripBack, mats.inner]) {
@@ -824,8 +851,10 @@ export function Pouch({
         sg.position.copy(centroid).add(flightOffset);
         sg.rotation.copy(flightRot);
         sg.visible = t.flight < 1;
+        shade.left.value = 1 - smooth((flight - 0.3) / 0.5);
       } else {
         sg.visible = true;
+        shade.left.value = 1;
       }
     }
 
@@ -909,9 +938,16 @@ export function Pouch({
           <mesh geometry={geo.backEdge.geo} material={mats.edge} renderOrder={2} />
         </group>
         <group ref={stripGroup}>
-          <mesh geometry={geo.strip.geo} material={mats.strip} castShadow receiveShadow />
-          <mesh geometry={geo.strip.geo} material={mats.inner} receiveShadow />
-          <mesh geometry={geo.strip.geo} material={mats.stripBack} receiveShadow />
+          {[mats.strip, mats.inner, mats.stripBack].map((film, i) => (
+            <mesh
+              key={film.uuid}
+              geometry={geo.strip.geo}
+              material={film}
+              customDepthMaterial={shade.films[i]}
+              castShadow={i === 0}
+              receiveShadow
+            />
+          ))}
           <mesh geometry={geo.stripEdge.geo} material={mats.edge} renderOrder={2} />
         </group>
         {/* Generous invisible hit target over the lid. */}

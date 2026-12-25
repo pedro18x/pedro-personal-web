@@ -73,8 +73,8 @@ export const TEAR = {
    * radians per cm behind per cm of strip, and the most of it).
    */
   held: { over: 0.78, by: 0.16, spring: 15, damping: 0.62, trail: 0.9, most: 0.6 },
-  /** Tear progress that commits the opening on release. */
-  commit: 0.58,
+  /** Tear progress that commits the opening on release: a seal torn a third of the way is torn. */
+  commit: 0.33,
   /** Hand speed along the seam (cm/s) that commits regardless of progress. */
   flick: 22,
   /** Progress at which the strip lets go in the hand during a drag. */
