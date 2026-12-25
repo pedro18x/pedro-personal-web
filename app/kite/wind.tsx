@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Bow, bowAt, tailPath } from "@/components/pack/sky";
+import { Bow, bowAt, breath, tailPath } from "@/components/pack/sky";
 
 // A pulse travels down the tail. The first segment of the line is always
 // level, even while the sail is moving or a second phone is held alongside.
@@ -13,11 +13,14 @@ const bows = [
   [62, 475, 0.4],
 ];
 const END = [38, 485];
-const wave = (seconds: number) =>
+const gust = (seconds: number) =>
   seconds < 0 ? 0 : Math.sin(seconds * 5.3) * Math.exp(-seconds * 1.4);
+/** How long a gust is felt. */
+const GUST = 4.4;
+type Wave = (seconds: number) => number;
 
 /** The tail at a moment: from the foot of the sail (its outline is over it), through every bow, to its end. */
-function tailAt(time: number) {
+function tailAt(time: number, wave: Wave) {
   const sway = wave(time);
   const angle = ((32 + sway * 5) * Math.PI) / 180;
   return [
@@ -29,10 +32,12 @@ function tailAt(time: number) {
     [END[0] + wave(time - 0.76) * 50, END[1]],
   ].map(([x, y]) => ({ x, y }));
 }
-const still = tailAt(0);
+const still = tailAt(0, () => 0);
 
 export function Wind({ joined, hidden }: { joined: boolean; hidden: boolean }) {
   const svg = useRef<SVGSVGElement>(null);
+  /** When the wind got up, and each gust since: a new one adds to what is left of the last. */
+  const air = useRef<{ since: number; gusts: number[] } | null>(null);
   useEffect(() => {
     const node = svg.current;
     if (!node || hidden) return;
@@ -42,7 +47,16 @@ export function Wind({ joined, hidden }: { joined: boolean; hidden: boolean }) {
     const line = node.querySelector("[data-line]")!;
     const tail = node.querySelector("[data-tail]")!;
     let id = 0;
-    function paint(time: number) {
+    let last = 0;
+    air.current ??= { since: performance.now(), gusts: [] };
+    const { since, gusts } = air.current;
+    // Under the gusts it is a light wind, which never quite stops.
+    const wave: Wave = (time) => {
+      const blown = gusts.reduce((sum, at) => sum + gust(time - at), 0);
+      const light = time < 0 ? 0 : 0.3 * breath(time) * Math.min(1, time / 3) ** 2;
+      return 1.2 * Math.tanh((blown + light) / 1.2);
+    };
+    function paint(time: number, wave: Wave) {
       const sway = wave(time);
       const dx = sway * 19;
       const dy = -sway * 26;
@@ -52,24 +66,25 @@ export function Wind({ joined, hidden }: { joined: boolean; hidden: boolean }) {
         `translate(${291 + dx},${201 + dy}) rotate(${32 + turn}) scale(1.23)`,
       );
       line.setAttribute("d", `M-3 352H24C135 352 ${190 + dx} ${242 + dy} ${290 + dx} ${207 + dy}`);
-      const points = tailAt(time);
+      const points = tailAt(time, wave);
       tail.setAttribute("d", tailPath(points));
       bows.forEach(([, , size], i) =>
         knots[i].setAttribute("transform", bowAt(points, i + 1, size)),
       );
     }
+    const tick = (now: number) => {
+      id = requestAnimationFrame(tick);
+      const time = (now - since) / 1000;
+      while (gusts.length && time - gusts[0] > GUST) gusts.shift();
+      // The light wind alone is slow: every other frame is enough.
+      if (!gusts.length && now - last < 30) return;
+      last = now;
+      paint(time, wave);
+    };
     const blow = () => {
       cancelAnimationFrame(id);
-      if (motion.matches) {
-        paint(0);
-        return;
-      }
-      const start = performance.now();
-      const tick = (now: number) => {
-        const elapsed = (now - start) / 1000;
-        paint(elapsed);
-        if (elapsed < 4.4) id = requestAnimationFrame(tick);
-      };
+      if (motion.matches) return paint(0, () => 0);
+      gusts.push((performance.now() - since) / 1000);
       id = requestAnimationFrame(tick);
     };
     blow();

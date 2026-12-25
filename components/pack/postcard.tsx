@@ -59,6 +59,8 @@ type Inline = {
   onClose: () => void;
   /** Called as the sheet starts to open, and to close. The same function on every render. */
   onMove: (opens: boolean) => void;
+  /** The visitor has paused the artwork: the kite hangs still. */
+  paused?: boolean;
 };
 
 /** The print near the size it is shown at: a screen of one dot a pixel would thin it out. */
@@ -95,7 +97,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
   const alone = !inline;
   const [strokes, setStrokes] = useState<Drawing>(() => (alone ? [] : onCard.drawing));
   const [received, setReceived] = useState(false);
-  const [still, setStill] = useState(false);
+  const [still, setStill] = useState<boolean>();
   useCardsAhead(alone ? "/?card=interests" : null);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState("");
@@ -292,6 +294,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
           readOnly={received || full}
           onCard={!!rig}
           tall={tall}
+          still={still !== false || inline?.paused}
           onStroke={draw}
           onEnd={endReplay}
         />

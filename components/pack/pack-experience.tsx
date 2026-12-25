@@ -1864,7 +1864,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     else if (kiteRow.current?.close) kiteRow.current.close(done);
     else done();
   }, [rig]);
-  const drawSheet = { onClose: closeDrawing, onMove: scoreSheet };
+  const drawSheet = { onClose: closeDrawing, onMove: scoreSheet, paused: artPaused };
   useEffect(() => {
     if (editing && !drawing && !keepDrawing) setEditing(null);
   }, [drawing, editing, keepDrawing]);
