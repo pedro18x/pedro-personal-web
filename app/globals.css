@@ -1852,6 +1852,12 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-hud > .pack-hint {
   z-index: 0;
 }
+/* The stage does not scroll. A swipe that begins on its words or buttons may
+   not pull them up over the card, as one on the scene does not (scene.tsx). */
+.pack-hud,
+.pack-stage:not([data-list]) > .pack-status {
+  touch-action: var(--stage-touch, pinch-zoom);
+}
 .pack-hint {
   display: grid;
   align-items: center;

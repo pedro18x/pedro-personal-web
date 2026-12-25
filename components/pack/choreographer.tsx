@@ -137,6 +137,29 @@ function fromNextFrame(timeline: gsap.core.Timeline) {
   gsap.ticker.add(start, true, true);
 }
 
+/**
+ * A page that is being built holds up a frame or two of the move that leads
+ * to it: the move waits for them at its start, it does not skip them. Once
+ * on its way (or on a device where every frame is long) it keeps time.
+ */
+function evenStart(rig: Rig, timeline: gsap.core.Timeline, score: gsap.core.Timeline) {
+  let last = gsap.ticker.time;
+  rig.waited = 0;
+  const tick = (time: number) => {
+    const root = gsap.globalTimeline;
+    const late = time - last - 1 / 30;
+    last = time;
+    if (!timeline.parent || rig.waited > 0.25 || timeline.time() > 0.3)
+      return gsap.ticker.remove(tick);
+    if (late < 0.02) return;
+    rig.waited += late;
+    // Its sounds are on it, unless it is a dissolve.
+    for (const line of score === timeline ? [timeline] : [timeline, score])
+      if (line.parent) line.startTime(line.startTime() + late * root.timeScale());
+  };
+  gsap.ticker.add(tick, false, true);
+}
+
 const depthAt = (z: number) => (CAMERA.distance - z) / CAMERA.distance;
 
 /** The same card nearer to the window (or further), looking just as it does now. */
@@ -1861,7 +1884,7 @@ export function Choreographer({
               : lain
                 ? front.clear.key
                 : 0;
-          const lift = d(front.lift) * (keyed && lain ? 0.5 : 1);
+          const lift = d((under ? behind : front).lift) * (keyed && lain ? 0.5 : 1);
           const late = keyed && lain ? wait - lift * 0.5 : 0;
           if (direct || reducedMotion) trip.at.v = trip.cover.v = reducedMotion ? 0 : 1;
           else {
@@ -1869,7 +1892,11 @@ export function Choreographer({
             timeline.to(trip.cover, { v: 1, duration: lift, ease: "none" }, wait);
             timeline.to(
               trip.at,
-              { v: 1, duration: d((under ? behind : front).out) - late, ease: front.ease },
+              {
+                v: 1,
+                duration: d((under ? behind : front).out) - late,
+                ease: (under ? behind : front).ease,
+              },
               wait + lift * 0.5,
             );
           }
@@ -2045,6 +2072,8 @@ export function Choreographer({
       if (rate === 0) timeline.pause();
       else if (rate !== undefined) timeline.timeScale(rate);
     }
+    if (["hand", "inspecting", "joined", "unfolded"].includes(state.phase))
+      evenStart(rig, timeline, score);
     moving.current = timeline;
     rig.hurry = (over) => {
       const left = timeline.duration() - timeline.time();

@@ -142,6 +142,8 @@ export interface Rig {
   picture: PictureTrip;
   /** Has the move under way over within this long (seconds): the visitor has asked for the next one. */
   hurry: ((over: number) => void) | null;
+  /** How long the move under way waited for its first frames (seconds): the page it leads to is that much later. */
+  waited: number;
   /** The first cards are drawn where their pictures stand: they set off from there (takeOver). */
   drawn: (() => void) | null;
   /** 0..1 the pack giving under the stack as it lands back inside (PUT_AWAY.give). Boxed so GSAP can tween it. */
@@ -303,6 +305,7 @@ export function createRig(count: number): Rig {
     fallen: { v: 0 },
     picture: pictureTrip(),
     hurry: null,
+    waited: 0,
     drawn: null,
     give: { v: 0 },
     resealing: false,

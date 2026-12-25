@@ -76,8 +76,8 @@ const apart = (a: Edges, b: Edges) =>
 
 type Edges = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
-/** The left end and the top of the header's picture are loose strokes (their share of it): writing reads through those. */
-const LOOSE = { left: 0.2, top: 0.14 };
+/** The left end and the top of the header's picture thin out to a few loose strokes (their share of it). */
+const LOOSE = { left: 0.04, top: 0.05 };
 /** Writing comes in over this once the picture is past it, and the page under the intro this long after the intro (ms). */
 const WORDS_IN = 150;
 const BODY_AFTER = 45;
@@ -86,25 +86,27 @@ const PASSING = 10;
 /** How far the art is off the header's loose strokes, `e` of the way there. */
 const bare = (e: number) => clamp((e - 0.46) / 0.36, 0, 1);
 /**
- * How near the picture still comes to `box` on its way from `now` to `end`.
- * Its strokes count as solid until they are `loose` (0 to 1, by the share of the way left).
+ * How near the picture can still come to `box` on its way from `now` to `end`:
+ * its top is up before its left end is out of the way, so all between counts.
+ * Its strokes are solid until they are `loose` (0 to 1). Those that stay over
+ * the box for good are part of the page: they hold nothing up.
  */
-const nearest = (box: Edges, now: Edges, end: Edges, loose: (k: number) => number) => {
-  let near = Infinity;
-  for (let k = 0; k <= 1; k += 0.1) {
-    const right = lerp(now.right, end.right, k);
-    const bottom = lerp(now.bottom, end.bottom, k);
-    near = Math.min(
-      near,
-      apart(box, {
-        left: lerp(lerp(now.left, end.left, k), right, LOOSE.left * loose(k)),
-        right,
-        top: lerp(lerp(now.top, end.top, k), bottom, LOOSE.top * loose(k)),
-        bottom,
-      }),
-    );
-  }
-  return near;
+const nearest = (box: Edges, now: Edges, end: Edges, loose: number) => {
+  const solid = (at: Edges, share: number) => ({
+    left: lerp(at.left, at.right, LOOSE.left * share),
+    right: at.right,
+    top: lerp(at.top, at.bottom, LOOSE.top * share),
+    bottom: at.bottom,
+  });
+  const from = solid(now, loose);
+  const to = solid(end, 1);
+  const swept = {
+    left: Math.min(from.left, to.left),
+    right: Math.max(from.right, to.right),
+    top: Math.min(from.top, to.top),
+    bottom: Math.max(from.bottom, to.bottom),
+  };
+  return apart(box, swept) - Math.min(0, apart(box, to));
 };
 
 /** The title, the intro, the links and the page under them, each to come in by itself. */
@@ -468,7 +470,7 @@ export function PagePictureFlight({
       const scrolled = to.top - from.top;
       if (line) line.style.borderColor = `rgb(173 181 174 / ${smoothstep(e, 0.8, 1).toFixed(3)})`;
       const now = { left: l, right: r, top: t - scrolled, bottom: b - scrolled };
-      const loose = (k: number) => (f.scratch ? bare(lerp(e, 1, k)) : lerp(open, 1, k));
+      const loose = f.scratch ? bare(e) : open;
       const time = performance.now();
       blocks.forEach((block, i) => {
         // Once, when nothing of the picture is to cross it any more, and in the order it reads.

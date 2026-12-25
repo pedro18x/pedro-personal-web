@@ -958,8 +958,17 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // The page fades in under the picture on its way to it. A key's flight
       // is capped (TIMING.keyboard), so its page comes in sooner too.
       const { page, pageAfterReach, pageThrough } = PAGE_TRIP;
-      const id = setTimeout(
-        () => setPresence("present"),
+      let id = 0;
+      let waited = 0;
+      const show = () => {
+        // As late as the cards: under them while they still part, it showed through.
+        const more = (rig.waited - waited) * 1000;
+        waited = rig.waited;
+        if (more > 0 && !reducedMotion) id = window.setTimeout(show, more);
+        else setPresence("present");
+      };
+      id = window.setTimeout(
+        show,
         reducedMotion
           ? 60
           : screen.via === "keyboard"
@@ -979,7 +988,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       lastSheet.current && !reducedMotion ? SHEET.down : 220,
     );
     return () => clearTimeout(id);
-  }, [screen, reducedMotion]);
+  }, [screen, reducedMotion, rig]);
   // Its picture leaves before the page does, on its way back to the card.
   const wasPresent = useRef(false);
   useLayoutEffect(() => {

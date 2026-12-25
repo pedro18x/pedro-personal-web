@@ -693,8 +693,21 @@ export const PAGE_TRIP = {
     back: 0.5,
     /** Home, it hands over to its card before the ones that lie over it are there. */
     land: 0.07,
-    /** Where it lies behind the one card a phone's hand shows, that one falls clear of it first, and it straightens up meanwhile. */
-    behind: { at: 0.26, out: 0.46, drop: 0.3, up: 0.7, turn: 0.52, straight: 0.4 },
+    /**
+     * Where it lies behind the one card a phone's hand shows, that one falls
+     * clear of it first, and it straightens up meanwhile. It goes on from
+     * there with speed on it: from a standstill it hung in the air a moment.
+     */
+    behind: {
+      at: 0.27,
+      lift: 0.04,
+      out: 0.46,
+      ease: (t: number) => t * t * (3 - 2 * t) + 0.8 * t * (1 - t) ** 2,
+      drop: 0.3,
+      up: 0.7,
+      turn: 0.52,
+      straight: 0.4,
+    },
     rise: { at: 0.08, over: 0.5, part: 0.3, close: 0.36, each: 0.03, shut: 0.03 },
   },
   /**
