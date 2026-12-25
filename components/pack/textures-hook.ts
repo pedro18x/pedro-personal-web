@@ -4,7 +4,7 @@ import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { loadFonts } from "@/lib/pack/fonts";
-import { idle, rests, unpacked } from "@/lib/pack/idle";
+import { idle, rests, unpackedFile } from "@/lib/pack/idle";
 import { layInStrips } from "@/lib/pack/strips";
 import { refreshPeriod } from "@/lib/pack/refresh";
 import { artSrc, cards } from "@/lib/cards";
@@ -278,7 +278,7 @@ export function usePackTextures(
         // Room for all of it first, then the picture itself.
         sheet.source.dataReady = false;
         gl.initTexture(sheet);
-        const whole = await unpacked(print);
+        const whole = await unpackedFile(print);
         const laid = await layInStrips(gl, sheet, whole, wanted);
         sheet.source.dataReady = true;
         if (whole !== print) (whole as ImageBitmap).close();

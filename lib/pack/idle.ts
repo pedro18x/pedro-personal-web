@@ -31,6 +31,23 @@ export const stripRows = (width: number, height: number) =>
 export const unpacked = async (img: HTMLImageElement): Promise<HTMLImageElement | ImageBitmap> =>
   "createImageBitmap" in window ? createImageBitmap(img).catch(() => img) : img;
 
+/**
+ * The same from the file itself, which is in the cache by now: given the
+ * image, Chrome reads a large one again on the page's own thread. Only for a
+ * picture nothing on the page shows: the file takes the image's place in
+ * Chrome's memory, and the next `<img>` of it would come a frame late.
+ */
+export async function unpackedFile(img: HTMLImageElement): Promise<HTMLImageElement | ImageBitmap> {
+  if (!("createImageBitmap" in window)) return img;
+  try {
+    const file = await fetch(img.currentSrc || img.src, { cache: "force-cache" });
+    if (!file.ok) throw new Error(file.statusText);
+    return await createImageBitmap(await file.blob());
+  } catch {
+    return unpacked(img);
+  }
+}
+
 /** What a run of draws may take of one frame while somebody waits for all of them. */
 const RUN_MS = 12;
 

@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CardId } from "@/lib/cards";
 import { afterReverses } from "@/lib/pack/first-images";
-import { unpacked } from "@/lib/pack/idle";
+import { unpackedFile } from "@/lib/pack/idle";
 import { createIllustration, HAND_PRINT, type PrintDetail } from "@/lib/pack/illustrations";
 import { textureDpr } from "@/lib/pack/layout";
 import { HAND_ON } from "@/lib/pack/page-picture";
@@ -80,7 +80,7 @@ export function PrintedDetail({
       // Unpacked before it is needed, so the first frame of the arm is not late.
       await image.decode().catch(() => {});
       if (!here || !image.naturalWidth) return;
-      sheet = await unpacked(image);
+      sheet = await unpackedFile(image);
       if (here) setSheet(sheet);
       else if ("close" in sheet) sheet.close();
     });
