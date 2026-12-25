@@ -402,6 +402,8 @@ export function Pouch({
 
   // Decided once: the grids are built for the device this scene opened on.
   const density = useRef(lowPowerDevice() ? 1.5 : 2).current;
+  // A finger may land beside the pack: about 14 px on a phone.
+  const slack = useRef(window.matchMedia("(pointer: coarse)").matches ? 0.7 : 0).current;
   const geo = useMemo(() => createPouchGeometry(density), [density]);
   useEffect(() => () => geo.dispose(), [geo]);
 
@@ -897,7 +899,7 @@ export function Pouch({
             onPointerUp={onBodyUp}
             onPointerCancel={onBodyCancel}
           >
-            <boxGeometry args={[W, H, 0.6]} />
+            <boxGeometry args={[W + slack, H + slack, 0.6]} />
           </mesh>
           <mesh geometry={geo.front.geo} material={mats.front} castShadow receiveShadow />
           <mesh geometry={geo.front.geo} material={mats.inner} receiveShadow />
