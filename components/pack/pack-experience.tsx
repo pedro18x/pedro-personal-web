@@ -344,6 +344,8 @@ function byFrames(animation: Animation) {
 
 /** How long the hand's rows wait for the cards coming up out of the tray. */
 const RISEN_MS = TIMING.putBack * 1000 * 0.68;
+/** Held sideways a phone has the hand right over them: the cards cross them to the last. */
+const RISEN_OVER_MS = TIMING.putBack * 1000 * 0.92;
 /** And for those that come up around the card that was a page. */
 const REGROUPED_MS = (PAGE_TRIP.front.rise.at + PAGE_TRIP.front.rise.over * 0.7) * 1000;
 /** A card's picture plays by itself this long after its reverse is asked for: the turn, then a breath. */
@@ -2425,7 +2427,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     } else {
       risenIn.current = null;
       if (covered && left.some((r) => r.el.dataset.row === "inspect"))
-        risenAt.current = now + RISEN_MS;
+        risenAt.current = now + (landscape ? RISEN_OVER_MS : RISEN_MS);
     }
     const wait = Math.max(listWait, risenAt.current - now, holdMs - youngest);
     if (wait > 0 || rowsBy < Infinity)

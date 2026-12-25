@@ -1873,6 +1873,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-invitation .pack-text-action {
   color: #303a34;
 }
+/* For the copy that fades out: in the very same width Safari broke its words. */
+.pack-hand-actions button {
+  white-space: nowrap;
+}
 .pack-hand-actions button ~ button {
   animation-delay: 45ms;
 }
