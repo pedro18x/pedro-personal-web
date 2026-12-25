@@ -20,7 +20,7 @@
   --together: min(46.5vw, calc((100dvh - 192px) * 504 / 704), 570px);
   --pull: 0;
   --w: calc((1 - var(--pull)) * var(--single) + var(--pull) * var(--together));
-  --distance: calc((1 - var(--pull)) * (50vw - var(--single) / 2));
+  --distance: calc((1 - var(--pull)) * (50vw - var(--single) / 2 + var(--aside)));
   --sign: 1;
   --aside: 0px;
   --travel: 560ms cubic-bezier(0.19, 0.83, 0.26, 1);
@@ -50,7 +50,7 @@
   display: flex;
   width: calc(var(--w) * 2);
   aspect-ratio: 1008/704;
-  transform: translateX(calc(var(--sign) * (1 - var(--pull)) * 25% - var(--pull) * var(--aside)));
+  transform: translateX(calc(var(--sign) * (1 - var(--pull)) * 25% - var(--aside)));
   border-radius: 2.4% / 3.44%;
   transition:
     width var(--travel),
@@ -185,9 +185,11 @@
   }
 }
 /* On a phone held sideways they stand beside the sheet, under the menu's own
-   right edge, and both halves together move aside for them. */
+   right edge: the sheet, or both halves together, moves aside for them, and a
+   little down from the menu. */
 @media (max-height: 520px) {
   .bay {
+    padding-top: 16px;
     --single: min(48vw, 56dvh);
     --beside: 206px;
     --together: min(calc(50vw - var(--bar-side) - var(--beside) / 2), 54dvh);
@@ -206,7 +208,7 @@
     --one: calc((100dvh - round(100dvh - var(--single) * 704 / 504, 2px)) * 504 / 704);
     --both: calc((100dvh - round(100dvh - var(--together) * 704 / 504, 2px)) * 504 / 704);
     --w: calc((1 - var(--pull)) * var(--one) + var(--pull) * var(--both));
-    --distance: calc((1 - var(--pull)) * (50vw - var(--one) / 2));
+    --distance: calc((1 - var(--pull)) * (50vw - var(--one) / 2 + var(--aside)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
