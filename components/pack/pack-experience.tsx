@@ -62,6 +62,7 @@ import { giveFocus, onKeyboard } from "@/lib/give-focus";
 import { settleHover } from "@/lib/settle-hover";
 import { toTop } from "@/lib/page-top";
 import { afterReverses, requestFirstImages } from "@/lib/pack/first-images";
+import { learnPace } from "@/lib/pack/pace";
 import {
   CSS_EASE_STRONG,
   ONE_CARD_QUERY,
@@ -546,6 +547,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       () => dispatch({ type: "SCENE_FAILED" }),
     );
   }, []);
+  // While there is little else to draw.
+  useEffect(learnPace, []);
   useEffect(() => {
     const asks: [MediaQueryList, (matches: boolean) => void][] = [
       [matchMedia("(prefers-reduced-motion: reduce)"), setReducedMotion],

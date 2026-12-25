@@ -38,6 +38,7 @@ import { cardsCast, cardsOver, castOnStage } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
 import { takeOver } from "@/lib/pack/dealt";
 import { createDensity, type Density } from "@/lib/pack/density";
+import { askPace, whenPaced } from "@/lib/pack/pace";
 import {
   beginGesture,
   ClickSuppressor,
@@ -3300,6 +3301,16 @@ function SceneContent({
 function DensityDriver({ density }: { density: Density }) {
   const store = useStore();
   const running = useRef(false);
+  /** Stops asking the screen for its own pace. */
+  const asking = useRef<(() => void) | null>(null);
+  useEffect(() => () => asking.current?.(), []);
+  useEffect(
+    () =>
+      whenPaced((pace) => {
+        if (density.pace(pace)) store.getState().setDpr(density.value);
+      }),
+    [density, store],
+  );
   useEffect(
     () =>
       addAfterEffect(() => {
@@ -3309,7 +3320,17 @@ function DensityDriver({ density }: { density: Density }) {
   );
   // First in the frame, so a new size is drawn before it is ever shown.
   useFrame((state, delta) => {
-    if (running.current && density.sample(delta * 1000)) state.setDpr(density.value);
+    if (!running.current || !density.sample(delta * 1000)) return;
+    // Coarser: a battery saver may have been switched on since. That is the
+    // screen showing half its frames, and nothing the scene could make good.
+    if (density.value < state.viewport.dpr)
+      asking.current ??= askPace(
+        () => running.current,
+        (pace) => {
+          if (density.pace(pace)) state.setDpr(density.value);
+        },
+      );
+    state.setDpr(density.value);
   });
   return null;
 }
