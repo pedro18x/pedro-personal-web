@@ -280,6 +280,7 @@ export function scratchOff(
     ctx.globalCompositeOperation = "copy";
     ctx.drawImage(whole, 0, 0);
     ctx.globalCompositeOperation = "destination-out";
-    ctx.drawImage(gap.canvas, at.x, at.y, at.w, at.h);
+    // A px past its edges: a half covered one stayed behind as a hairline.
+    ctx.drawImage(gap.canvas, at.x - 1, at.y - 1, at.w + 2, at.h + 2);
   };
 }

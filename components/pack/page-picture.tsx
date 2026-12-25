@@ -70,6 +70,8 @@ const { clamp, lerp, smoothstep } = THREE.MathUtils;
 
 /** Px between the held card and the window's edge. */
 const CLEAR = 12;
+/** Px it gives as it comes up to its place, so it does not stop dead there. */
+const SOFT = 10;
 /** Px between two boxes; less than none where they overlap. */
 const apart = (a: Edges, b: Edges) =>
   Math.max(b.left - a.right, a.left - b.right, a.top - b.bottom, b.top - a.bottom);
@@ -78,22 +80,27 @@ type Edges = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
 /** The left end and the top of the header's picture thin out to a few loose strokes (their share of it). */
 const LOOSE = { left: 0.04, top: 0.05 };
+/** How far down the art is in strokes there, on its way (its share of it). */
+const STROKES = 0.2;
 /** Writing comes in over this once the picture is past it, and the page under the intro this long after the intro (ms). */
 const WORDS_IN = 150;
-const BODY_AFTER = 45;
+const BODY_AFTER = 30;
 /** It starts while this much of the picture is still over it: that is gone before there is anything to read (px). */
 const PASSING = 10;
 /** How far the art is off the header's loose strokes, `e` of the way there. */
 const bare = (e: number) => clamp((e - 0.46) / 0.36, 0, 1);
+/** Off a card held up it is gone by the time the picture opens past it: both have the one top edge. */
+const bareHeld = (e: number) => clamp((e - 0.3) / 0.24, 0, 1);
 /**
  * How near the picture can still come to `box` on its way from `now` to `end`:
  * its top is up before its left end is out of the way, so all between counts.
- * Its strokes are solid until they are `loose` (0 to 1). Those that stay over
- * the box for good are part of the page: they hold nothing up.
+ * Its strokes are solid until they are `loose` (0 to 1); beside small writing
+ * (`fine`) they always are. Those that stay over the box for good are part
+ * of the page: they hold nothing up.
  */
-const nearest = (box: Edges, now: Edges, end: Edges, loose: number) => {
+const nearest = (box: Edges, now: Edges, end: Edges, loose: number, fine: boolean) => {
   const solid = (at: Edges, share: number) => ({
-    left: lerp(at.left, at.right, LOOSE.left * share),
+    left: lerp(at.left, at.right, fine ? 0 : LOOSE.left * share),
     right: at.right,
     top: lerp(at.top, at.bottom, LOOSE.top * share),
     bottom: at.bottom,
@@ -450,6 +457,17 @@ export function PagePictureFlight({
       height - print.y - print.h,
       cut(height - print.y - print.h, height - print.y, 1 - window.bottom),
     );
+    // Still larger than the header's it would open past its place there, over the
+    // writing beside it: it comes up to that place and is large to the other side.
+    if (shade) {
+      const px = (quad[2] - quad[0]) / (width * unit);
+      const beyond = to.left - Math.min(quad[0], quad[6]) - left * px;
+      const room = size.width - CLEAR - Math.max(quad[2], quad[4]) + right * px;
+      if (beyond > 0 && room > 0) {
+        const aside = Math.min(room, (beyond * beyond) / (beyond + SOFT));
+        for (let i = 0; i < 8; i += 2) quad[i] += aside;
+      }
+    }
     const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
     if (f.lay) f.lay(tint);
     else f.colour.style.opacity = tint.toFixed(3);
@@ -461,7 +479,7 @@ export function PagePictureFlight({
     }
     if (f.frame) f.frame.style.opacity = trim < 1 ? "1" : "0";
     // The header's edges are loose strokes: no ink is left between them when it lands.
-    f.scratch?.(bare(e));
+    f.scratch?.(shade ? bareHeld(e) : bare(e));
     f.inks.style.opacity = (1 - smoothstep(e, f.scratch ? 0.84 : 0.55, 0.95)).toFixed(3);
     if (f.words) {
       const { root, blocks, from, line } = f.words;
@@ -484,7 +502,7 @@ export function PagePictureFlight({
         const before = i
           ? (blocks[Math.min(i, 2) - 1].since ?? Infinity) + (i > 1 ? BODY_AFTER : 0)
           : 0;
-        if (e > 0.4 && time >= before && nearest(block.box, now, from, loose) > -PASSING)
+        if (e > 0.4 && time >= before && nearest(block.box, now, from, loose, i > 0) > -PASSING)
           block.since ??= time;
         const shown = block.since === null ? 0 : (time - block.since) / WORDS_IN;
         block.el.style.opacity = smoothstep(shown, 0, 1).toFixed(3);
@@ -506,7 +524,9 @@ export function PagePictureFlight({
       shade.style.opacity = (cover.v * rise * (1 - smoothstep(e, 0.3, 0.62))).toFixed(3);
       // The shadow of what is left of it: a shadow is not drawn under its own box.
       const card = shade.firstElementChild as HTMLElement;
-      card.style.inset = `${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px`;
+      // Nor under strokes: it starts where the art is whole.
+      const under = top + bareHeld(e) * STROKES * height * unit;
+      card.style.inset = `${under}px ${right + past.right}px ${bottom + past.bottom}px ${left}px`;
       card.style.borderRadius = `${round}px`;
     }
     // The header's own picture goes once this one has been painted over it.
