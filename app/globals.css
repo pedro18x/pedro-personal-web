@@ -3136,6 +3136,10 @@ form[data-busy] .letter-pad {
   width: 100%;
   height: auto;
   pointer-events: none;
+  /* It stands a little further before the cards than they before each other. */
+  filter: drop-shadow(
+    calc(var(--w) * -0.009) calc(var(--w) * 0.011) calc(var(--w) * 0.014) #23292352
+  );
   animation: lost-pouch 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
 }
 .lost-pouch-way {
@@ -3195,6 +3199,12 @@ form[data-busy] .letter-pad {
   outline: 2px solid var(--ring);
   outline-offset: 2px;
   translate: 0 -6%;
+}
+/* On a phone the pack stands whole, its lower seal too: a low one gives a little width for it. */
+@media (max-width: 599px) {
+  .lost-pack {
+    --w: min(104vw, (100svh - 164px) / 1.043);
+  }
 }
 @media (min-width: 640px) {
   .lost-pack {
