@@ -1457,6 +1457,12 @@ html:not([data-pack-still]) .pack-poster-shade {
 .page-paper {
   transition: opacity 240ms var(--ease-strong);
 }
+/* Another page is asked for before this one is in: it is passed through with
+   its picture only. */
+[data-passing] :is(.paper-title, .paper-lede),
+[data-passing] > :not(header) {
+  opacity: 0 !important;
+}
 .pack-page[data-presence="entering"] .page-paper {
   opacity: 0;
 }

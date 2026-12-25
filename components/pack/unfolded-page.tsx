@@ -284,7 +284,19 @@ export function UnfoldedPage({
   const next = useRef<DetailRoute | null>(null);
   useEffect(() => {
     if (presence === "leaving") next.current = null;
+    if (presence === "entering") words.current?.toggleAttribute("data-passing", !!next.current);
   }, [presence]);
+  /** Its words stay back while another page is already asked for: nobody sees them flash past. */
+  const pass = (on: boolean) => words.current?.toggleAttribute("data-passing", on);
+  /** The name of the page on screen leads back up to its title. */
+  const toTitle = (e: React.MouseEvent<HTMLAnchorElement>) => {
+    if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    next.current = null;
+    pass(false);
+    toTop(true);
+    giveFocus(heading.current);
+  };
   const toPage = (e: React.MouseEvent<HTMLAnchorElement>, to: DetailRoute) => {
     // A new tab or window opens the page the browser's own way.
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
@@ -293,11 +305,13 @@ export function UnfoldedPage({
     const key = e.detail === 0;
     swapPoint.current = key ? null : { t: e.timeStamp, x: e.clientX, y: e.clientY };
     next.current = to;
+    pass(presence === "entering");
     whenIn(() => {
       if (next.current !== to) return;
       next.current = null;
       returnY.current = null;
       leave(to, key ? "key" : "press", true);
+      pass(false);
       onSwap(to, window.scrollY);
     });
   };
@@ -367,22 +381,17 @@ export function UnfoldedPage({
             </span>
           </a>
           <nav aria-label="Pages" className="pack-links">
-            {PAGE_LINKS.map(([to, label]) =>
-              to === route ? (
-                <span key={to} aria-current="page" className="pack-tool">
-                  {label}
-                </span>
-              ) : (
-                <a
-                  key={to}
-                  href={to}
-                  className="plain press pack-tool"
-                  onClick={(e) => toPage(e, to)}
-                >
-                  {label}
-                </a>
-              ),
-            )}
+            {PAGE_LINKS.map(([to, label]) => (
+              <a
+                key={to}
+                href={to}
+                aria-current={to === route ? "page" : undefined}
+                className="plain press pack-tool"
+                onClick={(e) => (to === route ? toTitle(e) : toPage(e, to))}
+              >
+                {label}
+              </a>
+            ))}
           </nav>
           {soundToggle}
         </span>
