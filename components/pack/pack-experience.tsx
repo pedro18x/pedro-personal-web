@@ -214,6 +214,18 @@ const dropFades = (page: HTMLElement | null) =>
  * entry that this one lies under it (packUnder): its Back then returns here,
  * the list where it was left, instead of loading the stage at the page's card.
  */
+/** A sentence that is tied together stands on one line while there is room for it; very large type gets two. */
+const tiedLines = (text: string) =>
+  tied(whole(text)).map((part, k) =>
+    k % 2 ? (
+      <span key={part} className="inline-block max-w-full">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 const UNDER = "pack-under";
 function leaveUnder(e: React.MouseEvent) {
   // A new tab or window has nothing under it.
@@ -2203,6 +2215,17 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const hint = stageHint();
   // The hint changes in place through the blur crossfade, never a hard swap.
   const hintM = useMorphedValue(hint);
+  /** Where the line was read (the rows' layout effect). */
+  const hintStood = useRef<DOMRect | null>(null);
+  /** The card that has come up out of the hand, until it is turned or put away. */
+  const raised = useRef("");
+  const phaseSeen = useRef(state.phase);
+  const face = state.phase === "inspecting" && current ? current.id + state.side : "";
+  if (face && phaseSeen.current === "hand") raised.current = face;
+  else if (raised.current !== face) raised.current = "";
+  useLayoutEffect(() => {
+    phaseSeen.current = state.phase;
+  }, [state.phase]);
   const showScene = webgl === "yes" && state.phase !== "fallback";
   const listShown = state.phase === "fallback" || listOpen;
   const ListHeading = listShown || (webgl === "unknown" && !initialRoute) ? "h1" : "h2";
@@ -2257,6 +2280,18 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const rows = [...host.querySelectorAll<HTMLElement>("[data-row]")].filter(
       (el) => !el.closest("[hidden]"),
     );
+    // With the phase the hint's row may have another place: the line on its way
+    // out fades where it was read.
+    const line = rows.find((el) => el.dataset.row === "hint");
+    if (!line) hintStood.current = null;
+    else {
+      line.style.translate = "";
+      const box = rowBox(line);
+      const stood = hintStood.current;
+      if (hintM.text === hint || !stood) hintStood.current = box;
+      else line.style.translate = `${stood.left - box.left}px ${stood.top - box.top}px`;
+      line.toggleAttribute("data-moved", !!line.style.translate.replace(/0px ?/g, ""));
+    }
     const was = new Set(shownRows.current.map((r) => r.el));
     // After a swipe the browser has shown they are gone already: no copies.
     const left = host.hasAttribute("data-still")
@@ -2809,7 +2844,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
 
       {/* At phone heights the stock is too small for the printed text alone. */}
       {landscape && !inCard && !hudHidden && state.phase === "inspecting" && current && (
-        <div key={current.id + state.side} className="pack-reading pack-fade-in-place">
+        <div
+          key={current.id + state.side}
+          className="pack-reading pack-fade-in-place"
+          data-raised={raised.current === current.id + state.side ? "" : undefined}
+        >
           <div>
             <h2>{state.side === "front" ? current.title : current.reverseHeading}</h2>
             {state.side === "front" ? (
@@ -2817,7 +2856,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             ) : (
               <>
                 {current.reverseBody.map((line) => (
-                  <p key={line}>{line}</p>
+                  <p key={line}>{tiedLines(line)}</p>
                 ))}
                 {current.id === "github" && github && (
                   <p>{`${github.total} contributions in\u00A0the\u00A0last\u00A0year.`}</p>
@@ -3329,7 +3368,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           "The five cards side by side make one picture: a sunset over the sea, with a kite."}
         {state.phase === "inspecting" &&
           current &&
-          `${current.title}, ${rarityLabel[current.rarity]}. ${state.side === "front" ? `${current.frontSummary.replace(/\n/g, " ")} Turn it over to read the rest.` : `${current.reverseHeading} ${reverseText(current).join(" ")}`}`}
+          `${current.title}, ${rarityLabel[current.rarity]}. ${state.side === "front" ? `${current.frontSummary.replace(/\n/g, " ")} Turn it over to read the rest.` : `${current.reverseHeading === `${current.title}.` ? "" : `${current.reverseHeading} `}${reverseText(current).join(" ")}`}`}
         {state.phase === "opening" && "Pack opened."}
         {state.phase === "sealed" && resealed && "Pack sealed."}
         {screen.phase === "unfolded" &&
@@ -3409,18 +3448,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 </h2>
                 <div className="collection-copy">
                   {card.reverseBody.map((paragraph) => (
-                    <p key={paragraph}>
-                      {/* One line while there is room for it; very large type gets two. */}
-                      {tied(whole(paragraph)).map((part, k) =>
-                        k % 2 ? (
-                          <span key={part} className="inline-block max-w-full">
-                            {part}
-                          </span>
-                        ) : (
-                          part
-                        ),
-                      )}
-                    </p>
+                    <p key={paragraph}>{tiedLines(paragraph)}</p>
                   ))}
                   {card.id === "github" && github && (
                     <p>{`${github.total} contributions in\u00A0the\u00A0last\u00A0year.`}</p>

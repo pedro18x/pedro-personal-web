@@ -1853,6 +1853,10 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-hint > * {
   grid-area: 1 / 1;
 }
+/* The next line has another place: this one goes all the way first. */
+.pack-hint[data-moved] > .morphing {
+  opacity: 0;
+}
 /* A single line on the sealed pack, text actions beneath the fan.
    Keep the full touch targets without drawing boxes around them. */
 .pack-invitation,
@@ -2285,6 +2289,9 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   .pack-reading:has(+ .pack-hud :is([data-row="draw"], [data-row="range"])) {
     bottom: 96px;
   }
+  .pack-reading:has(+ .pack-hud .pack-inspect-action:focus-visible) {
+    bottom: 122px;
+  }
 }
 /* A phone's page at 150% and up: a slip of the card's paper over its lower half. */
 @media (max-width: 299px) and (max-height: 520px) {
@@ -2325,6 +2332,13 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   .pack-inspect-context {
     bottom: 100%;
   }
+}
+/* On a phone's side they cross it only as a card comes up out of the hand. */
+.pack-reading.pack-fade-in-place[data-raised] {
+  animation-delay: 190ms;
+}
+.pack-reading[data-raised] ~ .pack-hud > .pack-hint > :not(.morphing) {
+  transition-delay: 100ms;
 }
 /* Outside a phone the cards on their way cross its place: it waits for them. */
 @media (min-height: 481px), (max-width: 547px) {
@@ -2371,10 +2385,10 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
       left: calc(100% + 28px);
     }
     .pack-inspect-action:focus-visible {
+      /* Over the card, clear of the words beside it. */
       position: absolute;
       bottom: calc(100% + 8px);
-      left: 50%;
-      translate: -50%;
+      right: calc(50% + 2vw + 10px);
     }
   }
   /* Narrower still, only Earlier fits beside the row: the longer lines stand
