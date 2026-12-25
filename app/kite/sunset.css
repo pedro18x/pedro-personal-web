@@ -93,6 +93,10 @@
   background-image: url(/kite/bay-right.webp);
   border-radius: 0 4.8% 4.8% 0 / 0 3.44% 3.44% 0;
 }
+.bay[data-side="left"]:not([data-near]) .beacon,
+.bay[data-side="right"]:not([data-near]) .coast {
+  background-image: none;
+}
 .bay[data-side="left"] .beacon,
 .bay[data-side="right"] .coast {
   transform: translateX(calc(var(--sign) * (var(--distance) + (1 - var(--pull)) * 48px)));

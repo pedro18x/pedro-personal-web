@@ -17,6 +17,8 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   const [whole, setWhole] = useState(false);
   const [sender, setSender] = useState(left);
   const [notice, setNotice] = useState(copied);
+  /** The half that waits off the screen is fetched after the one that shows. */
+  const [near, setNear] = useState(false);
   const scene = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; time: number; offset: number } | null>(null);
   const action = useRef<HTMLDivElement>(null);
@@ -29,6 +31,12 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
       return () => clearTimeout(t);
     }
   }, [notice]);
+  useEffect(() => {
+    const bring = () => setNear(true);
+    if (document.readyState === "complete") bring();
+    else addEventListener("load", bring);
+    return () => removeEventListener("load", bring);
+  }, []);
   useEffect(() => {
     if (whole) giveFocus(action.current?.querySelector("button"));
   }, [whole]);
@@ -90,6 +98,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
         className="bay"
         data-side={sender ? "left" : "right"}
         data-open={whole}
+        data-near={near || whole || undefined}
         role="img"
         aria-label={
           whole
@@ -100,6 +109,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
         }
         onPointerDown={(e) => {
           if (whole || e.button !== 0 || !e.isPrimary) return;
+          setNear(true);
           const el = e.currentTarget;
           el.setPointerCapture(e.pointerId);
           drag.current = { id: e.pointerId, x: e.clientX, time: performance.now(), offset: 0 };
