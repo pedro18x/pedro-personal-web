@@ -376,6 +376,13 @@ export function PagePictureFlight({
     if (!mesh) return;
     mesh.updateWorldMatrix(true, false);
     camera.updateMatrixWorld();
+    // Called back while its page was closing: that is a page of its own, and
+    // its picture waits for this one like any other's.
+    const own = trip.to === 1 && headerPicture();
+    if (own && own !== f.header) {
+      f.header = own;
+      f.frames = 0;
+    }
     if (f.header.isConnected) f.seen = f.header.getBoundingClientRect();
     const to = f.seen;
     const end = [to.left, to.top, to.right, to.top, to.right, to.bottom, to.left, to.bottom];
