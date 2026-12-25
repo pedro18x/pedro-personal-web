@@ -1558,6 +1558,15 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     setTabbed(true);
     openedByButton.current = document.documentElement.dataset.packEager !== undefined;
   }, []);
+  // Another card has come to the front of the phone's hand since it was dealt.
+  const dealtFront = useRef<number | null>(null);
+  const [stepped, setStepped] = useState(false);
+  const inFront = state.phase === "hand" ? state.focus : null;
+  useEffect(() => {
+    if (inFront === null || dealtFront.current === null) dealtFront.current = inFront;
+    const other = inFront !== dealtFront.current;
+    setStepped((before) => inFront !== null && (before || other));
+  }, [inFront]);
   const phaseBefore = useRef(state.phase);
   const [resealed, setResealed] = useState(false);
   useEffect(() => {
@@ -3310,7 +3319,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       )}
 
       <p className="sr-only" role="status" aria-live="polite">
-        {state.phase === "hand" && "Five cards ready. Pick a card up, turn it over, read it."}
+        {state.phase === "hand" &&
+          (narrow && stepped
+            ? `${cards[state.focus].title}, ${rarityLabel[cards[state.focus].rarity]}.`
+            : "Five cards ready. Pick a card up, turn it over, read it.")}
         {state.phase === "joined" &&
           !state.parting &&
           "The five cards side by side make one picture: a sunset over the sea, with a kite."}

@@ -414,9 +414,11 @@ html[data-pack-skip] .pack-poster {
     transform: rotate(1.4deg) scale(1.02);
   }
 }
-/* It is on its way to being torn: nobody has to be told how. */
+/* It is on its way to being torn: nobody has to be told how. Not hidden
+   altogether, which would take the focus from a key that pressed it. */
 html[data-pack-eager] .pack-invitation {
-  visibility: hidden;
+  animation: none;
+  opacity: 0;
 }
 /* Open the pack, before its line has come up: there for Tab from the first
    paint. A visit that skips the pack has none. */
