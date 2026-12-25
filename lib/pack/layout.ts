@@ -498,6 +498,8 @@ export function fanAt(vp: Viewport, px: number): number {
 
 /** CSS px kept between the wide hand's outer cards and the screen's edge. */
 const HAND_EDGE_PX = 10;
+/** The hint's top edge from the foot of the window, the room the hand keeps above it, and how far it moves for that. */
+const HAND_LIFT_PX = { hint: 98, clear: 28, most: 16 };
 /** An outer card's width on screen: it leans 14° (two places at 7°), which makes it wider than upright. */
 const outerCardPx = (cardPx: number): number =>
   cardPx * ((CARD.width / CARD.height) * Math.cos(deg(14)) + Math.sin(deg(14)));
@@ -539,10 +541,16 @@ export function handPose(vp: Viewport, i: number, focus: number): Pose {
     cardWidthPx * 0.776,
     (vp.width - 2 * HAND_EDGE_PX - outerCardPx(m.handCardPx) - openPx) / 4,
   );
+  // A window as short as a phone's on its side, under Safari's tabs, has the
+  // hint right under the cards: there the hand moves up, into the room it has
+  // below the menu. globals.css repeats this in .dealt-hand.
+  const { hint, clear, most } = HAND_LIFT_PX;
+  const underPx = vp.height * 0.569186 - m.handCardPx / 2 - hint;
+  const liftPx = Math.min(most, Math.max(0, clear - underPx));
   return pose({
     x: d * gapPx * m.wpp,
     // Slightly above the middle between the status line and the hint.
-    y: -Math.abs(d) * 0.058 * cardWidthPx * m.wpp + 1.0,
+    y: -Math.abs(d) * 0.058 * cardWidthPx * m.wpp + 1.0 + liftPx * m.wpp,
     z: i * 0.03,
     rz: deg(d * -7),
     s,

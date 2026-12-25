@@ -526,7 +526,11 @@ html[data-pack-deal="hand"] .dealt-hand {
   );
   --tall: var(--hand);
   --x: calc(50% + var(--n) * var(--gap));
-  --y: calc(43.0814svh + var(--away) * var(--wide) * 0.058);
+  /* (The middle part is HAND_LIFT_PX in lib/pack/layout.ts.) */
+  --y: calc(
+    43.0814svh - clamp(0px, 126px - 56.9186svh + var(--hand) * 0.5, 16px) + var(--away) *
+      var(--wide) * 0.058
+  );
   --turn: calc(var(--n) * 7deg);
   /* They come up as a closed hand and open on the way. */
   --from-x: calc(var(--n) * var(--gap) * -0.72);
