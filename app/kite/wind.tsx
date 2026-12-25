@@ -1,5 +1,6 @@
 import { type RefObject, useEffect, useRef } from "react";
 import { Bow, bowAt, breath, tailPath } from "@/components/pack/sky";
+import { readArtPaused } from "@/lib/pack/dealt";
 
 // Both halves are drawn on sheets of 504 by 704. The string crosses from one to
 // the other at 352, always there and always level, even while the kite is moving
@@ -124,10 +125,12 @@ export function useWind(bay: RefObject<HTMLElement>, left: boolean, whole: boole
     let last = 0;
     air.current ??= { since: performance.now(), gusts: [] };
     const { since, gusts } = air.current;
+    // Paused over the cards: still, but for a gust that is asked for.
+    const paused = readArtPaused();
     // Under the gusts it is a light wind, which never quite stops.
     const wave: Wave = (time) => {
       const blown = gusts.reduce((sum, at) => sum + gust(time - at), 0);
-      const light = time < 0 ? 0 : 0.3 * breath(time) * Math.min(1, time / 3) ** 2;
+      const light = time < 0 || paused ? 0 : 0.3 * breath(time) * Math.min(1, time / 3) ** 2;
       return 1.2 * Math.tanh((blown + light) / 1.2);
     };
     const paint = (time: number, wave: Wave) => halves.forEach((half) => half(time, wave));
@@ -135,6 +138,10 @@ export function useWind(bay: RefObject<HTMLElement>, left: boolean, whole: boole
       id = requestAnimationFrame(tick);
       const time = (now - since) / 1000;
       while (gusts.length && time - gusts[0] > GUST) gusts.shift();
+      if (paused && !gusts.length) {
+        cancelAnimationFrame(id);
+        return paint(0, calm);
+      }
       // The light wind alone is slow: every other frame is enough.
       if (!gusts.length && now - last < 30) return;
       last = now;
@@ -146,7 +153,8 @@ export function useWind(bay: RefObject<HTMLElement>, left: boolean, whole: boole
       gusts.push((performance.now() - since) / 1000);
       id = requestAnimationFrame(tick);
     };
-    blow();
+    if (paused) paint(0, calm);
+    else blow();
     motion.addEventListener("change", blow);
     sail.addEventListener("pointerdown", blow);
     return () => {

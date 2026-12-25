@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, PenLine, Play, SkipForward, Undo2 } from "lucide-react";
 import { PageLinks } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
@@ -17,11 +17,14 @@ import {
   type Point,
 } from "@/lib/pack/flight";
 import { giveFocus } from "@/lib/give-focus";
+import { readArtPaused } from "@/lib/pack/dealt";
 import type { Rig } from "@/lib/pack/rig";
 import { Sky, glide, movePrint, rest } from "./sky";
 import type { KiteRow } from "./kite-link";
 import { openKiteRow } from "./kite-row";
 import "./postcard.css";
+
+const COPIED = "Link copied.";
 
 /** A drawing in the making: the lines of each press, which Undo takes back together. */
 type Drawing = Flight[];
@@ -99,6 +102,8 @@ export function Postcard({ inline }: { inline?: Inline }) {
   const [strokes, setStrokes] = useState<Drawing>(() => (alone ? [] : onCard.drawing));
   const [received, setReceived] = useState(false);
   const [still, setStill] = useState<boolean>();
+  /** On a page of its own: paused over the cards, as this visit left them. */
+  const [held, setHeld] = useState(false);
   useCardsAhead(alone ? "/?card=interests" : null);
   const [playing, setPlaying] = useState(false);
   const [notice, setNotice] = useState("");
@@ -248,6 +253,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
     readPreference();
     motion.addEventListener("change", readPreference);
     if (alone) {
+      setHeld(readArtPaused());
       readLink();
       window.addEventListener("hashchange", readLink);
     }
@@ -256,6 +262,12 @@ export function Postcard({ inline }: { inline?: Inline }) {
       window.removeEventListener("hashchange", readLink);
     };
   }, [alone]);
+
+  useEffect(() => {
+    if (notice !== COPIED) return;
+    const id = setTimeout(() => setNotice(""), 2600);
+    return () => clearTimeout(id);
+  }, [notice]);
 
   function draw(stroke: Point[], more?: boolean) {
     own(more ? [...strokes.slice(0, -1), [...strokes.at(-1)!, stroke]] : [...strokes, [stroke]]);
@@ -295,7 +307,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
           readOnly={received || full}
           onCard={!!rig}
           tall={tall}
-          still={still !== false || inline?.paused}
+          still={still !== false || held || inline?.paused}
           onStroke={draw}
           onEnd={endReplay}
         />
@@ -368,7 +380,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
                   href={"/postcard#" + encodeFlight(lines)}
                   className="pack-pill"
                   title="A flight for you"
-                  onSent={(copied) => setNotice(copied ? "Link copied." : "")}
+                  onSent={(copied) => setNotice(copied ? COPIED : "")}
                 >
                   Share replay
                 </ShareLink>

@@ -211,12 +211,15 @@ html:has(.flight-table) {
   .postcard .flight-print {
     display: contents;
   }
-  .postcard .flight-invitation,
   .postcard .flight-tools {
     grid-area: 1/2;
   }
+  /* On the sheet, in the sky beside the kite. */
   .postcard .flight-invitation {
     position: static;
+    grid-area: 1/1;
+    place-self: start;
+    margin: 22% 0 0 14%;
     transform: none;
   }
   .postcard .flight-paper {
@@ -425,7 +428,7 @@ html:has(.flight-table) {
     transition: opacity 110ms ease;
   }
   /* Closed before it had come up, it does not come up any more. */
-  :is(.flight-card, .flight-list) [data-closing] .flight-invitation {
+  :is(.flight-card, .flight-list) .flight-print[data-closing] .flight-invitation {
     animation: none;
   }
 }
