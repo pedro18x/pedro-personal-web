@@ -676,8 +676,11 @@ const CONTROLS_HALF_PX = 180;
 
 /**
  * Where the non-selected cards rest while one is inspected: small (.28 of
- * print scale against .9 for the lifted card), two either side of the
- * controls along the bottom edge with their top quarter peeking in.
+ * print scale against .9 for the lifted card), along the bottom edge with
+ * their top quarter peeking in. They keep the hand's order: what comes before
+ * the open card lies to the left of the controls, what comes after it to the
+ * right. So the next card is lifted from the right and the old one laid down
+ * on the left, the way the arrow points, and back again.
  * In a one-card hand they travel out to either side of the selected card.
  */
 export function recededPose(vp: Viewport, i: number, selected: number): Pose {
@@ -700,31 +703,37 @@ export function recededPose(vp: Viewport, i: number, selected: number): Pose {
       s,
     });
   }
-  const n = SET_SIZE - 1;
-  // The controls own the bottom centre: the others rest in two pairs either
-  // side of them. When the tray cannot fit, park them below the edge.
+  // The controls own the bottom centre. When the tray cannot fit beside
+  // them, it is parked below the edge, on either side of the open card.
   const aside = vp.width >= 900 && !wordsBeside(vp);
   const clearPx = CONTROLS_HALF_PX + 24;
-  // A pair takes 2.2 card widths. A tall stage has a large card and little
-  // room beside the controls, so there the width sets the tray's size.
-  const roomPx = aside ? (vp.width / 2 - clearPx - 16) / 2.2 : Infinity;
+  // All four can come to lie on one side, 3.1 card widths. A tall stage has a
+  // large card and little room there, so its width sets the tray's size.
+  const roomPx = vp.width / 2 - clearPx - 16;
   const s = Math.min(
     inspect.s * (0.28 / 0.9) * (depth / inspectDepth),
-    (roomPx * m.wpp * depth) / CARD.width,
+    aside ? ((roomPx / 3.1) * m.wpp * depth) / CARD.width : Infinity,
   );
   const apparentW = (CARD.width * s) / depth;
   const apparentH = (CARD.height * s) / depth;
-  const j = i < selected ? i : i - 1; // position among the others
-  const d = j - (n - 1) / 2;
-  const spacing = Math.min(apparentW * 1.2, ((vp.width - 32) * m.wpp) / n);
-  const clear = clearPx * m.wpp + apparentW / 2;
-  const x = aside ? Math.sign(d) * (clear + (Math.abs(d) - 0.5) * spacing) : d * spacing;
+  const side = Math.sign(i - selected);
+  const out = Math.abs(i - selected) - 1; // how many lie between it and the controls
+  // The next one on either side stands free, so it is lifted and laid down
+  // without touching the rest. Those close up like a fan, the same whichever
+  // card is open: a step moves the whole tray along by one place.
+  const free = apparentW * 1.1;
+  const room = (roomPx - 20) * m.wpp - apparentW - free;
+  const spacing = aside ? Math.min(free, room / (SET_SIZE - 3)) : free;
+  const held = (CARD.width * inspect.s) / inspectDepth;
+  const clear = (aside ? clearPx * m.wpp : held / 2) + apparentW / 2;
+  const x = side * (clear + (out > 0 ? free + (out - 1) * spacing : 0));
   const peek = aside ? 0.26 : -0.04; // fraction of the card above the bottom edge
   return pose({
-    x: x * depth,
+    x: x * depth + (aside ? 0 : inspect.x * (depth / inspectDepth)),
     y: (-(vp.height / 2) * m.wpp - apparentH * (0.5 - peek)) * depth,
-    z,
-    rz: deg(d * -2.5),
+    // Each lies on the one to its left, as in the hand.
+    z: z - (SET_SIZE - 1 - i) * 0.05,
+    rz: aside ? deg(side * (out + 0.5) * -2) : 0,
     s,
   });
 }
