@@ -7,7 +7,15 @@ import {
   type RefObject,
 } from "react";
 import { flushSync } from "react-dom";
-import { distance, inkPath, openSky, RISE, type Flight, type Point } from "@/lib/pack/flight";
+import {
+  distance,
+  inkPath,
+  openSky,
+  penPath,
+  RISE,
+  type Flight,
+  type Point,
+} from "@/lib/pack/flight";
 
 import { BOWS, SAIL, type Kite, type Seat } from "@/lib/pack/kite";
 
@@ -88,9 +96,11 @@ const stringTo = (start?: Point) =>
     ? `${hand}Q${HANDS.x + (start.x - HANDS.x) * 0.64 + Math.min(70, Math.abs(start.y - HANDS.y) * 0.15)} ${HANDS.y + (start.y - HANDS.y) * 0.39} ${start.x} ${start.y}`
     : breezy;
 
-function showPrint(svg: SVGSVGElement, lines: Flight) {
-  svg.querySelector("[data-ink]")!.setAttribute("d", lines.map(inkPath).join(""));
-  const start = lines[0]?.[0];
+/** `pen`: the line still being drawn. */
+function showPrint(svg: SVGSVGElement, lines: Flight, pen?: Point[]) {
+  const ink = lines.map(inkPath).join("") + (pen ? penPath(pen) : "");
+  svg.querySelector("[data-ink]")!.setAttribute("d", ink);
+  const start = (lines[0] ?? pen)?.[0];
   svg.querySelector("[data-string]")!.setAttribute("d", stringTo(start));
   if (!start) {
     svg.querySelector("[data-lead]")!.setAttribute("d", "");
@@ -760,7 +770,7 @@ export function Sky({
     if (distance(p, prev) < (drag.points.length === 1 ? 10 : 4)) return;
     drag.points.push(p);
     if (drag.points.length > 1000) drag.points = drag.points.filter((_, i) => i % 2 === 0);
-    showPrint(paper.current!, [...lines, drag.points]);
+    showPrint(paper.current!, lines, drag.points);
     carry(p, prev);
   }
 
