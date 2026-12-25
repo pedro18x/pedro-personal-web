@@ -626,6 +626,16 @@ html[data-pack-deal="hand"] .dealt-hand {
     --foot: 80px;
   }
 }
+/* `tinyWindow` in lib/pack/layout.ts. */
+@media (min-width: 300px) and (max-width: 479px) and (max-height: 300px) and (min-aspect-ratio: 6/5) {
+  .dealt-one {
+    --head: 50px;
+    --foot: 62px;
+    --room: calc(100svh - var(--head) - var(--foot));
+    --x: calc(16px + var(--tall) / var(--ratio) / 2);
+    --y: calc(50svh + (var(--head) - var(--foot)) / 2);
+  }
+}
 /* The canvas has them now. */
 .pack-dealing[data-shown="0"] .dealt {
   visibility: hidden;
@@ -2222,10 +2232,6 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   font-weight: 550;
   color: #272a29;
 }
-.pack-reading small {
-  margin-left: 0.75em;
-  color: #626963;
-}
 .pack-reading p {
   margin-top: 0.55em;
 }
@@ -2253,6 +2259,67 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   }
   .pack-reading p {
     margin-top: 0.4em;
+  }
+}
+/* A laptop's window at 400% (`tinyWindow` in lib/pack/layout.ts): beside a
+   smaller card, over the row's hint, or over the calendar's range. */
+@media (min-width: 300px) and (max-width: 479px) and (max-height: 300px) and (min-aspect-ratio: 6/5) {
+  .pack-reading {
+    --card: calc((100svh - 112px) / 1.3968);
+    inset: 46px 12px 60px calc(16px + var(--card) + 14px);
+    line-height: 1.4;
+    --fade: 8px;
+  }
+  .pack-hint {
+    display: none;
+  }
+  .pack-inspect-context {
+    left: auto;
+    right: 0;
+    transform: none;
+  }
+  .pack-reading:has(+ .pack-hud :is([data-row="draw"], [data-row="range"])) {
+    bottom: 96px;
+  }
+}
+/* A phone's page at 150% and up: a slip of the card's paper over its lower half. */
+@media (max-width: 299px) and (max-height: 520px) {
+  .pack-reading {
+    --row: 66px;
+    inset: auto 10px var(--row);
+    max-height: calc((100svh - 52px - var(--row)) * 0.66);
+    padding-inline: 14px;
+    border-radius: 12px;
+    background: #f7f8f3;
+    box-shadow:
+      0 0 0 1px #18211714,
+      0 10px 24px -12px #18211759;
+    font-size: 0.9375rem;
+    mask-image: none;
+    --fade: 10px;
+  }
+  /* The calendar's range and the kite keep their place over the controls. */
+  .pack-reading:has(+ .pack-hud :is([data-row="draw"], [data-row="range"])) {
+    --row: 102px;
+  }
+}
+/* At 200% the controls stand in two lines. */
+@media (max-width: 249px) and (max-height: 520px) {
+  .pack-reading {
+    --row: 100px;
+    max-height: calc(100svh - 92px - var(--row));
+  }
+  .pack-reading:has(+ .pack-hud :is([data-row="draw"], [data-row="range"])) {
+    --row: 146px;
+  }
+  /* The card reaches down behind these here: they get paper of their own. */
+  :is(.pack-draw-hint, .pack-calendar-range) {
+    padding-inline: 14px;
+    border-radius: 999px;
+    background: #f7f8f3;
+  }
+  .pack-inspect-context {
+    bottom: 100%;
   }
 }
 /* Outside a phone the cards on their way cross its place: it waits for them. */
@@ -2330,14 +2397,6 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     }
     .pack-reading:has(+ .pack-hud [data-row="hint"]) {
       bottom: 88px;
-    }
-    /* A note that does not fit beside its name goes under it whole. */
-    .pack-reading strong {
-      margin-right: 0.75em;
-    }
-    .pack-reading small {
-      display: inline-block;
-      margin-left: 0;
     }
   }
 }

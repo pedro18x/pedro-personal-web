@@ -71,7 +71,7 @@ import {
   SHEET,
   STILL_READY_JS,
   TIMING,
-  WORDS_BESIDE_QUERY,
+  WORDS_SHOWN_QUERY,
 } from "@/lib/pack/tunables";
 import { PREROLL_CSS, settleKeyframes } from "@/lib/pack/preroll";
 import type { EntranceBeat } from "@/lib/pack/entrance";
@@ -81,7 +81,7 @@ import { hitForTransition, playAcross, playHit, warmAudio } from "@/lib/pack/sou
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle, useSound } from "./sound-toggle";
-import { ListPrint, StillPrint } from "./collection-tools";
+import { ListPrint, RowName, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { settleLines, tied, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
@@ -551,7 +551,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       [matchMedia("(prefers-reduced-motion: reduce)"), setReducedMotion],
       [matchMedia(ONE_CARD_QUERY), setNarrow],
       [matchMedia("(pointer: coarse)"), setCoarse],
-      [matchMedia(WORDS_BESIDE_QUERY), setLandscape],
+      [matchMedia(WORDS_SHOWN_QUERY), setLandscape],
     ];
     const sync = () => asks.forEach(([query, set]) => set(query.matches));
     sync();
@@ -2822,17 +2822,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 {current.reverseRows?.map((row) => (
                   <p key={row.title}>
                     <strong>
-                      {row.href ? (
-                        <a href={row.href} target="_blank" rel="noopener noreferrer">
-                          {row.title} ↗
-                        </a>
-                      ) : (
-                        row.title
-                      )}
+                      <RowName row={row} />
                     </strong>
-                    <small>{row.note}</small>
                     <br />
-                    {row.text}
+                    {/* Its breaks are the card's: the column here is another. */}
+                    {row.text && whole(row.text.replace(/\u00A0/g, " "))}
                   </p>
                 ))}
                 {action?.kind === "unfold" && (
@@ -3431,35 +3425,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   {card.reverseRows?.map((row) => (
                     <div key={row.title}>
                       <p className="entry-name font-medium text-[#272a29]">
-                        {row.href ? (
-                          <a
-                            href={row.href}
-                            tabIndex={listTabIndex}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                          >
-                            {/* A repository's name parts after its owner, never at a hyphen. */}
-                            {row.title.match(/[^/]+\/?/g)!.map((part, k, parts) => (
-                              <Fragment key={part}>
-                                {k > 0 && <wbr />}
-                                <span className="whitespace-nowrap">
-                                  {part}
-                                  {k === parts.length - 1 && (
-                                    <span aria-hidden="true" className="entry-arrow">
-                                      ↗
-                                    </span>
-                                  )}
-                                </span>
-                              </Fragment>
-                            ))}
-                            <span className="sr-only"> (opens in a new tab)</span>
-                          </a>
-                        ) : (
-                          row.title
-                        )}
-                        {/* A wide space, not a margin: it goes when the note wraps. */}
-                        <span className="[word-spacing:4px]"> </span>
-                        <span className="entry-date">{row.note}</span>
+                        <RowName row={row} tabIndex={listTabIndex} />
                       </p>
                       {/* Its breaks are the card's: the column here is another. */}
                       {row.text && <p>{whole(row.text.replace(/\u00A0/g, " "))}</p>}

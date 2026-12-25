@@ -1,10 +1,10 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Copy } from "lucide-react";
 import { CheckDraw } from "@/components/check-draw";
 import { site } from "@/lib/content";
-import { type Card } from "@/lib/cards";
+import { type Card, type ReverseRow } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
 import { playAcross } from "@/lib/pack/sound";
 import { CARD } from "@/lib/pack/tunables";
@@ -31,6 +31,38 @@ export function PageLinks() {
         </a>
       ))}
     </nav>
+  );
+}
+
+/** A row's name and its date as the card prints them, where its words are the page's own. */
+export function RowName({ row, tabIndex }: { row: ReverseRow; tabIndex?: number }) {
+  return (
+    <>
+      {row.href ? (
+        <a href={row.href} tabIndex={tabIndex} target="_blank" rel="noopener noreferrer">
+          {/* A repository's name parts after its owner, never at a hyphen. */}
+          {row.title.match(/[^/]+\/?/g)!.map((part, k, parts) => (
+            <Fragment key={part}>
+              {k > 0 && <wbr />}
+              <span className="whitespace-nowrap">
+                {part}
+                {k === parts.length - 1 && (
+                  <span aria-hidden="true" className="entry-arrow">
+                    ↗
+                  </span>
+                )}
+              </span>
+            </Fragment>
+          ))}
+          <span className="sr-only"> (opens in a new tab)</span>
+        </a>
+      ) : (
+        row.title
+      )}
+      {/* A wide space, not a margin: it goes when the note wraps. */}
+      <span className="[word-spacing:4px]"> </span>
+      <span className="entry-date">{row.note}</span>
+    </>
   );
 }
 

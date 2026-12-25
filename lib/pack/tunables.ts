@@ -852,3 +852,11 @@ export const SHORT_SCREEN_MAX_HEIGHT = 480;
  */
 export const WORDS_BESIDE_QUERY =
   "(min-width: 548px) and (max-height: 480px), (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2)";
+
+/**
+ * And in the smallest windows a zoomed page has. A laptop at 400% still has
+ * them beside the card (`tinyWindow` in layout.ts). A phone at 150% and up has
+ * no place beside it, so they lie over the card's lower half. globals.css
+ * repeats both.
+ */
+export const WORDS_SHOWN_QUERY = `${WORDS_BESIDE_QUERY}, (min-width: 300px) and (max-height: 300px) and (min-aspect-ratio: 6/5), (max-width: 299px) and (max-height: 520px)`;

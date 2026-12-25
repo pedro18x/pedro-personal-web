@@ -63,6 +63,12 @@ export const oneCardHand = (vp: Viewport): boolean => isMobile(vp) || vp.width *
 export const wordsBeside = ({ width: w, height: h }: Viewport): boolean =>
   (w >= 548 && h <= SHORT_SCREEN_MAX_HEIGHT) || (w >= 480 && h <= 600 && w * 2 >= h * 3);
 
+/** The same in the window of a laptop zoomed to 400%, narrower still (WORDS_SHOWN_QUERY). */
+const tinyWindow = (vp: Viewport): boolean =>
+  !wordsBeside(vp) && vp.width >= 300 && vp.height <= 300 && vp.width * 5 >= vp.height * 6;
+/** There the card keeps this far from the left, the status line and the controls (px). */
+const TINY = { side: 16, top: 50, bottom: 62 };
+
 /**
  * A phone's GPU and memory budget, decided by the screen's short side rather
  * than the window's current width: a phone held sideways is still a phone
@@ -618,11 +624,15 @@ export function inspectPose(vp: Viewport, drawn = false): Pose {
   // status line and one row, which stands higher in a laptop's window.
   // A phone gives the card everything between the status line and its two
   // rows of controls: it is the one thing on the screen.
-  const short = wordsBeside(vp);
+  const tiny = tinyWindow(vp);
+  const short = wordsBeside(vp) || tiny;
   const phone = phoneSpace(vp);
-  const whole = drawn && short;
-  const top = whole ? 14 : short ? 58 : m.mobile ? phone.top : 92;
-  const row = vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 68 : 80;
+  // The sheet to draw on has no words beside it: it takes the height the
+  // window has, in the middle of the smallest ones, over its one button.
+  const whole = drawn && short && !tiny;
+  const top =
+    whole || (drawn && tiny) ? 14 : tiny ? TINY.top : short ? 58 : m.mobile ? phone.top : 92;
+  const row = tiny ? TINY.bottom : vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 68 : 80;
   const bottom = whole ? 14 : short ? row : m.mobile ? phone.inspectHud + phone.gap : 144;
   const available = Math.max(80, vp.height - top - bottom);
   // Set phone width at the actual camera depth. Keep the same stock on
@@ -638,7 +648,10 @@ export function inspectPose(vp: Viewport, drawn = false): Pose {
   const y = constrained || m.mobile || short ? ((bottom - top) / 2) * m.wpp * depth : 0.55;
   // Slightly above centre so the hint and the pills sit below the card.
   // Below this height, a readable copy sits beside the physical card.
-  const x = short ? -vp.width * 0.25 * m.wpp * depth : 0;
+  const wide = (Math.min(desired, available) * CARD.width) / CARD.height;
+  const beside = tiny ? (drawn ? 0 : vp.width / 2 - TINY.side - wide / 2) : vp.width * 0.25;
+  const aside = short ? beside : 0;
+  const x = -aside * m.wpp * depth;
   return pose({ x, y, z, s });
 }
 
