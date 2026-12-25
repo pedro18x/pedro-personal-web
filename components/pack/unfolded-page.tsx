@@ -185,7 +185,7 @@ function Entry({ entry }: { entry: TimelineEntry }) {
               className="tall-link text-[#272a29] [--under:-14px]"
             >
               {entry.org}
-              <span className="sr-only"> (opens in a new tab)</span>
+              <LeadsTo url={entry.orgUrl} />
             </a>
           ) : (
             entry.org
