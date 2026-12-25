@@ -61,7 +61,7 @@ export const oneCardHand = (vp: Viewport): boolean => isMobile(vp) || vp.width *
 
 /** An open card stands on the left, its words beside it (WORDS_BESIDE_QUERY in tunables). */
 export const wordsBeside = ({ width: w, height: h }: Viewport): boolean =>
-  (w >= 548 && h <= SHORT_SCREEN_MAX_HEIGHT) || (w >= 480 && h <= 600 && w * 2 >= h * 3);
+  (w >= 548 && h <= SHORT_SCREEN_MAX_HEIGHT) || (w >= 480 && h <= 700 && w * 2 >= h * 3);
 
 /** The same in the window of a laptop zoomed to 400%, narrower still (WORDS_SHOWN_QUERY). */
 const tinyWindow = (vp: Viewport): boolean =>
@@ -638,9 +638,20 @@ export function inspectPose(vp: Viewport, drawn = false): Pose {
   // The sheet to draw on has no words beside it: it takes the height the
   // window has, in the middle of the smallest ones, over its one button.
   const whole = drawn && short && !tiny;
+  // In the tallest of these windows the room is that of a laptop's: the card
+  // does not shrink where its words come off its side.
+  const tall = Math.min(1, Math.max(0, (vp.height - 600) / 100));
   const top =
-    whole || (drawn && tiny) ? 14 : tiny ? TINY.top : short ? 58 : m.mobile ? phone.top : 92;
-  const row = tiny ? TINY.bottom : vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 68 : 80;
+    whole || (drawn && tiny)
+      ? 14
+      : tiny
+        ? TINY.top
+        : short
+          ? 58 + 34 * tall
+          : m.mobile
+            ? phone.top
+            : 92;
+  const row = tiny ? TINY.bottom : vp.height <= SHORT_SCREEN_MAX_HEIGHT ? 68 : 80 + 64 * tall;
   const bottom = whole ? 14 : short ? row : m.mobile ? phone.inspectHud + phone.gap : 144;
   const available = Math.max(80, vp.height - top - bottom);
   // Set phone width at the actual camera depth. Keep the same stock on

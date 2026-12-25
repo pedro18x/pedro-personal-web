@@ -328,15 +328,15 @@ html:has(.flight-table) {
   width: 100%;
   background: transparent;
   box-shadow: none;
-  border-radius: 0 0 4.76% 4.76% / 0 0 3.9% 3.9%;
 }
 /*
  * On its way between the card and the sky the kite can be past the paper's
- * edge. The sheet cuts its own parts: Safari goes on cutting for a while at an
- * edge that is let go of in the middle of a move.
+ * edge. The sheet rounds its own corners: Safari cuts a picture to those of its
+ * box, whatever the overflow is.
  */
 :is(.flight-card, .flight-list) .flight-paper {
   overflow: visible;
+  border-radius: 0;
 }
 .flight-paper[data-lifting] [data-aloft] {
   clip-path: none;
@@ -385,7 +385,7 @@ html:has(.flight-table) {
    quarter in, and 14 px from the window's top and foot (inspectPose). The
    buttons stand at its foot and grow away from it, so the first keeps its place. */
 @media (min-width: 548px) and (max-height: 480px),
-  (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
+  (min-width: 480px) and (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .flight-card .flight-tools {
     left: calc(25vw + min((100dvh - 28px) * 0.358, 25vw - 16px) + 28px);
     right: max(12px, env(safe-area-inset-right));

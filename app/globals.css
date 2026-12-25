@@ -616,7 +616,7 @@ html[data-pack-deal="hand"] .dealt-hand {
 }
 /* WORDS_BESIDE_QUERY in lib/pack/tunables.ts. */
 @media (min-width: 548px) and (max-height: 480px),
-  (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
+  (min-width: 480px) and (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .dealt-one {
     --head: 58px;
     --foot: 68px;
@@ -625,9 +625,10 @@ html[data-pack-deal="hand"] .dealt-hand {
     --y: calc(50svh + (var(--head) - var(--foot)) / 2);
   }
 }
-@media (min-height: 481px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
+@media (min-height: 481px) and (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .dealt-one {
-    --foot: 80px;
+    --head: clamp(58px, 34svh - 146px, 92px);
+    --foot: clamp(80px, 64svh - 304px, 144px);
   }
 }
 /* `tinyWindow` in lib/pack/layout.ts. */
@@ -2214,7 +2215,9 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 .pack-reading {
   position: absolute;
   z-index: 10;
-  inset: 58px max(5vw, var(--inset-x)) 68px 48%;
+  inset: 58px max(5vw, var(--inset-x)) 68px calc(48% - 6px);
+  /* Room for the ring round a link: what stands past the box is cut. */
+  padding-left: 6px;
   display: flex;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -2228,11 +2231,14 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 /* Where it is longer than its place the next line fades: it scrolls. */
 .pack-reading {
   --fade: 16px;
+  --ledge: 5px;
+  scroll-padding-block: calc(var(--fade) + var(--ledge));
   mask-image: linear-gradient(transparent, black var(--fade) calc(100% - var(--fade)), transparent);
 }
 .pack-reading > div {
   margin-block: auto;
-  padding-block: var(--fade);
+  /* And below the last link, clear of the fade. */
+  padding-block: var(--fade) calc(var(--fade) + var(--ledge));
   max-width: 26rem;
 }
 .pack-reading h2 {
@@ -2258,7 +2264,8 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 }
 @media (min-height: 481px) {
   .pack-reading {
-    bottom: 80px;
+    top: clamp(58px, 34svh - 146px, 92px);
+    bottom: clamp(80px, 64svh - 304px, 144px);
   }
 }
 /* A phone on its side with Safari's tabs on show: Work's words still fit whole,
@@ -2269,6 +2276,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     font-size: 0.8125rem;
     line-height: 1.36;
     --fade: 8px;
+    --ledge: 3px;
   }
   .pack-reading p {
     margin-top: 0.4em;
@@ -2279,7 +2287,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 @media (min-width: 300px) and (max-width: 479px) and (max-height: 300px) and (min-aspect-ratio: 6/5) {
   .pack-reading {
     --card: calc((100svh - 112px) / 1.3968);
-    inset: 46px 12px 60px calc(16px + var(--card) + 14px);
+    inset: 46px 12px 60px calc(16px + var(--card) + 8px);
     line-height: 1.4;
     --fade: 8px;
   }
@@ -2355,7 +2363,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
    card's own link (the calendar's range, the kite) right of them, so the card
    keeps the height above the one row (WORDS_BESIDE_QUERY in lib/pack/tunables.ts). */
 @media (min-width: 548px) and (max-height: 480px),
-  (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
+  (min-width: 480px) and (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .pack-hud:has(> [data-row="inspect"]) {
     display: grid;
     grid-template-columns: 1fr auto 1fr;
