@@ -1443,10 +1443,12 @@ function SceneContent({
       // the five reverses, or a card turned over would wait for them.
       const go = () => {
         if (gone || document.hidden) return;
-        own?.start(invalidate);
+        // The strip first: it is half as large, and moves on an open card too
+        // until the card's own is here.
         fan.start(() => {
           if (!own?.live) invalidate();
         });
+        own?.start(invalidate);
       };
       if (fan.ready && (!own || own.ready)) go();
       else void art.expectRest().then(afterReverses).then(go);
