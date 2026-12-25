@@ -3,6 +3,8 @@ import { useEffect, type MouseEvent } from "react";
 import { placeFront, readSessionOpened } from "@/lib/pack/dealt";
 import { requestCards, requestFirstImages } from "@/lib/pack/first-images";
 import { packPose, worldPerPx } from "@/lib/pack/layout";
+import { playHit, unlockSound } from "@/lib/pack/sound";
+import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { PACK } from "@/lib/pack/tunables";
 
 export type SceneComponent = typeof import("./scene").Scene;
@@ -142,26 +144,6 @@ function towardStage(page: HTMLElement, copy: HTMLElement) {
 }
 
 /**
- * The drawing's bar has no sound button, so its links stand further right than
- * the stage's. They go over to their places there, and are the stage's own
- * from then on: until the copy's are gone those wait (.page-bar in globals.css).
- */
-function handOverLinks(copy: HTMLElement) {
-  const links = copy.querySelector<HTMLElement>(".page-bar .pack-links");
-  const theirs = document.querySelector(".pack-status .pack-links");
-  if (!links || !theirs) return;
-  const over = theirs.getBoundingClientRect().left - links.getBoundingClientRect().left;
-  const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (Math.abs(over) < 1) return;
-  if (still) return links.remove();
-  links.animate([{ transform: "none" }, { transform: `translateX(${over}px)` }], {
-    duration: 260,
-    easing: "cubic-bezier(0.3, 0, 0.2, 1)",
-    fill: "forwards",
-  }).onfinish = () => links.remove();
-}
-
-/**
  * One id is enough on a page, so the copy has none; but its drawings are put
  * together by theirs, and have names of their own. They went blank with the
  * page they were copied from.
@@ -211,6 +193,11 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
   } else delete root.packDeal;
   const page = e.currentTarget.closest("main");
   if (!page) return;
+  // A card out of the pack, all of them, all of them back in, or a sheet put away.
+  unlockSound();
+  if (!page.classList.contains("lost")) playHit(MIX.collapse);
+  else if (card) playHit(MIX.pick);
+  else playHit(opened ? MIX.rise : { ...MIX.rise, rate: BACK_RATE });
   // A second press on the link, before the router has moved: one copy is enough.
   document.querySelectorAll(".page-carry").forEach((el) => el.remove());
   const copy = page.cloneNode(true) as HTMLElement;
@@ -274,7 +261,6 @@ export function towardCards(e: MouseEvent<HTMLElement>) {
     if ((early || moving) && performance.now() < until) return requestAnimationFrame(wait);
     requestAnimationFrame(() => {
       copy.dataset.over = "";
-      handOverLinks(copy);
       // The kite's print goes round with its card first (CarriedPrint).
       setTimeout(() => copy.remove(), early ? 280 : copy.classList.contains("sunset") ? 1600 : 600);
     });

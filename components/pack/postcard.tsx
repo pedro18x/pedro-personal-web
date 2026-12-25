@@ -5,6 +5,7 @@ import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, PenLine, Play, SkipForward, Undo2 } from "lucide-react";
 import { PageLinks } from "@/components/pack/collection-tools";
 import { ShareLink } from "@/components/pack/share-link";
+import { PageSound } from "@/components/pack/sound-toggle";
 import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
 import {
   printFlight,
@@ -405,6 +406,7 @@ export function Postcard({ inline }: { inline?: Inline }) {
             )}
           </Link>
           <PageLinks />
+          <PageSound />
         </span>
       </header>
       <h1 className="sr-only">{received ? "A flight for you." : "Draw with the kite."}</h1>

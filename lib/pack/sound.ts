@@ -1,7 +1,7 @@
 /**
  * UI sounds: semantic cues from uisfx, synthesized locally with Web Audio (no
- * audio files), played on state transitions and a few HTML moments, never
- * from pointer handlers. Rules: nothing before the first trusted gesture
+ * audio files), played on state transitions, on what is laid or torn as far as it
+ * goes, and on a few HTML moments. Rules: nothing before the first trusted gesture
  * (browsers refuse it anyway, so the entrance stays silent), nothing on hover,
  * focus or the calendar's days, keys sound like gestures, and a sound answers
  * what is seen when it is seen: a landing at the landing. How loud each plays
@@ -273,6 +273,44 @@ export function playHit(h: Hit, options?: PlayOptions): void {
   playSound(h.cue, { volume: gainFor(h.cue, h.lufs), playbackRate: h.rate, ...options });
 }
 
+type PageCue = "expand" | "collapse";
+const PAGE_CUE = "page-cue";
+
+/**
+ * A press that loads its page whole: the sheet comes up, or goes. The browser
+ * ends this page's sound some 50 ms after the press. Chrome lets the site's
+ * next page sound without a gesture of its own, so there the cue comes in with
+ * that page (playCarried); elsewhere it answers the press, for what there is
+ * of it.
+ */
+export function playAcross(cue: PageCue): void {
+  if ("chrome" in window)
+    try {
+      sessionStorage.setItem(PAGE_CUE, `${cue} ${Date.now()}`);
+      return;
+    } catch {
+      /* no storage: on the press then */
+    }
+  playHit(MIX[cue]);
+}
+
+/** The cue the page before left for this one: with it on screen, or not at all. */
+export function playCarried(): void {
+  let left: string | null = null;
+  try {
+    left = sessionStorage.getItem(PAGE_CUE);
+    sessionStorage.removeItem(PAGE_CUE);
+  } catch {
+    return;
+  }
+  const [cue, at] = left?.split(" ") ?? [];
+  if ((cue !== "expand" && cue !== "collapse") || Date.now() - Number(at) > 4000) return;
+  const shown = performance.getEntriesByType("paint")[0]?.startTime;
+  if (shown !== undefined && performance.now() - shown > 350) return;
+  unlockSound();
+  playHit(MIX[cue]);
+}
+
 export function soundEnabled(): boolean {
   return soundPlayer()?.isEnabled() ?? storedChoice() ?? SOUND.enabledByDefault;
 }
@@ -454,6 +492,28 @@ export function tearProgress(p: number): void {
 
 export function resetSeam(): void {
   seamStep = 0;
+}
+
+/* ------------------------------------------------------- the kite's line */
+
+/** It ticks as the seam does, once every so much of it (units of the sheet, 1008 across), higher the higher the kite. */
+const LINE = { every: 64, gapMs: 42, rateFrom: 0.86, rateTo: 1.3 } as const;
+
+let run = 0;
+let ticked = -Infinity;
+
+/** `by` more of the line is laid, with the kite `up` the sheet (0 its foot, 1 its top). */
+export function lineRuns(by: number, up: number): void {
+  run += by;
+  const now = performance.now();
+  if (run < LINE.every || now - ticked < LINE.gapMs) return;
+  run = 0;
+  ticked = now;
+  playHit(MIX.line, {
+    playbackRate: LINE.rateFrom + (LINE.rateTo - LINE.rateFrom) * up,
+    retrigger: "overlap",
+    cooldownMs: 0,
+  });
 }
 
 /* -------------------------------------------------------- the timelines */

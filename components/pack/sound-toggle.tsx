@@ -5,6 +5,59 @@
  * Which one shows is html[data-muted], known before the first paint: a page
  * loaded with the sound off never shows it on.
  */
+import { useCallback, useEffect, useState } from "react";
+import {
+  playCarried,
+  setSoundEnabled,
+  SOUND,
+  soundEnabled,
+  unlockSound,
+  warmAudio,
+} from "@/lib/pack/sound";
+
+/**
+ * Sound on a page: every gesture may start it, and the cue that the page
+ * before left for this one plays. Returns whether it is on, and its switch,
+ * the same function on every render.
+ */
+export function useSound(): [on: boolean, toggle: () => void] {
+  const [on, setOn] = useState<boolean>(SOUND.enabledByDefault);
+  useEffect(() => {
+    setOn(soundEnabled());
+    playCarried();
+    // The page itself, kept by the browser and brought back.
+    const back = (e: PageTransitionEvent) => {
+      if (e.persisted) playCarried();
+    };
+    const arm = () => unlockSound();
+    window.addEventListener("pageshow", back);
+    window.addEventListener("pointerdown", arm, { capture: true, passive: true });
+    // A finger may start sound only as it lifts; a mouse button as it goes down.
+    window.addEventListener("pointerup", arm, { capture: true, passive: true });
+    window.addEventListener("keydown", arm, { capture: true });
+    return () => {
+      window.removeEventListener("pageshow", back);
+      window.removeEventListener("pointerdown", arm, { capture: true });
+      window.removeEventListener("pointerup", arm, { capture: true });
+      window.removeEventListener("keydown", arm, { capture: true });
+    };
+  }, []);
+  const toggle = useCallback(() => {
+    const next = "muted" in document.documentElement.dataset;
+    setSoundEnabled(next);
+    setOn(next);
+  }, []);
+  return [on, toggle];
+}
+
+/** The switch in the bar of a page of its own (the kite's two, the 404). */
+export function PageSound() {
+  const [on, toggle] = useSound();
+  // Left to the press, the first sound holds what it answers back a fifth of a second.
+  useEffect(warmAudio, []);
+  return <SoundToggle on={on} onToggle={toggle} />;
+}
+
 /** The sound switch: the same on the stage, the pages and the list. */
 export function SoundToggle({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (

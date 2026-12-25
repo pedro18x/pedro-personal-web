@@ -75,18 +75,10 @@ import { PREROLL_CSS, settleKeyframes } from "@/lib/pack/preroll";
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { EntranceScrubber } from "@/components/pack/entrance-scrubber";
 import { SoundLab } from "@/components/pack/sound-lab";
-import {
-  hitForTransition,
-  playHit,
-  setSoundEnabled,
-  SOUND,
-  soundEnabled,
-  unlockSound,
-  warmAudio,
-} from "@/lib/pack/sound";
+import { hitForTransition, playAcross, playHit, warmAudio } from "@/lib/pack/sound";
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
-import { SoundToggle } from "./sound-toggle";
+import { SoundToggle, useSound } from "./sound-toggle";
 import { ListPrint, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
 import { settleLines, tied, whole } from "./list-lines";
@@ -224,6 +216,7 @@ function leaveUnder(e: React.MouseEvent) {
   // A new tab or window has nothing under it.
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   noteList(null);
+  playAcross("expand");
   try {
     sessionStorage.setItem(UNDER, "1");
   } catch {}
@@ -1365,29 +1358,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const hit = hitForTransition(prev, screen);
     if (hit) playHit(hit);
   }, [screen]);
-  useEffect(() => {
-    const arm = () => unlockSound();
-    window.addEventListener("pointerdown", arm, { capture: true, passive: true });
-    // A finger may start sound only as it lifts; a mouse button as it goes down.
-    window.addEventListener("pointerup", arm, { capture: true, passive: true });
-    window.addEventListener("keydown", arm, { capture: true });
-    return () => {
-      window.removeEventListener("pointerdown", arm, { capture: true });
-      window.removeEventListener("pointerup", arm, { capture: true });
-      window.removeEventListener("keydown", arm, { capture: true });
-    };
-  }, []);
-  const [sound, setSound] = useState<boolean>(SOUND.enabledByDefault);
-  useEffect(() => {
-    setSound(soundEnabled());
-  }, []);
-  // Stable, so the pages (memoized) can carry the same switch.
-  const toggleSound = useCallback(() => {
-    setSound((on) => {
-      setSoundEnabled(!on);
-      return !on;
-    });
-  }, []);
+  const [sound, toggleSound] = useSound();
   // Sounds play on the pages and the list too (unfold, send, the list's
   // open and close), so the switch goes with them.
   const soundToggle = useMemo(
@@ -1755,6 +1726,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         // Once: a second press while the page under this one loads would go back past it.
         if (performance.now() - underAt.current < 3000) return;
         underAt.current = performance.now();
+        playAcross("collapse");
         // Asked for on the page, so it slides away in Safari too (PAGE_TURN).
         document.documentElement.dataset.leaving = "1";
         window.history.go(-pagesDeep());
@@ -3362,19 +3334,25 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         aria-label="The five cards"
         aria-hidden={!listAccessible}
         onClickCapture={(e) => {
-          const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-          if (link && isDetailRoute(link.pathname)) leaveUnder(e);
-          if (!listOpen || !(e.target as Element).closest("a[href],button")) return;
+          const pressed = (e.target as Element).closest<HTMLElement>("a[href],button");
+          if (!pressed) return;
           // A second tap on the list trigger must not activate a link
           // underneath it before the words have appeared.
-          if (e.detail > 0 && rig.listFlight && rig.listFlight.progress() < COPY_START) {
+          if (
+            listOpen &&
+            e.detail > 0 &&
+            rig.listFlight &&
+            rig.listFlight.progress() < COPY_START
+          ) {
             e.preventDefault();
             e.stopPropagation();
             return;
           }
+          const link = pressed instanceof HTMLAnchorElement ? pressed : null;
+          if (link && isDetailRoute(link.pathname)) leaveUnder(e);
           // A link here opens another page: Back from it finds the list where
           // it was left (see the mount effect).
-          if (link) noteList(link.target ? undefined : link.getAttribute("href"));
+          if (link && listOpen) noteList(link.target ? undefined : link.getAttribute("href"));
         }}
         className={
           listDrawn

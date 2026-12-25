@@ -82,6 +82,10 @@ export const MIX = {
   leave: hit("swipe", -41, 0.9),
   range: hit("swipe", -42),
   tick: hit("typing", -43),
+  /** The kite's line running out as it draws, for as long as the visitor draws: under the seam's tick. */
+  line: hit("typing", -46),
+  /** The kite off the paper, once the line is down. */
+  lift: hit("swipe", -43, 1.12),
 } satisfies Record<string, Hit>;
 
 /** The gain that lands a cue at `lufs`; the cue's own level where it was never measured. */

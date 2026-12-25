@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { PageLinks } from "@/components/pack/collection-tools";
 import { LostBack, LostPack } from "@/components/pack/lost-pack";
+import { PageSound } from "@/components/pack/sound-toggle";
 
 export const metadata: Metadata = {
   title: "Page not found",
@@ -17,19 +19,15 @@ export default function NotFound() {
   return (
     <main className="lost">
       <div id="page-bar" className="page-bar">
-        <LostBack />
+        <span className="pack-tools">
+          <LostBack />
+          <PageLinks />
+          <PageSound />
+        </span>
       </div>
       <div className="mx-auto w-full max-w-[48rem] px-(--column-side)">
         <header>
           <h1 className="paper-title">Page not found.</h1>
-          <p className="lost-links">
-            <a href="/work" className="tall-link">
-              Work
-            </a>
-            <a href="/contact" className="tall-link">
-              Write to me
-            </a>
-          </p>
         </header>
       </div>
 

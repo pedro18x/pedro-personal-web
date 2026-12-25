@@ -6,6 +6,7 @@ import { CheckDraw } from "@/components/check-draw";
 import { site } from "@/lib/content";
 import { type Card } from "@/lib/cards";
 import { PAGE_LINKS } from "@/lib/pack/routes";
+import { playAcross } from "@/lib/pack/sound";
 import { CARD } from "@/lib/pack/tunables";
 
 /**
@@ -17,7 +18,15 @@ export function PageLinks() {
   return (
     <nav aria-label="Pages" className="pack-links">
       {PAGE_LINKS.map(([route, label]) => (
-        <a key={route} href={route} className="plain press pack-tool">
+        <a
+          key={route}
+          href={route}
+          className="plain press pack-tool"
+          onClick={(e) => {
+            // Not for a tab or window of its own.
+            if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) playAcross("expand");
+          }}
+        >
           {label}
         </a>
       ))}

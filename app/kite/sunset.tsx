@@ -4,36 +4,23 @@ import Link from "next/link";
 import { BookOpen } from "lucide-react";
 import { PEMark } from "@/components/pack/pe-mark";
 import { PageLinks } from "@/components/pack/collection-tools";
-import { SoundToggle } from "@/components/pack/sound-toggle";
+import { PageSound } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
 import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
-import {
-  soundEnabled,
-  setSoundEnabled,
-  unlockSound,
-  warmAudio,
-  playHit,
-  SOUND,
-} from "@/lib/pack/sound";
+import { playHit } from "@/lib/pack/sound";
 import { Wind } from "./wind";
 import { giveFocus } from "@/lib/give-focus";
-import { MIX } from "@/lib/pack/sound-levels";
+import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { GESTURE } from "@/lib/pack/tunables";
 
 export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   const [whole, setWhole] = useState(false);
   const [sender, setSender] = useState(left);
   const [notice, setNotice] = useState(copied);
-  const [sound, setSound] = useState<boolean>(SOUND.enabledByDefault);
   const scene = useRef<HTMLDivElement>(null);
   const drag = useRef<{ id: number; x: number; time: number; offset: number } | null>(null);
   const action = useRef<HTMLDivElement>(null);
   const swapPress = useRef({ t: -Infinity, x: 0, y: 0 });
-  useEffect(() => {
-    setSound(soundEnabled());
-    // Left to the press, the first sound holds the halves back a fifth of a second.
-    warmAudio();
-  }, []);
   useCardsAhead("/?return=kite");
   useEffect(() => {
     if (notice) {
@@ -63,7 +50,6 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
       swapPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
   }
   function join() {
-    unlockSound();
     playHit(MIX.loop);
     setWhole(true);
     setNotice(false);
@@ -83,13 +69,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
       <header id="page-bar" className="page-bar">
         <span className="pack-tools">
           <PageLinks />
-          <SoundToggle
-            on={sound}
-            onToggle={() => {
-              setSoundEnabled(!sound);
-              setSound(!sound);
-            }}
-          />
+          <PageSound />
         </span>
       </header>
       <h1 className="sr-only">The other half of the sunset</h1>
@@ -150,6 +130,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
             className="pack-pill pack-pill-primary"
             title="The other half of the sunset"
             onSent={(copied) => {
+              playHit({ ...MIX.loop, rate: BACK_RATE });
               setSender(true);
               setNotice(copied);
               setWhole(false);

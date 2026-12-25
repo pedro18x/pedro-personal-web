@@ -18,6 +18,8 @@ import {
 } from "@/lib/pack/flight";
 
 import { BOWS, SAIL, type Kite, type Seat } from "@/lib/pack/kite";
+import { lineRuns, playHit } from "@/lib/pack/sound";
+import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 
 const home = { x: 724, y: 240 };
 /** The hands holding the line, with the whole bay in view. */
@@ -35,6 +37,9 @@ const onEdge = (p: Point, top: number): Point => ({
   x: Math.round(clamp(p.x, EDGE, 1008 - EDGE)),
   y: Math.round(clamp(p.y, top + EDGE, 1100 - EDGE)),
 });
+
+/** How far up the paper, 0 to 1. */
+const upTo = (y: number) => (1100 - y) / (1100 + RISE);
 
 /** The part of a move that is over the paper, and whether it `left` it. */
 function overPaper(a: Point, b: Point, top: number) {
@@ -677,7 +682,8 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
     // The ink of the lines that are done, and of this one up to the kite.
     finished = "",
     laid = "",
-    reach = 0;
+    reach = 0,
+    heard = 0;
   // The pen is off once the kite is nearly at it.
   const start = performance.now() + Math.min(150, Math.hypot(behind.x, behind.y) * 0.4);
   const duration = clamp(total, parts.length === 1 && parts[0].length < 30 ? 220 : 540, 4300);
@@ -697,7 +703,7 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
       measure.setAttribute("d", part.d);
       const { x, y } = measure.getPointAtLength(0);
       laid = `M${x} ${y}`;
-      reach = 0;
+      reach = heard = 0;
       ink.setAttribute("d", finished);
     }
     if (elapsed < 0) {
@@ -716,6 +722,8 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
       const tip = measure.getPointAtLength(progress);
       const before = measure.getPointAtLength(Math.max(0, progress - 16));
       const level = Math.min(1, (part.length - progress) / 16);
+      lineRuns(progress - heard, upTo(tip.y));
+      heard = progress;
       // Safari does not repaint a dash that grows, so the line itself does.
       while (reach + 4 < progress) {
         const { x, y } = measure.getPointAtLength((reach += 4));
@@ -818,6 +826,7 @@ export function Sky({
     if (flies && !lines.length) {
       fadeInk(svg, ink, lead);
       if (distance(poseOf(svg), home) > 1) {
+        if (ink) playHit({ ...MIX.lift, rate: BACK_RATE });
         svg.querySelector("[data-ink]")!.setAttribute("d", "");
         return flyHome(svg, () => !!pen.current && !!called.current);
       }
@@ -829,11 +838,14 @@ export function Sky({
     if (playing) onEnd();
     // The last line, taken back.
     const left = svg.querySelector("[data-ink]")!.getAttribute("d")!;
-    if (flies && ink.startsWith(left)) fadeInk(svg, ink.slice(left.length), lead);
+    const back = ink.startsWith(left);
+    if (flies && back) fadeInk(svg, ink.slice(left.length), lead);
     const last = lines[lines.length - 1],
       tip = last[last.length - 1];
     const landing = openSky(lines, tip);
     if (motion.matches) return sailAt(svg, tip, 1, 0, landing);
+    // Not as a drawing that was kept is laid out again.
+    if (ink) playHit(back ? { ...MIX.lift, rate: BACK_RATE } : MIX.lift);
     const behind = callSail(svg, tip, tilt);
     sailAt(svg, tip, 0, tilt, landing, behind);
     let id = 0;
@@ -894,6 +906,7 @@ export function Sky({
     drag.points.push(p);
     if (drag.points.length > 1000) drag.points = drag.points.filter((_, i) => i % 2 === 0);
     showPrint(paper.current!, lines, drag.points);
+    lineRuns(distance(p, prev), upTo(p.y));
     carry(p, prev);
   }
 
