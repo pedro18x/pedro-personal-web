@@ -2499,7 +2499,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
    scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. Pointed
    at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print.
    The print is wider than the words. In a short window it is no taller than
-   leaves the name over it and the sentence under it in sight. */
+   leaves the name and the sentence over it in sight. */
 .project-entry {
   --print: min(
     100vw - 2 * max(24px, var(--inset-x)),
@@ -2512,7 +2512,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
 }
-/* Its name stands over its picture: clear of the last project's words. */
+/* Its name stands over its picture: clear of the last project's. */
 .project-entry + .project-entry {
   margin-top: 44px;
 }
@@ -2818,12 +2818,6 @@ html[data-arriving] .project-figure img {
   content: "";
   position: absolute;
   inset: -8px 0 var(--under, -15px);
-}
-/* On a phone a project's name and its picture are one place to press. */
-@media (max-width: 639px) {
-  .project-link::after {
-    inset-block: -16px 0;
-  }
 }
 /* Send was pressed before the form could answer: the press is kept. */
 form[data-due] [type="submit"] {

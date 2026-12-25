@@ -484,28 +484,28 @@ export function UnfoldedPage({
                                 </span>
                               ))}
                             </Meta>
-                            <h3 className="text-balance text-[1.375rem] font-medium leading-[1.3] tracking-[-0.03em]">
-                              <a
-                                className="project-link"
-                                href={item.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                              >
-                                {/* "in" goes with what it is about, and the mark with the last word. */}
-                                {item.name.replace(/\S+$/, "").replace(" in ", " in\u00A0")}
-                                <span className="whitespace-nowrap">
-                                  {item.name.match(/\S+$/)}
-                                  <LeadsTo url={item.url} />
-                                </span>
-                              </a>
-                            </h3>
+                            <div className="flex flex-col gap-2.5">
+                              <h3 className="text-balance text-[1.375rem] font-medium leading-[1.3] tracking-[-0.03em]">
+                                <a
+                                  className="project-link"
+                                  href={item.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                >
+                                  {/* "in" goes with what it is about, and the mark with the last word. */}
+                                  {item.name.replace(/\S+$/, "").replace(" in ", " in\u00A0")}
+                                  <span className="whitespace-nowrap">
+                                    {item.name.match(/\S+$/)}
+                                    <LeadsTo url={item.url} />
+                                  </span>
+                                </a>
+                              </h3>
+                              <p className="text-balance text-[1rem] leading-[1.55] text-[#4d524c]">
+                                {item.description}
+                              </p>
+                            </div>
                           </div>
                           <ProjectFigure kind={item.art} />
-                          <div className={ENTRY_GRID}>
-                            <p className="text-balance text-[1rem] leading-[1.55] text-[#4d524c] sm:col-start-2">
-                              {item.description}
-                            </p>
-                          </div>
                         </article>
                       ))}
                     </Section>
