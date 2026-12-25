@@ -242,15 +242,32 @@ function foilMaterial(card: Card): THREE.MeshPhysicalMaterial | null {
   // clipped to white and the foil could not be seen. Its film holds back
   // from the paper what it reflects itself, so the paper takes the colour.
   const keeps = { value: layout === "extended" ? 0.9 : 0 };
+  // Turned straight into a lamp the films burned the drawing to white. So past
+  // a fair gleam (x) the light levels off, a little above it (y), and loses
+  // its white before its colour: at any angle it only tints the inks.
+  const level = {
+    value: new THREE.Vector2(
+      ...(layout === "extended" ? [0.5, 0.22] : full ? [0.25, 0.32] : [0.22, 0.2]),
+    ),
+  };
   m.onBeforeCompile = (shader) => {
     shader.uniforms.uKeeps = keeps;
+    shader.uniforms.uLevel = level;
     shader.fragmentShader = shader.fragmentShader
-      .replace("#include <common>", "#include <common>\nuniform float uKeeps;")
+      .replace(
+        "#include <common>",
+        "#include <common>\nuniform float uKeeps;\nuniform vec2 uLevel;",
+      )
       .replace(
         "#include <dithering_fragment>",
         `#include <dithering_fragment>
         gl_FragColor.rgb *= gl_FragColor.a;
-        gl_FragColor.a = uKeeps * max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));`,
+        float gleam = max(gl_FragColor.r, max(gl_FragColor.g, gl_FragColor.b));
+        float white = min(gl_FragColor.r, min(gl_FragColor.g, gl_FragColor.b));
+        float over = 1.0 - exp(-max(gleam - uLevel.x, 0.0) / uLevel.y);
+        float held = min(gleam, uLevel.x) + uLevel.y * over;
+        gl_FragColor.rgb = (gl_FragColor.rgb - (0.7 - 0.5 * uKeeps) * over * white) * held / max(gleam, 1e-4);
+        gl_FragColor.a = max(uKeeps * held, 0.12 * over);`,
       );
   };
   m.customProgramCacheKey = () => "card-foil";
