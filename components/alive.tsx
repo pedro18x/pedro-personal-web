@@ -1,12 +1,26 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useLayoutEffect } from "react";
 import { dropSecondPress } from "@/lib/second-press";
 
-/** Says that the page's scripts run (see EARLY in the root layout). */
+/** On the server neither runs, and React asks for the plain one there. */
+const useAtOnce = typeof window === "undefined" ? useEffect : useLayoutEffect;
+
+/** 1: the stage is awake, and a page the server drew on it is not yet. 2: all of it is. */
+export function wake(how: "1" | "2") {
+  const { dataset } = document.documentElement;
+  if (dataset.alive === "2") return;
+  dataset.alive = how;
+  dispatchEvent(new Event("page-alive"));
+}
+
+/**
+ * Says that the page's scripts run (see EARLY in the root layout), in the very
+ * step that makes its buttons listen: a press is either theirs or kept there.
+ */
 export function Alive() {
-  useEffect(() => {
-    document.documentElement.dataset.alive = "1";
+  useAtOnce(() => {
+    wake(document.querySelector(".pack-page") ? "1" : "2");
     document.getElementById("plain-list")?.remove();
     return dropSecondPress();
   }, []);

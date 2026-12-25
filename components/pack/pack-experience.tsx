@@ -56,6 +56,7 @@ import {
   type EventVia,
   type PackState,
 } from "@/lib/pack/state";
+import { wake } from "@/components/alive";
 import { useMorphedValue } from "@/components/use-morphing-text";
 import { giveFocus, onKeyboard } from "@/lib/give-focus";
 import { settleHover } from "@/lib/settle-hover";
@@ -145,7 +146,13 @@ const UnfoldedPage = memo(function UnfoldedPage(props: PageProps) {
   // server's HTML is always the lazy one's, so hydration finds the same.
   const [Page] = useState(() => (typeof window === "undefined" ? null : unfoldedPage));
   const [alive, setAlive] = useState(false);
-  const onAlive = useCallback(() => setAlive(true), []);
+  const onAlive = useCallback(() => {
+    wake("2");
+    setAlive(true);
+  }, []);
+  useEffect(() => {
+    if (Page) wake("2");
+  }, [Page]);
   const [served] = useState(<LazyUnfoldedPage {...props} onAlive={onAlive} />);
   if (Page) return <Page {...props} />;
   return alive ? <LazyUnfoldedPage {...props} onAlive={onAlive} /> : served;

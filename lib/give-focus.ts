@@ -1,9 +1,10 @@
 /**
  * Moves the focus. After a press it still moves (screen readers follow it), but
  * its ring waits for the first key: a click or a tap never draws one. Left to
- * the browser, Safari on a phone draws it after a tap.
+ * the browser, Safari on a phone draws it after a tap. Before this file is here,
+ * the page says which it was (EARLY in the root layout).
  */
-let keyed = false;
+let keyed = typeof document !== "undefined" && "keyed" in document.documentElement.dataset;
 
 /** The visitor is known to be on the keyboard before the first key here. */
 export const onKeyboard = () => {

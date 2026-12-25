@@ -172,6 +172,12 @@ const ARRIVING = `(function(){
  *
  * Send, pressed before the form listens, would post the page to itself and
  * lose the message: the press is kept, and the form sends once it is ready.
+ * So is a press on any other button (Open the pack has its own, STILL_READY_JS):
+ * it counts once the button can answer. A page the server drew (/work,
+ * /contact) wakes after the rest of the stage: data-alive is 1 until then, and
+ * 2 from there on. React may wake it under the press and answer it itself:
+ * then it gets here awake, and is done.
+ * And whether the keys are in use is noted for lib/give-focus.ts.
  * A few seconds after everything else has loaded without them, the scripts
  * are not coming: the form gives Send back and says so, a front page turns
  * into its plain list, instead of a pack nobody can open, and the pack on the
@@ -190,6 +196,31 @@ const EARLY = `(function(){
     e.preventDefault();form.setAttribute("data-due","");
     if(lost)setTimeout(giveBack,700,form);
   },true);
+  var held=[],pressed=function(e){
+    return e.target.closest&&e.target.closest("button[type=button]:not(.pack-invitation)")};
+  var asleep=function(b){
+    return !root.dataset.alive||(root.dataset.alive==="1"&&!!b.closest(".pack-page"))};
+  var hold=function(e){
+    var b=pressed(e);
+    if(b&&asleep(b)&&held.indexOf(b)<0)held.push(b);
+  };
+  var answered=function(e){
+    var b=pressed(e);
+    if(b&&!asleep(b))held=held.filter(function(h){return h!==b});
+  };
+  addEventListener("click",hold,true);
+  addEventListener("click",answered);
+  addEventListener("page-alive",function(){setTimeout(function(){
+    if(root.dataset.alive==="2"){
+      removeEventListener("click",hold,true);removeEventListener("click",answered);
+    }
+    var now=held.filter(function(b){return !asleep(b)});
+    held=held.filter(asleep);
+    now.forEach(function(b){if(b.isConnected)b.click()});
+  })});
+  addEventListener("keydown",function(e){
+    if(!e.ctrlKey&&!e.altKey&&!e.metaKey)root.dataset.keyed="1"},true);
+  addEventListener("pointerdown",function(){delete root.dataset.keyed},true);
   addEventListener("load",function(){setTimeout(function(){
     if(root.dataset.alive)return;
     lost=true;
