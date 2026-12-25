@@ -370,16 +370,30 @@ html:has(.flight-table) {
     bottom: max(8px, env(safe-area-inset-bottom));
   }
 }
-/* WORDS_BESIDE_QUERY in lib/pack/tunables.ts: the card stands on the left. */
+/* WORDS_BESIDE_QUERY in lib/pack/tunables.ts: the card stands on the left, a
+   quarter in, and 14 px from the window's top and foot (inspectPose). The
+   buttons stand at its foot and grow away from it, so the first keeps its place. */
 @media (min-width: 548px) and (max-height: 480px),
   (min-width: 480px) and (max-height: 600px) and (min-aspect-ratio: 3/2) {
   .flight-card .flight-tools {
-    left: 74%;
-    bottom: 50%;
-    transform: translate(-50%, 50%);
+    left: calc(25vw + min((100dvh - 28px) * 0.358, 25vw - 16px) + 28px);
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: auto;
+    transform: none;
   }
   .flight-card .flight-actions {
     gap: 5px;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-start;
+  }
+  .flight-card .flight-actions[data-gone] {
+    left: 0;
+    translate: none;
+  }
+  .flight-card :is(.flight-keys, .flight-notice) {
+    left: 0;
+    transform: none;
   }
   .flight-card .flight-invitation {
     font-size: clamp(10px, 6cqw, 13px);
