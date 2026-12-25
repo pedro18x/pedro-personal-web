@@ -402,6 +402,8 @@ export function PagePictureFlight({
     const up = held ? rig.fallen.v : 0;
     const card = project(mesh, f.corners, camera, size.width, size.height, up);
     const quad = card.map((v, i) => lerp(v, end[i], e)) as Quad;
+    // Where its left end is on the straight way there, and how large it is.
+    const straight = { left: Math.min(quad[0], quad[6]), px: (quad[2] - quad[0]) / (width * unit) };
     if (shade) {
       // Handed over to the reader: it comes close on its way, about its own middle.
       const grow = 1 + f.close * Math.sin(Math.PI * e);
@@ -459,9 +461,13 @@ export function PagePictureFlight({
     );
     // Still larger than the header's it would open past its place there, over the
     // writing beside it: it comes up to that place and is large to the other side.
+    // A card that lies left of its page's picture has that way to go all the same,
+    // most of it early: the writing it crosses comes in behind it.
     if (shade) {
       const px = (quad[2] - quad[0]) / (width * unit);
-      const beyond = to.left - Math.min(quad[0], quad[6]) - left * px;
+      const ahead =
+        Math.max(0, to.left - straight.left - left * straight.px) * (1 - smoothstep(e, 0.15, 0.85));
+      const beyond = to.left - Math.min(quad[0], quad[6]) - left * px - ahead;
       const room = size.width - CLEAR - Math.max(quad[2], quad[4]) + right * px;
       if (beyond > 0 && room > 0) {
         const aside = Math.min(room, (beyond * beyond) / (beyond + SOFT));
