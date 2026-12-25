@@ -2881,7 +2881,7 @@ form[data-busy] .letter-pad {
 }
 .letter-label {
   align-self: start;
-  line-height: 64px;
+  line-height: 4rem;
   color: #5f635e;
   transition: color 150ms ease;
 }
@@ -2894,7 +2894,7 @@ form[data-busy] .letter-pad {
   grid-row: 1;
   width: 100%;
   height: auto;
-  min-height: 64px;
+  min-height: 4rem;
   outline: none;
   padding: 0;
   border: 0;
@@ -2940,16 +2940,16 @@ form[data-busy] .letter-pad {
       padding-inline: 8px;
     }
     .letter .letter-row:has(textarea) .letter-error {
-      left: 8px;
+      padding-left: 8px;
     }
   }
 }
-/* The message takes the height the window has left (672px is the rest of the
+/* The message takes the height the window has left (677px is the rest of the
    page), so Send and the last line stand in sight without a scroll. It grows
    with its text; where the browser cannot do that the form does (growField in
    contact-form.tsx). */
 .letter textarea.field-input {
-  min-height: clamp(120px, 100svh - 672px, 232px);
+  min-height: clamp(120px, 100svh - 677px, 232px);
   padding: 19px 0 34px;
   resize: none;
 }
@@ -2963,19 +2963,20 @@ form[data-busy] .letter-pad {
     gap: 20px;
   }
   .letter textarea.field-input {
-    min-height: clamp(96px, 100svh - 612px, 176px);
+    min-height: clamp(84px, 100svh - 633px, 176px);
   }
 }
+/* One line of it stands in the room its field has left under the words, so
+   nothing moves when it shows. Large type may give it two: those make the row
+   taller, and never lie on the words. */
 .letter-error {
-  position: absolute;
-  left: 7.5rem;
-  right: 0;
-  bottom: 4px;
-  width: auto;
+  --note: calc(1.25 * 0.8125rem + 4px);
+  position: relative;
+  grid-column: 2;
+  min-height: var(--note);
+  margin-top: calc(-1 * var(--note));
+  padding-bottom: 4px;
   pointer-events: none;
-}
-.letter-row:has(textarea) .letter-error {
-  bottom: 10px;
 }
 @media (max-width: 599px) {
   .letter {
@@ -2985,14 +2986,10 @@ form[data-busy] .letter-pad {
     grid-template-columns: 4.75rem minmax(0, 1fr);
   }
   .letter-label {
-    line-height: 58px;
+    line-height: 3.625rem;
   }
   .letter .field-input {
-    min-height: 58px;
-  }
-  .letter-error {
-    left: 4.75rem;
-    bottom: 3px;
+    min-height: 3.625rem;
   }
   /* The one-line words move up a little to let the note stand under them. */
   .letter-row:not(:has(textarea)) > .field-input {
@@ -3004,7 +3001,7 @@ form[data-busy] .letter-pad {
       color 150ms ease;
   }
   .letter-row[data-invalid]:not(:has(textarea)) > :is(.letter-label, .field-input) {
-    translate: 0 -6px;
+    translate: 0 -0.375rem;
   }
   /* The message takes the whole width, under its label. */
   .letter-row:has(textarea) .letter-label {
@@ -3014,11 +3011,11 @@ form[data-busy] .letter-pad {
   }
   .letter textarea.field-input {
     grid-area: 2 / 1 / auto / -1;
-    min-height: 128px;
+    min-height: 122px;
     padding: 8px 0 34px;
   }
   .letter-row:has(textarea) .letter-error {
-    left: 0;
+    grid-column: 1 / -1;
   }
 }
 /* Under a phone browser's own bars the sheet ended right at the bottom edge,
@@ -3027,7 +3024,7 @@ form[data-busy] .letter-pad {
 @media (max-width: 599px) and (max-height: 790px) {
   .letter-page {
     gap: 12px;
-    margin-top: 12px;
+    margin-block: 12px -12px;
   }
   .letter-page > form {
     gap: 16px;
@@ -3036,16 +3033,33 @@ form[data-busy] .letter-pad {
     padding-bottom: 14px;
   }
   .letter-label {
-    line-height: 48px;
+    line-height: 3rem;
   }
   .letter .field-input {
-    min-height: 48px;
+    min-height: 3rem;
   }
   .letter-row:has(textarea) .letter-label {
     padding-top: 14px;
   }
   .letter textarea.field-input {
     min-height: clamp(72px, 100svh - 618px, 172px);
+  }
+}
+/* A phone's page at 150% and up: every label stands over its words. */
+@media (max-width: 299px) {
+  .letter .letter-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .letter .letter-row .letter-label {
+    padding-top: 12px;
+    line-height: 1.5;
+  }
+  .letter input.field-input {
+    grid-area: 2 / 1;
+    min-height: 3.125rem;
+  }
+  .letter-row .letter-error {
+    grid-column: 1 / -1;
   }
 }
 /* The browser's own tint would lie on the paper as a block. */
