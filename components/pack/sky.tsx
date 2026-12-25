@@ -62,19 +62,57 @@ const leadPath = (p: Point, dx: number, dy: number, lift = 1) =>
   `M${p.x} ${p.y}q${dx * 0.67} ${dy * 0.14 + 22 * lift} ${dx} ${dy}`;
 
 /** How far the sail is from where it was sent: it flies there, it never jumps. */
-type Behind = { x: number; y: number; a: number; s: number; start: number };
+type Behind = {
+  x: number;
+  y: number;
+  a: number;
+  s: number;
+  start: number;
+  /** Brings the string along, to the pen at `p`. */
+  tow?: (p: Point, late: number, lift: number) => void;
+};
 const level: Behind = { x: 0, y: 0, a: 0, s: 0, start: -Infinity };
 const lateness = ({ start }: Behind) => 1 - glide((performance.now() - start) / 240);
 
-/** Sends the sail to the pen at `p`, from wherever it is. */
-function callSail(svg: SVGSVGElement, p: Point, bank: number): Behind {
+/** The string's paths: the line itself and the pale edge under it. */
+const strung = (svg: SVGSVGElement, which: "string" | "lead" | "tail", d: string) =>
+  svg.querySelectorAll(`[data-${which}]`).forEach((path) => path.setAttribute("d", d));
+
+/**
+ * Sends the sail to the pen at `p`, from wherever it is, and the string with
+ * it: from the hands to `start`, where the ink begins, and from the pen to the
+ * kite. It is on the kite all the way.
+ */
+function callSail(svg: SVGSVGElement, p: Point, bank: number, start: Point): Behind {
   drop(svg);
   if (matchMedia("(prefers-reduced-motion: reduce)").matches) return level;
   const was = poseOf(svg);
+  const lead = svg.querySelector<SVGPathElement>("[data-lead]")!;
+  const string = svg.querySelector<SVGPathElement>("[data-string]")!;
+  const loose = string.getAttribute("d") !== stringTo(start);
+  const foot = lead.getAttribute("d")
+    ? lead.getPointAtLength(0)
+    : loose
+      ? string.getPointAtLength(string.getTotalLength())
+      : null;
+  const swing = swingString(svg, stringTo(start));
+  const tow = (p: Point, late: number, lift: number) => {
+    swing(1 - late);
+    if (!foot || !late) return;
+    const from = { x: p.x + (foot.x - p.x) * late, y: p.y + (foot.y - p.y) * late };
+    followKite(svg, from, Math.max(late, lift));
+  };
   sailAt(svg, p, 0, bank);
   const now = poseOf(svg);
   const a = ((was.a - now.a) * 180) / Math.PI;
-  return { x: was.x - now.x, y: was.y - now.y, a, s: was.sx - now.sx, start: performance.now() };
+  return {
+    x: was.x - now.x,
+    y: was.y - now.y,
+    a,
+    s: was.sx - now.sx,
+    start: performance.now(),
+    tow,
+  };
 }
 
 // The end of the line moves with the pen. Once released, let out enough
@@ -87,17 +125,18 @@ function sailAt(svg: SVGSVGElement, p: Point, lift: number, bank = 0, landing = 
     dy = clamp(y, "tall" in svg.dataset ? 64 - RISE : 64, 1016) - p.y;
   const late = lateness(behind);
   const near = 1 - late;
-  svg.querySelector("[data-lead]")!.setAttribute("d", leadPath(p, dx * near, dy * near, lift));
+  strung(svg, "lead", leadPath(p, dx * near, dy * near, lift));
   svg
     .querySelector("[data-sail]")!
     .setAttribute(
       "transform",
       `translate(${p.x + dx + behind.x * late} ${p.y + dy + behind.y * late}) rotate(${16 + side * lift * 11 + bank + behind.a * late}) scale(${0.72 + lift * 0.39 + behind.s * late})`,
     );
+  behind.tow?.(p, late, lift);
 }
 
 /** Between two strokes nothing runs from the kite to the paper. */
-const unhook = (svg: SVGSVGElement) => svg.querySelector("[data-lead]")!.setAttribute("d", "");
+const unhook = (svg: SVGSVGElement) => strung(svg, "lead", "");
 
 /** The string from the hands to where the ink begins, or to the kite in the breeze. */
 const stringTo = (start?: Point) =>
@@ -110,9 +149,9 @@ function showPrint(svg: SVGSVGElement, lines: Flight, pen?: Point[]) {
   const ink = lines.map(inkPath).join("") + (pen ? penPath(pen) : "");
   svg.querySelector("[data-ink]")!.setAttribute("d", ink);
   const start = (lines[0] ?? pen)?.[0];
-  svg.querySelector("[data-string]")!.setAttribute("d", stringTo(start));
+  strung(svg, "string", stringTo(start));
   if (!start) {
-    svg.querySelector("[data-lead]")!.setAttribute("d", "");
+    unhook(svg);
     svg
       .querySelector("[data-sail]")!
       .setAttribute("transform", `translate(${home.x} ${home.y}) rotate(26) scale(1.32)`);
@@ -226,9 +265,10 @@ function flutter(svg: SVGSVGElement, i: number): Point {
 }
 
 function layTail(svg: SVGSVGElement, points: Point[]) {
-  svg.querySelector("[data-sail] path")!.setAttribute("d", tailPath(points));
-  const bows = svg.querySelectorAll<SVGGElement>("[data-sail] [data-bow]");
-  BOWS.forEach((at, i) => bows[i].setAttribute("transform", bowAt(points, at)));
+  strung(svg, "tail", tailPath(points));
+  svg
+    .querySelectorAll("[data-bow]")
+    .forEach((bow, i) => bow.setAttribute("transform", bowAt(points, BOWS[i % BOWS.length])));
 }
 
 /**
@@ -267,9 +307,8 @@ function blow(svg: SVGSVGElement) {
         "transform",
         `translate(${x} ${y}) rotate(${(at.a * 180) / Math.PI + 3.4 * gust}) scale(${at.sx} ${at.sy})`,
       );
-    if (tip)
-      svg.querySelector("[data-lead]")!.setAttribute("d", leadPath(tip, x - tip.x, y - tip.y));
-    else svg.querySelector("[data-string]")!.setAttribute("d", breezyTo(x, y));
+    if (tip) strung(svg, "lead", leadPath(tip, x - tip.x, y - tip.y));
+    else strung(svg, "string", breezyTo(x, y));
   };
   id = requestAnimationFrame(frame);
   return () => {
@@ -420,7 +459,9 @@ function look(surface: HTMLElement, view: View) {
   from.setAttribute("offset", `${Math.max(0, 0.17 * (1 - 2 * out))}`);
   if (out < 1) find("[data-far]").setAttribute("mask", "url(#shore)");
   else find("[data-far]").removeAttribute("mask");
-  find("[data-edge]").style.opacity = `${close}`;
+  // The card's own string has its edge printed. Its kite has none.
+  find("[data-edge]").style.opacity = `${0.8 + 0.2 * close}`;
+  find("[data-sail] > g").style.opacity = `${0.8 * (1 - close)}`;
   surface.style.setProperty("--close-x", `${x / CLOSE.x}`);
   surface.style.setProperty("--close-y", `${y / CLOSE.y}`);
   surface.style.setProperty("--open", `${open}`);
@@ -453,9 +494,7 @@ export function movePrint(
 ) {
   const svg = surface.querySelector("svg")!;
   const line = svg.querySelector<SVGPathElement>("[data-string]")!;
-  const edge = svg.querySelector<SVGPathElement>("[data-edge]")!;
   const sail = svg.querySelector<SVGGElement>("[data-sail]")!;
-  const lead = svg.querySelector<SVGPathElement>("[data-lead]")!;
   const between = svg.querySelector<SVGPathElement>("[data-between]")!;
   const tip = lines.at(-1)?.at(-1);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -509,9 +548,7 @@ export function movePrint(
       x: at.x + mix(paper.string.end.x - paper.sail.x, tight.end.x - card.x, tied),
       y: at.y + mix(paper.string.end.y - paper.sail.y, tight.end.y - card.y, tied),
     };
-    const d = pullString(paper.string, tight, kept, hands, end);
-    line.setAttribute("d", d);
-    edge.setAttribute("d", d);
+    strung(svg, "string", pullString(paper.string, tight, kept, hands, end));
     const turn = (mix(paper.sail.a, card.a, kept) * 180) / Math.PI - 22 * arc;
     sail.setAttribute(
       "transform",
@@ -519,7 +556,7 @@ export function movePrint(
     );
     if (tip) {
       // What runs from the last mark to the kite goes with the kite.
-      lead.setAttribute("d", leadPath(tip, at.x - tip.x, at.y - tip.y));
+      strung(svg, "lead", leadPath(tip, at.x - tip.x, at.y - tip.y));
       // On its way to where the ink begins the string still goes on to the
       // kite, and fades as the ink takes its place: its end is never loose.
       between.setAttribute("d", leadPath(end, at.x - end.x, at.y - end.y, 1 - tied));
@@ -533,6 +570,7 @@ export function movePrint(
   function cancel() {
     cancelAnimationFrame(id);
     surface.removeEventListener("pointerdown", settle);
+    svg.removeEventListener("settle", settle);
     svg.removeEventListener("keydown", steer);
     delete svg.dataset.bare;
     between.setAttribute("d", "");
@@ -554,6 +592,7 @@ export function movePrint(
   if (!onReturn) {
     svg.dataset.bare = "";
     surface.addEventListener("pointerdown", settle);
+    svg.addEventListener("settle", settle);
     svg.addEventListener("keydown", steer);
   }
   frame(start);
@@ -581,7 +620,7 @@ export function flySail(svg: SVGSVGElement, from: { x: number; y: number; size: 
       x: from.x + (home.x - from.x) * m,
       y: from.y + (home.y - from.y) * m - 70 * arc * (1 - m),
     };
-    line.setAttribute("d", pullString(string, string, 0, HANDS, at));
+    strung(svg, "string", pullString(string, string, 0, HANDS, at));
     sail.setAttribute(
       "transform",
       `translate(${at.x} ${at.y}) rotate(${26 + 24 * arc * (1 - m)}) scale(${small + (1.32 - small) * m})`,
@@ -601,15 +640,16 @@ function swingString(svg: SVGSVGElement, d: string) {
     if (there) return next.end;
     if (m >= 1) {
       there = true;
-      line.setAttribute("d", d);
+      strung(svg, "string", d);
       return next.end;
     }
     const end = {
       x: was.end.x + (next.end.x - was.end.x) * m,
       y: was.end.y + (next.end.y - was.end.y) * m,
     };
-    line.setAttribute(
-      "d",
+    strung(
+      svg,
+      "string",
       next.loop ? pullString(next, was, 1 - m, HANDS, end) : pullString(was, next, m, HANDS, end),
     );
     return end;
@@ -619,9 +659,7 @@ function swingString(svg: SVGSVGElement, d: string) {
 /** Runs the string on from its end to the kite, wherever that is. */
 function followKite(svg: SVGSVGElement, from: Point, slack: number) {
   const { x, y } = poseOf(svg);
-  svg
-    .querySelector("[data-lead]")!
-    .setAttribute("d", leadPath(from, x - from.x, y - from.y, slack));
+  strung(svg, "lead", leadPath(from, x - from.x, y - from.y, slack));
 }
 
 /** The kite goes back up to its place in the breeze, over an empty paper. */
@@ -667,8 +705,7 @@ function strokeProgress(t: number) {
 
 /** The kite flies to where the ink begins, and lays it down again behind it. */
 function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
-  const string = swingString(svg, stringTo(lines[0][0]));
-  const behind = callSail(svg, lines[0][0], 0);
+  const behind = callSail(svg, lines[0][0], 0, lines[0][0]);
   const ink = svg.querySelector<SVGPathElement>("[data-ink]")!;
   const measure = svg.querySelector<SVGPathElement>("[data-measure]")!;
   let total = 0;
@@ -723,7 +760,7 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
         x: part.from.x + dx * glide,
         y: part.from.y + (part.to.y - part.from.y) * glide - Math.min(54, part.gap * 0.17) * arc,
       };
-      sailAt(svg, tip, 0, clamp(dx * 0.12, -18, 18) * arc);
+      sailAt(svg, tip, 0, clamp(dx * 0.12, -18, 18) * arc, tip, behind);
       unhook(svg);
     } else {
       const progress = part.length * strokeProgress(clamp(elapsed / part.write, 0, 1));
@@ -739,9 +776,6 @@ function replay(svg: SVGSVGElement, lines: Flight, done: () => void) {
       }
       if (t) ink.setAttribute("d", `${finished}${laid}L${tip.x} ${tip.y}`);
       sailAt(svg, tip, 0, clamp(tip.x - before.x, -16, 16) * level, tip, behind);
-      const late = lateness(behind);
-      const end = string(1 - late);
-      if (late) followKite(svg, end, late);
     }
     if (t < 1) id = requestAnimationFrame(fly);
     else done();
@@ -766,9 +800,10 @@ const directions: Record<string, Point> = {
 };
 
 /** A bow of the card's own kite (kite.tsx), in the inks around it (--bow, --yellow). */
+const BOW = "M0 0L14.8 7.5V-7.5ZL-14.8 -7.5V7.5Z";
 export const Bow = ({ filled }: { filled: boolean }) => (
   <>
-    <path d="M0 0L14.8 7.5V-7.5ZL-14.8 -7.5V7.5Z" fill="var(--bow)" />
+    <path d={BOW} fill="var(--bow)" />
     {filled && <path d="M5.3 0L12.1 3.5V-3.5ZM-5.3 0L-12.1 -3.5V3.5Z" fill="var(--yellow)" />}
   </>
 );
@@ -824,11 +859,13 @@ export function Sky({
     const tilt = bank.current;
     bank.current = 0;
     const motion = matchMedia("(prefers-reduced-motion: reduce)");
+    // Asked to play before the sheet lies open: it is open, as under a pen.
+    if (playing && "lifting" in svg.dataset) svg.dispatchEvent(new Event("settle"));
     const flies = !motion.matches && !pen.current && !("lifting" in svg.dataset);
     const ink = svg.querySelector("[data-ink]")!.getAttribute("d") ?? "";
     const lead = svg.querySelector("[data-lead]")!.getAttribute("d") ?? "";
     if (flies && playing && lines.length) {
-      fadeInk(svg, ink, lead);
+      fadeInk(svg, ink, "");
       return replay(svg, lines, onEnd);
     }
     if (flies && !lines.length) {
@@ -839,22 +876,23 @@ export function Sky({
         return flyHome(svg, () => !!pen.current && !!called.current);
       }
     }
+    const tip = lines.at(-1)?.at(-1);
+    // From where the string is now, before it is laid the way it will run.
+    const behind =
+      tip && !pen.current && !motion.matches ? callSail(svg, tip, tilt, lines[0][0]) : level;
     showPrint(svg, lines);
     // A hand off the paper has ended a stroke and still holds the kite.
     if (pen.current) return;
-    if (!lines.length) return hang(svg);
+    if (!tip) return hang(svg);
     if (playing) onEnd();
     // The last line, taken back.
     const left = svg.querySelector("[data-ink]")!.getAttribute("d")!;
     const back = ink.startsWith(left);
-    if (flies && back) fadeInk(svg, ink.slice(left.length), lead);
-    const last = lines[lines.length - 1],
-      tip = last[last.length - 1];
+    if (flies && back) fadeInk(svg, ink.slice(left.length), "");
     const landing = openSky(lines, tip);
     if (motion.matches) return sailAt(svg, tip, 1, 0, landing);
     // Not as a drawing that was kept is laid out again.
     if (ink) playHit(back ? { ...MIX.lift, rate: BACK_RATE } : MIX.lift);
-    const behind = callSail(svg, tip, tilt);
     sailAt(svg, tip, 0, tilt, landing, behind);
     let id = 0;
     // It takes off once it is nearly at the last mark.
@@ -894,9 +932,14 @@ export function Sky({
 
   function carry(p: Point, prev: Point) {
     const svg = paper.current!;
+    const { points } = pen.current!;
     bank.current = clamp((p.x - prev.x) * 0.9, -22, 22);
     const first = !called.current;
-    called.current = { p, behind: called.current?.behind ?? callSail(svg, p, bank.current) };
+    called.current = {
+      p,
+      behind: called.current?.behind ?? callSail(svg, p, bank.current, lines[0]?.[0] ?? points[0]),
+    };
+    if (points.length) showPrint(svg, lines, points);
     const follow = () => {
       if (!pen.current || !called.current) return;
       const at = called.current;
@@ -913,7 +956,6 @@ export function Sky({
     if (distance(p, prev) < (drag.points.length === 1 ? 10 : 4)) return;
     drag.points.push(p);
     if (drag.points.length > 1000) drag.points = drag.points.filter((_, i) => i % 2 === 0);
-    showPrint(paper.current!, lines, drag.points);
     lineRuns(distance(p, prev), upTo(p.y));
     carry(p, prev);
   }
@@ -1037,11 +1079,17 @@ export function Sky({
         )}
         <path id="flight-ink" data-ink="" />
         <path data-measure="" />
-        <clipPath id="flight-crop">
-          <path d="M0 0H1008V1052Q1008 1100 960 1100H48Q0 1100 0 1052Z" />
+        <clipPath id="flight-sheet">
+          <path
+            d={
+              onCard
+                ? `M0 ${top}H1008V1052Q1008 1100 960 1100H48Q0 1100 0 1052Z`
+                : `M45 ${top}H963Q1008 ${top} 1008 ${top + 45}V1055Q1008 1100 963 1100H45Q0 1100 0 1055V${top + 45}Q0 ${top} 45 ${top}Z`
+            }
+          />
         </clipPath>
       </defs>
-      <g clipPath="url(#flight-crop)">
+      <g clipPath="url(#flight-sheet)">
         <g data-shore="">
           <image
             data-gulls=""
@@ -1062,8 +1110,17 @@ export function Sky({
           />
         </g>
       </g>
-      <g fill="none" strokeLinecap="round" strokeLinejoin="round" stroke="var(--ink)">
-        {onCard && <path data-edge="" strokeWidth="7" stroke="#f7f8f4" />}
+      <g
+        clipPath="url(#flight-sheet)"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        stroke="var(--ink)"
+      >
+        <g data-edge="" opacity="0.8" strokeWidth="7" stroke="#f7f8f4">
+          <path data-string="" d={breezy} />
+          <path data-lead="" />
+        </g>
         {/* The ink's pale edge lies under the string, so the string reaches the ink. */}
         <use href="#flight-ink" stroke="#f9faf3" strokeWidth="12" opacity="0.8" />
         <path data-string="" strokeWidth="3.3" d={breezy} />
@@ -1075,26 +1132,44 @@ export function Sky({
           <path strokeWidth="7.5" />
         </g>
       </g>
-      <g data-sail="" transform="translate(724 240) rotate(26) scale(1.32)">
-        <path
-          d={tailPath(ribbon)}
-          strokeLinejoin="round"
-          stroke="var(--ink)"
-          strokeWidth="2.6"
-          fill="none"
-        />
-        {BOWS.map((at, i) => (
-          <g key={at} data-bow="" transform={bowAt(ribbon, at)}>
-            <Bow filled={i % 2 === 1} />
+      <g data-aloft="" clipPath="url(#flight-sheet)">
+        <g data-sail="" transform="translate(724 240) rotate(26) scale(1.32)">
+          <g opacity="0.8" stroke="#f7f8f4" strokeLinejoin="round">
+            <path data-tail="" d={tailPath(ribbon)} strokeWidth="6" fill="none" />
+            {BOWS.map((at) => (
+              <path
+                key={at}
+                data-bow=""
+                transform={bowAt(ribbon, at)}
+                d={BOW}
+                strokeWidth="4"
+                fill="#f7f8f4"
+              />
+            ))}
           </g>
-        ))}
-        <image href="/backs/kite-lit.webp" x="-61" y="-45" width="122" height="167" />
+          <path
+            data-tail=""
+            d={tailPath(ribbon)}
+            strokeLinejoin="round"
+            stroke="var(--ink)"
+            strokeWidth="2.6"
+            fill="none"
+          />
+          {BOWS.map((at, i) => (
+            <g key={at} data-bow="" transform={bowAt(ribbon, at)}>
+              <Bow filled={i % 2 === 1} />
+            </g>
+          ))}
+          <image href="/backs/kite-lit.webp" x="-61" y="-45" width="122" height="167" />
+        </g>
       </g>
       {!readOnly && (
-        <g data-cursor="" transform={`translate(${cursor.x} ${cursor.y})`} aria-hidden="true">
-          <circle r="19" fill="none" stroke="#f9faf3" strokeWidth="11" />
-          <circle r="19" fill="none" stroke="var(--ink)" strokeWidth="5" />
-          <circle r="6" fill="var(--ink)" />
+        <g clipPath="url(#flight-sheet)">
+          <g data-cursor="" transform={`translate(${cursor.x} ${cursor.y})`} aria-hidden="true">
+            <circle r="19" fill="none" stroke="#f9faf3" strokeWidth="11" />
+            <circle r="19" fill="none" stroke="var(--ink)" strokeWidth="5" />
+            <circle r="6" fill="var(--ink)" />
+          </g>
         </g>
       )}
     </svg>

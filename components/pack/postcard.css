@@ -330,8 +330,16 @@ html:has(.flight-table) {
   box-shadow: none;
   border-radius: 0 0 4.76% 4.76% / 0 0 3.9% 3.9%;
 }
-.flight-card .flight-paper[data-lifting] {
+/*
+ * On its way between the card and the sky the kite can be past the paper's
+ * edge. The sheet cuts its own parts: Safari goes on cutting for a while at an
+ * edge that is let go of in the middle of a move.
+ */
+:is(.flight-card, .flight-list) .flight-paper {
   overflow: visible;
+}
+.flight-paper[data-lifting] [data-aloft] {
+  clip-path: none;
 }
 .flight-card .flight-invitation {
   position: absolute;
@@ -467,11 +475,8 @@ html:has(.flight-table) {
   background: none;
   box-shadow: none;
 }
-.flight-list .flight-paper[data-lifting] {
-  overflow: visible;
-}
 .flight-list .flight-print::before,
-.flight-list .flight-paper > :not([data-sail]) {
+.flight-list .flight-paper > :not([data-aloft]) {
   opacity: var(--sheet, 1);
 }
 .flight-list .flight-invitation {

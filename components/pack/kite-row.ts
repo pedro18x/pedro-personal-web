@@ -121,9 +121,10 @@ export function openKiteRow(table: HTMLElement, link: KiteLink, empty: () => boo
       rest,
     );
   }
+  let back: number | null = null;
   // A pen that comes down while the kite is still flying finds the paper ready.
   const ready = () => {
-    if (open === 1 && flown === 1) return;
+    if (back !== null || (open === 1 && flown === 1)) return;
     cancelAnimationFrame(id);
     open = flown = 1;
     look();
@@ -131,8 +132,8 @@ export function openKiteRow(table: HTMLElement, link: KiteLink, empty: () => boo
   };
   svg.addEventListener("pointerdown", ready, true);
   svg.addEventListener("keydown", ready, true);
+  svg.addEventListener("settle", ready);
 
-  let back: number | null = null;
   return {
     close(done: () => void) {
       if (back !== null) return;
