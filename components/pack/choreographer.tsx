@@ -128,6 +128,24 @@ declare global {
 
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
 
+/** How fast a move still under way takes this value along (per second). */
+function speedOf(value: { v: number }) {
+  const tween = gsap.getTweensOf(value).find((t) => t.time() > 0 && t.time() < t.duration());
+  if (!tween) return 0;
+  const { v, ease } = tween.vars;
+  const go: (t: number) => number =
+    typeof ease === "function" ? ease : gsap.parseEase(ease ?? "power1.out");
+  const [at, h] = [tween.time() / tween.duration(), 1e-3];
+  const slope = (go(at + h) - go(at - h)) / (2 * h);
+  return (((v - value.v) / Math.max(1e-3, 1 - go(at))) * slope) / tween.duration();
+}
+
+/** `ease` for a move that begins at a speed of its own: so many of its lengths in its time. */
+const underWay =
+  (ease: (t: number) => number, speed: number) =>
+  (t: number): number =>
+    ease(t) + (speed - ease(1e-3) * 1e3) * t * (1 - t) ** 6;
+
 /** Has a move's first frame be one frame long, however long it took to set up. */
 function fromNextFrame(timeline: gsap.core.Timeline) {
   const start = (time: number) => {
@@ -438,6 +456,8 @@ export function Choreographer({
           ? settleFor.current - tl.current.time()
           : 0;
     settleFor.current = 0;
+    /** A card turned back while it still turns slows down first, as any card would. */
+    const turning = state.phase === "inspecting" ? speedOf(rig.flip[state.index]) : 0;
     tl.current?.kill();
     const timeline = gsap.timeline({ defaults: { onUpdate: invalidate, overwrite: "auto" } });
     tl.current = timeline;
@@ -1872,9 +1892,14 @@ export function Choreographer({
               // there to see, and lands turned.
               const stepping = step && !alreadyThere;
               const laid = layDown(i);
+              const lengths = (turning * flipDur) / (target - rig.flip[i].v || 1);
               const turn = {
                 duration: direct ? 0 : stepping ? dur * 0.84 - laid : flipDur,
-                ease: stepping ? "power2.inOut" : EASE.flip,
+                ease: stepping
+                  ? "power2.inOut"
+                  : flipOnly && lengths < 0
+                    ? underWay(EASE.flip, lengths)
+                    : EASE.flip,
               };
               const at = sameCard || stepping ? laid : dur * 0.1;
               timeline.to(rig.flip[i], { v: target, ...turn }, at);
