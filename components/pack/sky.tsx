@@ -456,6 +456,7 @@ export function movePrint(
   const edge = svg.querySelector<SVGPathElement>("[data-edge]")!;
   const sail = svg.querySelector<SVGGElement>("[data-sail]")!;
   const lead = svg.querySelector<SVGPathElement>("[data-lead]")!;
+  const between = svg.querySelector<SVGPathElement>("[data-between]")!;
   const tip = lines.at(-1)?.at(-1);
   const motion = matchMedia("(prefers-reduced-motion: reduce)");
   if (!onReturn) {
@@ -516,8 +517,14 @@ export function movePrint(
       "transform",
       `translate(${at.x} ${at.y}) rotate(${turn}) scale(${mix(paper.sail.sx, card.sx, kept)} ${mix(paper.sail.sy, card.sy, kept)})`,
     );
-    // What runs from the last mark to the kite goes with the kite.
-    if (tip) lead.setAttribute("d", leadPath(tip, at.x - tip.x, at.y - tip.y));
+    if (tip) {
+      // What runs from the last mark to the kite goes with the kite.
+      lead.setAttribute("d", leadPath(tip, at.x - tip.x, at.y - tip.y));
+      // On its way to where the ink begins the string still goes on to the
+      // kite, and fades as the ink takes its place: its end is never loose.
+      between.setAttribute("d", leadPath(end, at.x - end.x, at.y - end.y, 1 - tied));
+      between.style.opacity = `${soft(tied * 1.6)}`;
+    }
     if (!onReturn && ms > 300) delete svg.dataset.bare;
     if (ms < (onReturn ? 480 : 600)) id = requestAnimationFrame(frame);
     else if (onReturn) onReturn();
@@ -528,6 +535,7 @@ export function movePrint(
     surface.removeEventListener("pointerdown", settle);
     svg.removeEventListener("keydown", steer);
     delete svg.dataset.bare;
+    between.setAttribute("d", "");
     air.towed = false;
   }
   // A pen that comes down before the view has settled finds the whole paper under it.
@@ -1060,6 +1068,7 @@ export function Sky({
         <use href="#flight-ink" stroke="#f9faf3" strokeWidth="12" opacity="0.8" />
         <path data-string="" strokeWidth="3.3" d={breezy} />
         <path data-lead="" strokeWidth="3.3" />
+        <path data-between="" strokeWidth="3.3" />
         <use href="#flight-ink" strokeWidth="7.5" />
         <g data-gone="" opacity="0">
           <path strokeWidth="3.3" />
