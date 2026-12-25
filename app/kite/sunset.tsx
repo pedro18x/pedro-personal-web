@@ -38,7 +38,11 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
     return () => removeEventListener("load", bring);
   }, []);
   useEffect(() => {
-    if (whole) giveFocus(action.current?.querySelector("button"));
+    if (!whole) return;
+    giveFocus(action.current?.querySelector("button"));
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && fold();
+    addEventListener("keydown", onKey);
+    return () => removeEventListener("keydown", onKey);
   }, [whole]);
   /**
    * The second press of a double click or tap lands on whatever took the
@@ -57,6 +61,12 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
       e.stopPropagation();
     } else if ((e.target as Element).closest("button"))
       swapPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+  }
+  /** Back to the half that shows. */
+  function fold() {
+    playHit({ ...MIX.loop, rate: BACK_RATE });
+    setWhole(false);
+    requestAnimationFrame(() => giveFocus(action.current?.querySelector("button")));
   }
   function join() {
     playHit(MIX.loop);
@@ -150,12 +160,10 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
             className="pack-pill pack-pill-primary"
             title="The other half of the sunset"
             onSent={(copied) => {
-              playHit({ ...MIX.loop, rate: BACK_RATE });
               setSender(true);
               setNotice(copied);
-              setWhole(false);
+              fold();
               history.replaceState(history.state, "", "/kite?side=left");
-              requestAnimationFrame(() => giveFocus(action.current?.querySelector("button")));
             }}
           >
             Share the right card
