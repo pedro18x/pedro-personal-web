@@ -79,6 +79,21 @@ export function forgetSessionOpened(): void {
   } catch {}
 }
 
+/** Pause artwork holds for the visit, through a refresh and the pages' own loads. */
+export function readArtPaused(): boolean {
+  try {
+    return sessionStorage.getItem("art-paused") === "1";
+  } catch {
+    return false;
+  }
+}
+export function keepArtPaused(paused: boolean): void {
+  try {
+    if (paused) sessionStorage.setItem("art-paused", "1");
+    else sessionStorage.removeItem("art-paused");
+  } catch {}
+}
+
 /** The card in front of a one-card hand, for a page loaded again: the middle one if none is known. */
 export function readFront(): number {
   try {

@@ -3,7 +3,9 @@
 import dynamic from "next/dynamic";
 import {
   forgetSessionOpened,
+  keepArtPaused,
   placeFront,
+  readArtPaused,
   readFront,
   readSessionOpened,
   showDealt,
@@ -553,6 +555,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     ];
     const sync = () => asks.forEach(([query, set]) => set(query.matches));
     sync();
+    setArtPaused(readArtPaused());
     asks.forEach(([query]) => query.addEventListener("change", sync));
     return () => asks.forEach(([query]) => query.removeEventListener("change", sync));
   }, []);
@@ -3289,7 +3292,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   className="press pack-pause pack-fade-in-place"
                   aria-label={artPaused ? "Resume artwork" : "Pause artwork"}
                   title={artPaused ? "Resume artwork" : "Pause artwork"}
-                  onClick={() => setArtPaused((paused) => !paused)}
+                  onClick={() => {
+                    keepArtPaused(!artPaused);
+                    setArtPaused(!artPaused);
+                  }}
                 >
                   {artPaused ? (
                     <Play size={14} fill="currentColor" strokeWidth={0} aria-hidden="true" />
