@@ -3350,8 +3350,9 @@ export const Scene = memo(function Scene(props: SceneProps) {
       // One finger is the scene's, two are the browser's zoom.
       style={{ touchAction: "var(--stage-touch, pinch-zoom)", pointerEvents: "inherit" }}
       // Size from the ResizeObserver at once: the default 50 ms scroll
-      // debounce delayed the first frame by that much.
-      resize={{ scroll: false, debounce: 0 }}
+      // debounce delayed the first frame by that much. And from its place in the
+      // layout: a pack pressed while it loads is rocking just then, box and all.
+      resize={{ scroll: false, debounce: 0, offsetSize: true }}
     >
       <ContextGuard onFailed={onFailed} onRestored={onRestored} />
       <DensityDriver density={density} />
