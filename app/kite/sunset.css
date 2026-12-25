@@ -135,10 +135,6 @@
 .thread {
   position: absolute;
   inset: 0;
-  background: center / 100% 100% no-repeat;
-}
-.coast .thread {
-  background-image: url(/kite/spool-lit.webp);
 }
 /* The string beyond the sheet, drawn as the one on it is (two of the sheet's
    704 units, in --ink), so they meet at any size. It runs to the window's side,

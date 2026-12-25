@@ -8,7 +8,7 @@ import { PageSound } from "@/components/pack/sound-toggle";
 import { ShareLink } from "@/components/pack/share-link";
 import { towardCards, useCardsAhead } from "@/components/pack/cards-ahead";
 import { playHit } from "@/lib/pack/sound";
-import { Wind } from "./wind";
+import { HandLine, Kite, useWind } from "./wind";
 import { giveFocus } from "@/lib/give-focus";
 import { BACK_RATE, MIX } from "@/lib/pack/sound-levels";
 import { GESTURE } from "@/lib/pack/tunables";
@@ -22,6 +22,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
   const action = useRef<HTMLDivElement>(null);
   const swapPress = useRef({ t: -Infinity, x: 0, y: 0 });
   useCardsAhead("/?return=kite");
+  useWind(scene, sender, whole);
   useEffect(() => {
     if (notice) {
       const t = setTimeout(() => setNotice(false), 2600);
@@ -112,9 +113,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
                 <PEMark size={28} />
                 <span>0{i + 1} / 02</span>
               </div>
-              <div className="thread">
-                {i === 1 && <Wind joined={whole} hidden={sender && !whole} />}
-              </div>
+              <div className="thread">{i === 0 ? <HandLine /> : <Kite />}</div>
             </div>
           ))}
         </div>
