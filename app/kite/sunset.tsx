@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BookOpen } from "lucide-react";
+import { ArrowLeft, BookOpen } from "lucide-react";
 import { PEMark } from "@/components/pack/pe-mark";
 import { PageLinks } from "@/components/pack/collection-tools";
 import { PageSound } from "@/components/pack/sound-toggle";
@@ -69,6 +69,17 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
     <main className="sunset">
       <header id="page-bar" className="page-bar">
         <span className="pack-tools">
+          <Link
+            className="plain press pack-tool"
+            prefetch={false}
+            href="/?return=kite"
+            onClick={towardCards}
+          >
+            <ArrowLeft size={15} aria-hidden />
+            <span>
+              Back<span className="max-sm:sr-only"> to the pack</span>
+            </span>
+          </Link>
           <PageLinks />
           <PageSound />
         </span>
