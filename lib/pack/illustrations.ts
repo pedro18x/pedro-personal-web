@@ -8,12 +8,37 @@ import { LOWERED, LOWERING, RAISED_HAND } from "./raised-hand";
  * (left, top, right, bottom): the bed with the can and whoever waters it, the
  * desk with its lamp, the whole window. Above the printed button, so a near
  * miss of that still opens its page. A drag from any spot turns the card.
+ * `shows`: what a screen reader says of it once it has played.
  */
 export const details = {
-  pedro: { label: "Sail across the bay", x: 394, y: 520, area: [270, 436, 504, 614] },
-  learning: { label: "Raise a hand in class", x: 178, y: 621, area: [108, 528, 304, 704] },
-  github: { label: "Brush the flowers", x: 110, y: 562, area: [18, 470, 424, 620] },
-  work: { label: "Run the tests on the monitor", x: 363, y: 551, area: [160, 452, 440, 620] },
+  pedro: {
+    label: "Sail across the bay",
+    shows: "The boat sails.",
+    x: 394,
+    y: 520,
+    area: [270, 436, 504, 614],
+  },
+  learning: {
+    label: "Raise a hand in class",
+    shows: "The hand goes up.",
+    x: 178,
+    y: 621,
+    area: [108, 528, 304, 704],
+  },
+  github: {
+    label: "Brush the flowers",
+    shows: "The flowers sway.",
+    x: 110,
+    y: 562,
+    area: [18, 470, 424, 620],
+  },
+  work: {
+    label: "Run the tests on the monitor",
+    shows: "The tests pass.",
+    x: 363,
+    y: 551,
+    area: [160, 452, 440, 620],
+  },
 } as const;
 
 export function onDetail(id: CardId, u: number, v: number) {
@@ -185,7 +210,7 @@ export function handFrame(seconds: number) {
 /** The reverse's picture is 1260 across the card's 504, and starts 1071 of its pixels down. */
 export const HAND_PRINT = { scale: 2.5, top: 1071 };
 
-function classroom(sheet?: HTMLImageElement): Play {
+function classroom(sheet?: HTMLImageElement | ImageBitmap): Play {
   let elapsed = 0;
   return ({ trigger }) => {
     // A second tap during the gesture continues it without jumping back. On its
@@ -202,7 +227,7 @@ function classroom(sheet?: HTMLImageElement): Play {
         if (i < 0) return;
         const [, sx, sy, w, h, x, y] = RAISED_HAND[i];
         // The smaller sheet is two thirds of the size.
-        const k = sheet.naturalWidth > 1000 ? 1 : 2 / 3;
+        const k = sheet.width > 1000 ? 1 : 2 / 3;
         const { scale, top } = HAND_PRINT;
         ctx.drawImage(
           sheet,
@@ -425,7 +450,7 @@ function flowers(): Play {
   };
 }
 
-export function createIllustration(id: CardId, sheet?: HTMLImageElement): Play {
+export function createIllustration(id: CardId, sheet?: HTMLImageElement | ImageBitmap): Play {
   if (id === "pedro") return sailboat();
   if (id === "learning") return classroom(sheet);
   if (id === "github") return flowers();

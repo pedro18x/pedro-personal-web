@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import type { CardId } from "@/lib/cards";
 import { afterReverses } from "@/lib/pack/first-images";
+import { unpacked } from "@/lib/pack/idle";
 import { createIllustration, HAND_PRINT, type PrintDetail } from "@/lib/pack/illustrations";
 import { textureDpr } from "@/lib/pack/layout";
 import { HAND_ON } from "@/lib/pack/page-picture";
@@ -66,10 +67,11 @@ export function PrintedDetail({
   }, [id, map, paper]);
   // Load the sleeve only when inspecting Education. A tap during loading
   // plays once the sheet arrives. The unmodified print stands on its own.
-  const [sheet, setSheet] = useState<HTMLImageElement>();
+  const [sheet, setSheet] = useState<HTMLImageElement | ImageBitmap>();
   useEffect(() => {
     if (id !== "learning") return;
     let here = true;
+    let sheet: HTMLImageElement | ImageBitmap | undefined;
     void afterReverses().then(async () => {
       if (!here) return;
       const image = new Image();
@@ -77,10 +79,15 @@ export function PrintedDetail({
       image.src = `/backs/hand-up${small ? "-m" : ""}.webp`;
       // Unpacked before it is needed, so the first frame of the arm is not late.
       await image.decode().catch(() => {});
-      if (here && image.naturalWidth) setSheet(image);
+      if (!here || !image.naturalWidth) return;
+      sheet = await unpacked(image);
+      if (here) setSheet(sheet);
+      else if ("close" in sheet) sheet.close();
     });
     return () => {
       here = false;
+      setSheet(undefined);
+      if (sheet && "close" in sheet) sheet.close();
     };
   }, [id, small]);
   const play = useMemo(() => createIllustration(id, sheet), [id, sheet]);

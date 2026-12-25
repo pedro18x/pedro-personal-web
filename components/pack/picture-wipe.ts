@@ -4,7 +4,7 @@
  * crosses the picture, and every stroke of the next one is laid where it
  * stays. What is under a stroke is one picture or the other, never both.
  */
-import { idle } from "@/lib/pack/idle";
+import { idle, unpacked } from "@/lib/pack/idle";
 
 /** The pictures' own size, in px. */
 const WIDE = 720;
@@ -72,7 +72,13 @@ function sheet(wide: number) {
   return canvas.getContext("2d", { willReadFrequently: true });
 }
 
-function pixels(from: HTMLImageElement | HTMLCanvasElement, wide: number) {
+/** The pictures read ahead, by their file and size. */
+const seen = new Map<string, Uint8ClampedArray>();
+const nameOf = (picture: HTMLImageElement, wide: number) => `${picture.currentSrc} ${wide}`;
+
+function pixels(from: HTMLImageElement | HTMLCanvasElement | ImageBitmap, wide: number) {
+  const read = from instanceof HTMLImageElement && seen.get(nameOf(from, wide));
+  if (read) return read;
   const ctx = sheet(wide);
   if (!ctx) return null;
   const tall = ctx.canvas.height;
@@ -85,10 +91,19 @@ function pixels(from: HTMLImageElement | HTMLCanvasElement, wide: number) {
 const wideOn = (picture: HTMLImageElement) =>
   Math.min(WIDE, Math.round(picture.offsetWidth * window.devicePixelRatio)) || WIDE;
 
-/** Draws the strokes for a picture that may be drawn over next, once there is time. */
+/** Draws the strokes for a picture that may be drawn over next, and reads it, once there is time. */
 export async function readyWipe(picture: HTMLImageElement) {
   await idle();
-  if (picture.isConnected) await readyOrder(wideOn(picture));
+  if (!picture.isConnected) return;
+  const wide = wideOn(picture);
+  await readyOrder(wide);
+  const name = nameOf(picture, wide);
+  if (seen.has(name) || !picture.complete || !picture.naturalWidth) return;
+  const whole = await unpacked(picture);
+  await idle();
+  const read = pixels(whole, wide);
+  if (read) seen.set(name, read);
+  if ("close" in whole) whole.close();
 }
 
 export interface Wipe {

@@ -38,7 +38,6 @@ import {
   type GithubSnapshot,
 } from "@/lib/pack/github-card";
 import type { CalendarCell } from "./scene";
-import { details } from "@/lib/pack/illustrations";
 import { oneCardHand } from "@/lib/pack/layout";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { createRig } from "@/lib/pack/rig";
@@ -84,6 +83,7 @@ import { ArrowLeft, ArrowRight, Pause, Play } from "lucide-react";
 import { SoundToggle, useSound } from "./sound-toggle";
 import { ListPrint, RowName, StillPrint } from "./collection-tools";
 import { DealtCards } from "./dealt-cards";
+import { DetailButton } from "./detail-button";
 import { settleLines, tied, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { holdPicture } from "./page-stain";
@@ -3175,13 +3175,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                   </a>
                 ))}
               {!reducedMotion && state.side === "back" && current.id !== "interests" && (
-                <button
-                  type="button"
-                  className="pack-inspect-action pack-pill sr-only focus-visible:not-sr-only"
-                  onClick={() => onDetailPress()}
-                >
-                  {details[current.id].label}
-                </button>
+                <DetailButton key={current.id} id={current.id} onPress={onDetailPress} />
               )}
               {canDraw && !fromList && (
                 <div
