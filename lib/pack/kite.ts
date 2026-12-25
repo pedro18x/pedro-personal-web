@@ -75,9 +75,11 @@ const LINE = { stiff: 110, soft: 34, damp: 9, brake: 7, before: 70, out: 420, in
  * Leading: the point it flies to follows the pointer on a spring of its own
  * (`chase`, radians a second, critically damped), so nothing ever pulls at
  * full strength at once; then how firmly the kite follows that point. Across
- * a wide sky (`far`) the hands have more line to walk.
+ * a wide sky (`far`) a touch quicker, or it seemed not to have heard. How fast
+ * the hands take it up and give it back (`take`, `give`, a second); and the
+ * nose answers first, turned by the pull itself (`nose`, seconds of it).
  */
-const LEAD = { chase: 4.4, far: 3.3, k: 21, c: 6.2, max: 2200 };
+const LEAD = { chase: 4.4, far: 4.6, k: 21, c: 6.2, max: 2200, take: 14, give: 2.2, nose: 0.07 };
 /** A loop: how long it takes and how wide it is. */
 const LOOP = { seconds: 1.9, radius: 46, least: 24 };
 /** The nose: it leans into the way it flies, never past this unless it loops. */
@@ -312,7 +314,7 @@ function step(k: Kite, input: KiteInput): void {
   g.vy += ((wantY - g.y) * w * w - g.vy * 2 * w) * dt;
   g.x += g.vx * dt;
   g.y += g.vy * dt;
-  k.led += ((lead ? 1 : 0) - k.led) * Math.min(1, (lead ? 5 : 2.2) * dt);
+  k.led += ((lead ? 1 : 0) - k.led) * Math.min(1, (lead ? LEAD.take : LEAD.give) * dt);
 
   // The line: paid out as the kite is led away, reeled in as it comes back.
   const wantLine = atHome + (Math.max(58, Math.hypot(g.x - HAND.x, g.y - HAND.y)) - atHome) * k.led;
@@ -376,10 +378,12 @@ function step(k: Kite, input: KiteInput): void {
   k.y += k.vy * dt;
 
   // The nose: away from the hands and up, leaning into the way it flies.
-  const speed = Math.hypot(k.vx, k.vy);
+  const towardX = k.vx + lx * k.led * LEAD.nose;
+  const towardY = k.vy + ly * k.led * LEAD.nose;
+  const speed = Math.hypot(towardX, towardY);
   const into = Math.min(1, speed / 330) / (speed || 1);
   const lean = clamp(
-    Math.atan2(ux * 0.55 + k.vx * into, -(uy * 0.55 - 0.9 + Math.min(0.5, k.vy * into))),
+    Math.atan2(ux * 0.55 + towardX * into, -(uy * 0.55 - 0.9 + Math.min(0.5, towardY * into))),
     -NOSE_TURN.most,
     NOSE_TURN.most,
   );

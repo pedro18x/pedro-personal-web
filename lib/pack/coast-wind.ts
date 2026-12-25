@@ -85,7 +85,7 @@ const SKY = {
   tall: skyOf(toKite(538, -176), toKite(-215, -310), toKite(775, 335), toKite(0, -320).y),
 };
 export const coastKite = (tall: boolean): Kite => createKite(false, tall ? SKY.tall : SKY.wide);
-export { loopKite, stepKite };
+export { loopKite, stepKite, type Kite };
 
 const span = THREE.MathUtils.smoothstep;
 
