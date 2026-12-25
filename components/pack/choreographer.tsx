@@ -1975,10 +1975,11 @@ export function Choreographer({
               trip.at,
               {
                 v: 1,
-                duration: d((under ? behind : front).out) - late,
+                duration: d((under ? behind : front).out) - late - lift * 0.5,
                 ease: (under ? behind : front).ease,
               },
-              wait + lift * 0.5,
+              // Not before the card itself is gone: its lettering was seen twice.
+              wait + lift,
             );
           }
           rig.cards.forEach((c, i) => {

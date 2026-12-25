@@ -296,7 +296,7 @@ export function PagePictureFlight({
       card.style.boxShadow =
         as === "held"
           ? `0 ${0.14 * print.w * unit}px ${0.24 * print.w * unit}px #05091b8c`
-          : `0 ${0.05 * print.w * unit}px ${0.13 * print.w * unit}px #05091b4d`;
+          : `${-0.02 * print.w * unit}px ${0.045 * print.w * unit}px ${0.09 * print.w * unit}px #2b332a4d`;
       layer.prepend(shade);
       shade.append(card);
     }
@@ -501,12 +501,8 @@ export function PagePictureFlight({
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     if (shade) {
       shade.style.transform = f.root.style.transform;
-      // On its way home it is over the others until it is down.
-      const rise = held
-        ? 1
-        : trip.to === 0
-          ? 0.55 + 0.45 * smoothstep(e, 0, 0.3)
-          : smoothstep(e, 0, 0.14);
+      // The card's own shadow and this one take turns: never both, never neither.
+      const rise = held || rig.opacity[f.index].v <= 0 ? 1 : 0;
       shade.style.opacity = (cover.v * rise * (1 - smoothstep(e, 0.3, 0.62))).toFixed(3);
       // The shadow of what is left of it: a shadow is not drawn under its own box.
       const card = shade.firstElementChild as HTMLElement;
