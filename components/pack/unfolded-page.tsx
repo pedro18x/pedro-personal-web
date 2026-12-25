@@ -485,7 +485,7 @@ export function UnfoldedPage({
                               ))}
                             </Meta>
                             <div className="flex flex-col gap-2.5">
-                              <h3 className="text-balance text-[1.375rem] font-medium leading-[1.3] tracking-[-0.03em]">
+                              <h3 className="text-balance text-[1.1875rem] font-medium leading-[1.35] tracking-[-0.025em]">
                                 <a
                                   className="project-link"
                                   href={item.url}
