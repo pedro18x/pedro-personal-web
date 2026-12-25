@@ -3028,7 +3028,7 @@ form[data-busy] .letter-pad {
       color 150ms ease;
   }
   .letter-row[data-invalid]:not(:has(textarea)) > :is(.letter-label, .field-input) {
-    translate: 0 -0.375rem;
+    translate: 0 -0.625rem;
   }
   /* The message takes the whole width, under its label. */
   .letter-row:has(textarea) .letter-label {

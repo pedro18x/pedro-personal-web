@@ -669,7 +669,7 @@ const REVERSE_TYPE = {
       gap: 14,
       fit: 1.12,
     },
-    calendar: { month: 18, monthLead: 24, total: 18, totalLead: 33, range: 16.5, gap: 28 },
+    calendar: { month: 18, monthLead: 24, total: 18, totalLead: 33, range: 16.5, gap: 38 },
     plate: { x: 24, h: 46, size: 22 },
   },
 };
