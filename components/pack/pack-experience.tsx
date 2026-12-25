@@ -2604,9 +2604,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         aria-hidden="true"
         style={{
           opacity:
-            (presence === "present" && !sheet) || (state.phase === "inspecting" && !listOpen)
-              ? 0
-              : 1,
+            (presence === "present" && !sheet) || state.phase === "inspecting" || listShown ? 0 : 1,
         }}
       />
       {/* Under a held card the stage dims a little, so the card's paper is the
@@ -3435,13 +3433,19 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                             rel="noopener noreferrer"
                           >
                             {/* A repository's name parts after its owner, never at a hyphen. */}
-                            {row.title.match(/[^/]+\/?/g)!.map((part) => (
+                            {row.title.match(/[^/]+\/?/g)!.map((part, k, parts) => (
                               <Fragment key={part}>
-                                <span className="whitespace-nowrap">{part}</span>
-                                <wbr />
+                                {k > 0 && <wbr />}
+                                <span className="whitespace-nowrap">
+                                  {part}
+                                  {k === parts.length - 1 && (
+                                    <span aria-hidden="true" className="entry-arrow">
+                                      ↗
+                                    </span>
+                                  )}
+                                </span>
                               </Fragment>
                             ))}
-                            <span aria-hidden="true"> ↗</span>
                             <span className="sr-only"> (opens in a new tab)</span>
                           </a>
                         ) : (
@@ -3449,9 +3453,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                         )}
                         {/* A wide space, not a margin: it goes when the note wraps. */}
                         <span className="[word-spacing:4px]"> </span>
-                        <span className="inline-block text-[0.8125rem] font-normal text-faint">
-                          {row.note}
-                        </span>
+                        <span className="entry-date">{row.note}</span>
                       </p>
                       {/* Its breaks are the card's: the column here is another. */}
                       {row.text && <p>{whole(row.text.replace(/\u00A0/g, " "))}</p>}

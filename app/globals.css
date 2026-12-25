@@ -285,8 +285,7 @@
 .pack-backdrop {
   transition: opacity 300ms var(--ease-strong);
 }
-.pack-backdrop,
-.pack-stage[data-list] .pack-status::before {
+.pack-backdrop {
   /* A seamless sweep: paper white with a broad, low lift behind the pack and
      a falloff of a few percent toward the far corners. Wider than the
      viewport, so nothing reads as a circle or a spotlight. */
@@ -294,8 +293,7 @@
     linear-gradient(#f7f8f3, rgb(247 248 243 / 0) var(--stage-lip, 0px)),
     radial-gradient(90% 99% at 50% 38%, #fcfdf9 0%, #f8f9f4 48%, #edefe8 100%);
 }
-.pack-backdrop::before,
-.pack-stage[data-list] .pack-status::after {
+.pack-backdrop::before {
   content: "";
   position: absolute;
   inset: 0;
@@ -1676,8 +1674,8 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
 .pack-status {
   padding: var(--bar-top) var(--bar-side) 0;
 }
-/* The links and speaker stay in their original positions. Repeat the
-   very top of the sweep over scrolling text, including its fine grain. */
+/* The links and speaker stay in their original positions, on a strip of the
+   list's paper while its rows pass under them. */
 .pack-stage[data-list] .pack-status {
   position: fixed;
   z-index: 30;
@@ -1700,31 +1698,19 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     translate: 0 min(0px, var(--tucked) - var(--bar-top));
   }
 }
-.pack-stage[data-list] .pack-status::before,
-.pack-stage[data-list] .pack-status::after {
+.pack-stage[data-list] .pack-status::before {
   content: "";
   position: absolute;
   z-index: -1;
   inset: 0 0 -28px;
+  background: #f7f8f3;
   mask-image: linear-gradient(black calc(100% - 22px), transparent);
-}
-.pack-stage[data-list] .pack-status::before {
-  background-size: 100% 100dvh;
 }
 /* The cards on their way back to the hand pass up here too: the paper under the
    bar lets them through whole. The rows it hid are cut at its edge meanwhile. */
-.pack-stage[data-list="leaving"] .pack-status::before,
-.pack-stage[data-list="leaving"] .pack-status::after {
+.pack-stage[data-list="leaving"] .pack-status::before {
   opacity: 0;
   transition: opacity 140ms ease-out;
-}
-@media (pointer: coarse) {
-  .pack-stage[data-list] .pack-status::after {
-    mask-image:
-      linear-gradient(transparent, black var(--stage-lip)),
-      linear-gradient(black calc(100% - 22px), transparent);
-    mask-composite: intersect;
-  }
 }
 .pack-tools,
 .pack-tool,
@@ -2001,7 +1987,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   }
 }
 
-/* The list shares the hand's backdrop. Only the type and cards move. */
+/* The list lies on the pages' plain paper: the stage's sweep fades out under it. */
 .pack-list {
   padding-top: calc(var(--bar-top) + 44px);
   animation: pack-fade-in-still 200ms var(--ease-strong) backwards;
@@ -3421,6 +3407,21 @@ form[data-busy] .letter-pad {
   text-wrap: wrap;
   /* A repository's name is one word: in very large type it breaks before it is cut. */
   overflow-wrap: break-word;
+}
+/* As the card prints them: a small arrow after the name, the date in small capitals. */
+.entry-arrow {
+  margin-left: 0.35em;
+  font-size: 0.8em;
+  color: #5f635e;
+}
+.entry-date {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: 0.6875rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #5f635e;
 }
 .collection-link {
   display: inline-block;
