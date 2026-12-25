@@ -12,7 +12,7 @@ import { LOWERED, LOWERING, RAISED_HAND } from "./raised-hand";
 export const details = {
   pedro: { label: "Sail across the bay", x: 394, y: 520, area: [270, 436, 504, 614] },
   learning: { label: "Raise a hand in class", x: 178, y: 621, area: [108, 528, 304, 704] },
-  github: { label: "Grow the garden", x: 110, y: 562, area: [18, 470, 424, 620] },
+  github: { label: "Brush the flowers", x: 110, y: 562, area: [18, 470, 424, 620] },
   work: { label: "Run the tests on the monitor", x: 363, y: 551, area: [160, 452, 440, 620] },
 } as const;
 
