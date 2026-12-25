@@ -44,7 +44,9 @@
 .bay[data-open="true"] {
   --pull: 1;
   --join: 260ms linear 300ms;
-  cursor: default;
+}
+.bay[data-parting] {
+  --join: 120ms linear;
 }
 .diptych {
   display: flex;
@@ -66,8 +68,8 @@
     -2px 5px 10px rgb(31 46 34 / calc(0.08 * var(--shade))),
     -11px 22px 32px -15px rgb(31 46 34 / calc(0.27 * var(--shade)));
 }
-.bay[data-open="false"] .diptych,
-.bay[data-open="true"] .shore {
+.bay:is([data-open="false"], [data-parting]) .diptych,
+.bay[data-open="true"]:not([data-parting]) .shore {
   --shade: 0;
 }
 .shore {
@@ -100,6 +102,7 @@
 .bay[data-side="left"] .beacon,
 .bay[data-side="right"] .coast {
   transform: translateX(calc(var(--sign) * (var(--distance) + (1 - var(--pull)) * 48px)));
+  z-index: 1;
 }
 .shore::after {
   content: "";
@@ -115,7 +118,7 @@
   left: 0;
 }
 /* Together they fold on one line. */
-.bay[data-open="true"] .beacon::after {
+.bay[data-open="true"]:not([data-parting]) .beacon::after {
   opacity: 0;
   transition: opacity 200ms linear 400ms;
 }
@@ -142,14 +145,15 @@
 }
 /* The string beyond the sheet, drawn as the one on it is (two of the sheet's
    704 units, in --ink), so they meet at any size. It runs to the window's side,
-   and to the other half as the two are pulled together. */
+   and to the other half as the two are pulled together: a little way on under
+   that one, so no end of it shows while the two move fast. */
 .bay[data-side="left"] .coast .thread::after,
 .bay[data-side="right"] .beacon .thread::after {
   content: "";
   position: absolute;
   left: 100%;
   top: 0;
-  width: calc(var(--distance) + (1 - var(--pull)) * 48px);
+  width: calc(var(--distance) + (1 - var(--pull)) * 48px + 64px);
   height: 100%;
   background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 704' preserveAspectRatio='none'%3E%3Cpath d='M0 351h1v2H0z' fill='%235f1262'/%3E%3C/svg%3E")
     0 0 / 100% 100%;

@@ -81,7 +81,8 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
     const speed = distance / Math.max(1, performance.now() - start.time);
     scene.current.style.removeProperty("--pull");
     delete scene.current.dataset.held;
-    if (!cancel && (distance > 0.32 || speed > 0.002)) join();
+    delete scene.current.dataset.parting;
+    if (!cancel && (distance > 0.32 || speed > 0.002)) (whole ? fold : join)();
   }
   return (
     <main className="sunset">
@@ -118,7 +119,7 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
               : "A kite flies above a lighthouse. Its string continues past the left edge of the screen."
         }
         onPointerDown={(e) => {
-          if (whole || e.button !== 0 || !e.isPrimary) return;
+          if (e.button !== 0 || !e.isPrimary) return;
           setNear(true);
           const el = e.currentTarget;
           el.setPointerCapture(e.pointerId);
@@ -128,10 +129,12 @@ export function Sunset({ left, copied }: { left: boolean; copied: boolean }) {
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
-          const dx = (sender ? -1 : 1) * (e.clientX - d.x);
+          // Pulled together by the half that is out of sight, and apart the same way back.
+          const dx = (sender === whole ? 1 : -1) * (e.clientX - d.x);
           d.offset = Math.min(1, Math.max(0, dx / Math.min(innerWidth * 0.5, 300)));
-          if (!matchMedia("(prefers-reduced-motion: reduce)").matches)
-            e.currentTarget.style.setProperty("--pull", String(d.offset));
+          if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          e.currentTarget.style.setProperty("--pull", String(whole ? 1 - d.offset : d.offset));
+          if (whole) e.currentTarget.toggleAttribute("data-parting", d.offset > 0);
         }}
         onPointerUp={() => release()}
         onPointerCancel={() => release(true)}
