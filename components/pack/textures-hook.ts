@@ -72,7 +72,7 @@ export interface CardTextures {
   /** Only fetch it, right behind the open card's. */
   expect: (index: number) => void;
   /** Fetch those nobody has turned to yet, one after the other. */
-  expectRest: () => void;
+  expectRest: () => Promise<void>;
   /** The pictures the pages open on, ready for a press in the top bar. */
   readyPages: () => void;
   /** The On GitHub reverse with the earlier half year; null on every other card. */

@@ -146,7 +146,7 @@ export async function fetchReverse(card: (typeof cards)[number]): Promise<void> 
   if (sparing()) return;
   const own = fetchAhead(reversePicture(card));
   reverseAsked(own);
-  await own;
+  await within(GIVE_UP_MS, own);
 }
 /** For what only a press on a card needs: it never shares the line with a reverse. */
 export async function afterReverses(): Promise<void> {

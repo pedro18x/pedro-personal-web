@@ -48,7 +48,7 @@ import {
 } from "@/lib/pack/gesture";
 import { drawAsStill, entranceZoom } from "@/lib/pack/entrance";
 import { buildStudioEnvironment } from "@/lib/pack/environment";
-import { afterOpenReverse } from "@/lib/pack/first-images";
+import { afterOpenReverse, afterReverses } from "@/lib/pack/first-images";
 import { floatedFor } from "@/lib/pack/preroll";
 import {
   bendOf,
@@ -1438,12 +1438,17 @@ function SceneContent({
     const play = () => {
       if (document.hidden) return rest();
       for (const loop of videos) if (loop !== own) loop.stop();
-      void afterOpenReverse().then(() => {
-        if (!gone && !document.hidden) own?.start(invalidate);
-      });
-      fan.start(() => {
-        if (!own?.live) invalidate();
-      });
+      // The loops are large and only for show: on a slow line they come behind
+      // the five reverses, or a card turned over would wait for them.
+      const go = () => {
+        if (gone || document.hidden) return;
+        own?.start(invalidate);
+        fan.start(() => {
+          if (!own?.live) invalidate();
+        });
+      };
+      if (fan.ready && (!own || own.ready)) go();
+      else void art.expectRest().then(afterReverses).then(go);
       invalidate();
     };
     document.addEventListener("visibilitychange", play);
