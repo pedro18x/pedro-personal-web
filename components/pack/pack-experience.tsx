@@ -57,6 +57,7 @@ import {
 } from "@/lib/pack/state";
 import { useMorphedValue } from "@/components/use-morphing-text";
 import { giveFocus, onKeyboard } from "@/lib/give-focus";
+import { settleHover } from "@/lib/settle-hover";
 import { toTop } from "@/lib/page-top";
 import { afterReverses, requestFirstImages } from "@/lib/pack/first-images";
 import {
@@ -1030,6 +1031,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const id = setTimeout(() => void loadUnfoldedPage().catch(() => {}), 120);
     return () => clearTimeout(id);
   }, [state.phase]);
+  // Not while the pack is on its way in, which it would hold up.
+  const hoverSettled = useRef(false);
+  const calm = state.phase === "sealed" || pageAhead;
+  useEffect(() => {
+    if (calm && !hoverSettled.current) return settleHover(() => (hoverSettled.current = true));
+  }, [calm]);
 
   /* ---------- Presses that swap the bottom row ---------- */
   /** The pressed control as it looks under the pointer (pressed ink, hover), for the copy its row leaves. */
