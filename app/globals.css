@@ -107,7 +107,7 @@
 @layer base {
   html {
     /* A focused link stays below the sticky bar, including on tall screens. */
-    scroll-padding-top: max(6rem, calc(env(safe-area-inset-top) + 4rem));
+    scroll-padding-top: calc(env(safe-area-inset-top) + 4.5rem);
     /* The paper, so overscroll beyond a page shows paper, not white. */
     background: #f7f8f3;
     /* No grey flash over a tapped control on a phone: every control here
