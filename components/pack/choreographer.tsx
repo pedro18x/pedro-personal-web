@@ -189,6 +189,31 @@ function asSeen(
   };
 }
 
+/**
+ * The way back into the hand for a card that is still on its way to the tray.
+ * It takes the tray's own depth and way up, and keeps the bit of its way down
+ * that it had left, fading out: so it passes under the card coming back, as
+ * the others do, and never through it.
+ */
+function fromTheTray(c: Pose, tray: Pose, home: Pose, over: number, share: number) {
+  set(c, atDepth(c, tray.z));
+  const [ease, near] = [gsap.parseEase(EASE.rejoin), gsap.parseEase(EASE.out)];
+  const way = (key: "x" | "y" | "s") => {
+    const [from, to, start] = [c[key], home[key], tray[key]];
+    const path = key === "s" ? ease : asSeen([start, to], [tray.z, home.z], ease, near, share);
+    return {
+      [key]: to,
+      duration: over,
+      ease: (t: number) => {
+        if (t >= 1 || Math.abs(to - from) < 1e-4) return t;
+        const left = (1 - Math.min(1, t / share)) ** 4;
+        return (start + (to - start) * path(t) + (from - start) * left - from) / (to - from);
+      },
+    };
+  };
+  return [way("x"), way("y"), way("s")];
+}
+
 /** A hair to the left on phones, so the kite off the print's edge clears the screen's. */
 export function heldCard(
   vp: Viewport,
@@ -1604,6 +1629,8 @@ export function Choreographer({
         if (fromInspect !== null) scorePutBack(score, landing);
         const pulled = fromInspect !== null && state.via === "gesture" ? rig.pulled : null;
         if (pulled) rig.pulled = null;
+        const steppedOut = fromInspect !== null && !oneCardHand(vp) ? rig.steppedOut : null;
+        rig.steppedOut = null;
         // From card to card, a phone's hand turns as one (lib/pack/fan-turn.ts).
         const parted = from?.phase === "joined" && oneCardHand(vp);
         const turning =
@@ -1657,6 +1684,18 @@ export function Choreographer({
             const ease = releaseEase(Math.abs(way) < 1e-3 ? 0 : (pulled.v * dur) / way);
             timeline.to(c, { ...rest, duration: dur, ease: EASE.out }, 0);
             timeline.to(c, { y, duration: dur, ease }, 0);
+          } else if (i === steppedOut && fromInspect !== null && dur > 0) {
+            const { rx, ry, rz } = target;
+            timeline.to(c, { rx, ry, rz, duration: rejoinFor, ease: rejoin }, 0);
+            const tray = recededPose(vp, i, fromInspect);
+            for (const way of fromTheTray(
+              c,
+              tray,
+              { ...target, z },
+              rejoinFor,
+              landing / rejoinFor,
+            ))
+              timeline.to(c, way, 0);
           } else if (fromInspect !== null && !returning) {
             const { x, y, ...rest } = target;
             const [ease, near] = [gsap.parseEase(rejoin), gsap.parseEase(EASE.out)];
@@ -1714,6 +1753,7 @@ export function Choreographer({
         // In a one-card hand the next card waits out of sight, so it comes in
         // with the side being read already up.
         const step = from?.phase === "inspecting" && !sameCard;
+        if (!sameCard) rig.steppedOut = from?.phase === "inspecting" ? from.index : null;
         if (step && oneCardHand(vp) && rig.opacity[state.index].v < 0.01) {
           rig.flip[state.index].v = target;
           rig.grab[state.index].v = 0;

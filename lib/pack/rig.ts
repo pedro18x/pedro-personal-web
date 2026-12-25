@@ -233,6 +233,8 @@ export interface Rig {
   };
   /** The open card was let go by a finger that pulled it down, still moving at `v` (cm/s, up the scene). */
   pulled: { v: number } | null;
+  /** The card the open one took the place of last: it may still be on its way to the tray. */
+  steppedOut: number | null;
   /** Hover lift per card (world units), desktop hand only. */
   lift: { v: number }[];
   /** 0..1 opacity per card (receded cards sit at .55). */
@@ -333,6 +335,7 @@ export function createRig(count: number): Rig {
       grow: null,
     },
     pulled: null,
+    steppedOut: null,
     lift: Array.from({ length: count }, () => ({ v: 0 })),
     opacity: Array.from({ length: count }, () => ({ v: 1 })),
     cardsInPack: true,
