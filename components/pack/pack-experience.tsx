@@ -221,11 +221,15 @@ const dropFades = (page: HTMLElement | null) =>
  * entry that this one lies under it (packUnder): its Back then returns here,
  * the list where it was left, instead of loading the stage at the page's card.
  */
-/** A sentence that is tied together stands on one line while there is room for it; very large type gets two. */
+/**
+ * A sentence that is tied together stands on one line while there is room for
+ * it; very large type gets two. Plain text where there always is room: Firefox
+ * balances the lines around a block without looking at how wide it is.
+ */
 const tiedLines = (text: string) =>
   tied(whole(text)).map((part, k) =>
     k % 2 ? (
-      <span key={part} className="inline-block max-w-full">
+      <span key={part} className="inline-block max-w-full sm:inline sm:whitespace-nowrap">
         {part}
       </span>
     ) : (
