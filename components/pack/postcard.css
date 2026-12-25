@@ -199,39 +199,43 @@ html:has(.flight-table) {
     min-width: 68px;
   }
 }
+/* Held sideways the sheet stands in the middle and stays there: the buttons
+   that come after the first stroke stand one above the other beside it. */
 @media (max-height: 550px) and (min-width: 580px) {
   .postcard .flight-table {
     display: grid;
-    grid-template-columns: max-content minmax(0, 350px);
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
     grid-template-rows: 1fr;
-    column-gap: 16px;
-    row-gap: 16px;
-    justify-items: center;
+    column-gap: clamp(14px, 3vw, 32px);
   }
   .postcard .flight-print {
     display: contents;
   }
   .postcard .flight-tools {
-    grid-area: 1/2;
+    grid-area: 1/3;
+    justify-self: start;
+    min-width: 0;
+  }
+  .postcard .flight-keys {
+    position: static;
+    text-wrap: balance;
   }
   /* On the sheet, in the sky beside the kite. */
   .postcard .flight-invitation {
     position: static;
-    grid-area: 1/1;
+    grid-area: 1/2;
     place-self: start;
     margin: 22% 0 0 14%;
     transform: none;
   }
   .postcard .flight-paper {
-    grid-area: 1/1;
+    grid-area: 1/2;
     width: min(40vw, (100dvh - 100px) * 1008 / var(--high));
   }
 
   .postcard .flight-actions {
-    flex-wrap: wrap;
-  }
-  .postcard .flight-actions .pack-pill {
-    padding: 0 9px;
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 
