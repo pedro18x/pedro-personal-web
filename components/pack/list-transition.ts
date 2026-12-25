@@ -117,8 +117,10 @@ export function dealList(
   if (back) stage.pause();
 
   const progress = () => Number(clock.currentTime) / duration;
-  // A visitor can start scrolling before the last print has settled.
-  const scrollY = () => (window.scrollY - scroll) * unit;
+  // A visitor can start scrolling before the last print has settled. On the
+  // way back there is nothing to scroll, but Safari on a phone still names
+  // the list's old place for a few frames.
+  const scrollY = () => (leaving ? 0 : (window.scrollY - scroll) * unit);
   const down = () => {
     rig.listFlight = null;
     for (const print of prints) print.style.transform = "";
