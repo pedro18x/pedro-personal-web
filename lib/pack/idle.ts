@@ -21,6 +21,16 @@ export const idle = () =>
     setTimeout(finish, 400);
   });
 
+/** Pixels read or laid at a time: a tenth of a card's back. */
+const STRIP = 150_000;
+/** How many rows of a picture that is. */
+export const stripRows = (width: number, height: number) =>
+  Math.min(height, Math.max(16, Math.floor(STRIP / width)));
+
+/** A picture read out of its file ahead, where the browser can: drawing it then costs next to nothing. */
+export const unpacked = async (img: HTMLImageElement): Promise<HTMLImageElement | ImageBitmap> =>
+  "createImageBitmap" in window ? createImageBitmap(img).catch(() => img) : img;
+
 /** What a run of draws may take of one frame while somebody waits for all of them. */
 const RUN_MS = 12;
 

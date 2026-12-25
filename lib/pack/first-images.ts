@@ -141,9 +141,12 @@ let reverses: Promise<unknown> = Promise.resolve();
 export function reverseAsked(coming: Promise<unknown>): void {
   reverses = Promise.all([reverses, coming]);
 }
-/** The next card's reverse comes right behind the open one's. */
-export function fetchReverse(card: (typeof cards)[number]): void {
-  if (!sparing()) reverseAsked(fetchAhead(reversePicture(card)));
+/** The next card's reverse comes right behind the open one's. Resolves once it is here. */
+export async function fetchReverse(card: (typeof cards)[number]): Promise<void> {
+  if (sparing()) return;
+  const own = fetchAhead(reversePicture(card));
+  reverseAsked(own);
+  await own;
 }
 /** For what only a press on a card needs: it never shares the line with a reverse. */
 export async function afterReverses(): Promise<void> {

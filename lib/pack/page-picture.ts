@@ -1,3 +1,4 @@
+import { idle, stripRows, unpacked } from "./idle";
 import type { DetailRoute } from "./routes";
 
 /**
@@ -177,17 +178,18 @@ const CARD_LIGHT = 1.64;
  * The print as it looks on the lit card, for a copy drawn outside the scene:
  * the same light and the same tone curve (three's NeutralToneMapping), so the
  * inks do not change where one hands over to the other. Fitted to the card's
- * own pixels.
+ * own pixels. It is made a strip a frame, in the background.
  */
-export function inksUnderLight(scene: HTMLImageElement): HTMLCanvasElement {
+export async function inksUnderLight(scene: HTMLImageElement): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.min(945, scene.naturalWidth);
   canvas.height = Math.round((canvas.width * scene.naturalHeight) / scene.naturalWidth);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return canvas;
-  ctx.drawImage(scene, 0, 0, canvas.width, canvas.height);
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const px = image.data;
+  const whole = await unpacked(scene);
+  await idle();
+  ctx.drawImage(whole, 0, 0, canvas.width, canvas.height);
+  if (whole !== scene) (whole as ImageBitmap).close();
   const lit = Float32Array.from({ length: 256 }, (_, i) => {
     const v = i / 255;
     return CARD_LIGHT * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -199,28 +201,37 @@ export function inksUnderLight(scene: HTMLImageElement): HTMLCanvasElement {
   });
   const knee = 0.76;
   const d = 1 - knee;
-  for (let i = 0; i < px.length; i += 4) {
-    let r = lit[px[i]];
-    let g = lit[px[i + 1]];
-    let b = lit[px[i + 2]];
-    const low = Math.min(r, g, b);
-    const offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
-    r -= offset;
-    g -= offset;
-    b -= offset;
-    const peak = Math.max(r, g, b);
-    if (peak >= knee) {
-      const top = 1 - (d * d) / (peak + d - knee);
-      const k = top / peak;
-      const white = 1 - 1 / (0.15 * (peak - top) + 1);
-      r = r * k * (1 - white) + top * white;
-      g = g * k * (1 - white) + top * white;
-      b = b * k * (1 - white) + top * white;
+  const light = (px: Uint8ClampedArray) => {
+    for (let i = 0; i < px.length; i += 4) {
+      let r = lit[px[i]];
+      let g = lit[px[i + 1]];
+      let b = lit[px[i + 2]];
+      const low = Math.min(r, g, b);
+      const offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
+      r -= offset;
+      g -= offset;
+      b -= offset;
+      const peak = Math.max(r, g, b);
+      if (peak >= knee) {
+        const top = 1 - (d * d) / (peak + d - knee);
+        const k = top / peak;
+        const white = 1 - 1 / (0.15 * (peak - top) + 1);
+        r = r * k * (1 - white) + top * white;
+        g = g * k * (1 - white) + top * white;
+        b = b * k * (1 - white) + top * white;
+      }
+      px[i] = shown[(r * steps) | 0];
+      px[i + 1] = shown[(g * steps) | 0];
+      px[i + 2] = shown[(b * steps) | 0];
     }
-    px[i] = shown[(r * steps) | 0];
-    px[i + 1] = shown[(g * steps) | 0];
-    px[i + 2] = shown[(b * steps) | 0];
+  };
+  const { width, height } = canvas;
+  const tall = stripRows(width, height);
+  for (let top = 0; top < height; top += tall) {
+    await idle();
+    const strip = ctx.getImageData(0, top, width, Math.min(tall, height - top));
+    light(strip.data);
+    ctx.putImageData(strip, 0, top);
   }
-  ctx.putImageData(image, 0, 0);
   return canvas;
 }

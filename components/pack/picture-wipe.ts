@@ -17,7 +17,20 @@ const SLANT = -0.23;
 const orders = new Map<number, Uint8ClampedArray>();
 
 /** When each px changes, 0 to 255, from strokes laid over each other at random. */
-function strokeOrder(wide: number) {
+function strokeOrder(wide: number): Uint8ClampedArray | null {
+  const drawing = drawOrder(wide);
+  let step = drawing.next();
+  while (!step.done) step = drawing.next();
+  return step.value;
+}
+
+/** The same with time to spare: a few layers a frame. */
+async function readyOrder(wide: number) {
+  const drawing = drawOrder(wide);
+  while (!drawing.next().done) await idle();
+}
+
+function* drawOrder(wide: number): Generator<void, Uint8ClampedArray | null> {
   const drawn = orders.get(wide);
   if (drawn) return drawn;
   const ctx = sheet(wide);
@@ -40,6 +53,10 @@ function strokeOrder(wide: number) {
       ctx.lineTo(x + length, y + length * SLANT);
     }
     ctx.stroke();
+    if (i % 7 < 6) continue;
+    // Read, so that they are drawn now and not all together at the end.
+    ctx.getImageData(0, 0, 1, 1);
+    yield;
   }
   const { data } = ctx.getImageData(0, 0, wide, ctx.canvas.height);
   const at = new Uint8ClampedArray(data.length / 4);
@@ -71,7 +88,7 @@ const wideOn = (picture: HTMLImageElement) =>
 /** Draws the strokes for a picture that may be drawn over next, once there is time. */
 export async function readyWipe(picture: HTMLImageElement) {
   await idle();
-  if (picture.isConnected) strokeOrder(wideOn(picture));
+  if (picture.isConnected) await readyOrder(wideOn(picture));
 }
 
 export interface Wipe {
@@ -177,7 +194,7 @@ function barePaper(header: HTMLImageElement) {
 /** Reads a header's picture for `scratchOff` ahead of the press that needs it. */
 export async function readyScratch(header: HTMLImageElement) {
   await idle();
-  strokeOrder(WIDE);
+  await readyOrder(WIDE);
   await idle();
   barePaper(header);
 }

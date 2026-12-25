@@ -2213,12 +2213,18 @@ function SceneContent({
     }
     return () => window.clearTimeout(likely.current);
   }, [state, prepare, textures.cards]);
-  // The pages in the top bar are a press away from here.
+  // The pages in the top bar are a press away from here, and so is every
+  // card: on a slow line one turned over had half a reverse for a second.
   const resting = state.phase === "hand";
   useEffect(() => {
-    if (!resting || !textures.cards) return;
-    const id = window.setTimeout(textures.cards.readyPages, 700);
-    return () => window.clearTimeout(id);
+    const ready = textures.cards;
+    if (!resting || !ready) return;
+    const pages = window.setTimeout(ready.readyPages, 700);
+    const reverses = window.setTimeout(ready.expectRest, 1600);
+    return () => {
+      window.clearTimeout(pages);
+      window.clearTimeout(reverses);
+    };
   }, [resting, textures.cards]);
   /** The first card is up by itself, just out of the pack (HAND.first). */
   const showsFirst = useRef(false);

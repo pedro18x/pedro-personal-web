@@ -4,7 +4,8 @@ import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { loadFonts } from "@/lib/pack/fonts";
-import { idle, rests } from "@/lib/pack/idle";
+import { idle, rests, unpacked } from "@/lib/pack/idle";
+import { layInStrips } from "@/lib/pack/strips";
 import { refreshPeriod } from "@/lib/pack/refresh";
 import { artSrc, cards } from "@/lib/cards";
 import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
@@ -70,6 +71,8 @@ export interface CardTextures {
   illustrate: (index: number, open?: boolean) => void;
   /** Only fetch it, right behind the open card's. */
   expect: (index: number) => void;
+  /** Fetch those nobody has turned to yet, one after the other. */
+  expectRest: () => void;
   /** The pictures the pages open on, ready for a press in the top bar. */
   readyPages: () => void;
   /** The On GitHub reverse with the earlier half year; null on every other card. */
@@ -153,6 +156,8 @@ export function usePackTextures(
     }, FINE_AFTER_MS);
     return () => clearTimeout(settled);
   }, [joined]);
+  // Let go a frame early, a picture went up to the graphics card once more.
+  useEffect(() => () => landscape?.forEach((tile) => tile.dispose()), [landscape]);
   useEffect(() => {
     mayDraw.current = cardsMayDraw;
     if (cardsMayDraw) resume.current?.();
@@ -244,7 +249,8 @@ export function usePackTextures(
           picture(`${name}.webp`),
           picture(`${name}-wind.webp`),
         ]);
-        if (!alive || !sea || tall !== wantedPortrait) return;
+        const wanted = () => alive && tall === wantedPortrait;
+        if (!sea || !wanted() || !(await layCoast(sea, wanted))) return;
         // Where its wind blows (lib/pack/coast-wind.ts). Without it the picture stands still.
         coastUniforms.uCoastMap.value?.dispose();
         coastUniforms.uCoastMap.value = null;
@@ -255,25 +261,35 @@ export function usePackTextures(
           map.needsUpdate = true;
           coastUniforms.uCoastMap.value = map;
         }
-        layCoast(sea);
         finer.name = "";
         refine.current?.();
       };
-      const layCoast = (print: HTMLImageElement) => {
+      const layCoast = async (print: HTMLImageElement, wanted: () => boolean) => {
         const sheet = new THREE.Texture(print);
         sheet.colorSpace = THREE.SRGBColorSpace;
         sheet.anisotropy = Math.min(4, aniso);
         sheet.repeat.x = 1 / cards.length;
-        coast?.forEach((tile) => tile.dispose());
-        coast = cards.map((_, i) => {
+        const tiles = cards.map((_, i) => {
           const tile = i ? sheet.clone() : sheet;
           tile.offset.x = i / cards.length;
           tile.needsUpdate = true;
           return tile;
         });
+        // Room for all of it first, then the picture itself.
+        sheet.source.dataReady = false;
         gl.initTexture(sheet);
-        setLandscape(coast);
-        invalidate();
+        const whole = await unpacked(print);
+        const laid = await layInStrips(gl, sheet, whole, wanted);
+        sheet.source.dataReady = true;
+        if (whole !== print) (whole as ImageBitmap).close();
+        if (!laid) sheet.dispose();
+        else {
+          // The one before is let go once no card shows it (above).
+          coast = tiles;
+          setLandscape(tiles);
+          invalidate();
+        }
+        return laid;
       };
       // In the opening the picture is up for a second and moving. Joined, it
       // stays to be looked at: the same print again with nearly twice the grain.
@@ -298,7 +314,7 @@ export function usePackTextures(
         void finer.print.then((print) => {
           if (!alive || !print || finer.name !== name || finer.laid) return;
           finer.laid = true;
-          layCoast(print);
+          void layCoast(print, () => alive && finer.name === name);
         });
       };
       void loadCoast();
@@ -370,8 +386,11 @@ export function usePackTextures(
         return made(wrap(face));
       };
       const requested = new Set<number>();
-      const expect = (index: number) => {
-        if (cards[index] && !requested.has(index)) fetchReverse(cards[index]);
+      const expect = async (index: number) => {
+        if (cards[index] && !requested.has(index)) await fetchReverse(cards[index]);
+      };
+      const expectRest = async () => {
+        for (let i = 0; alive && i < cards.length; i++) await expect(i);
       };
       // A card's print turns into its page's header picture (page-picture).
       const opened = new Set<DetailRoute>();
@@ -416,10 +435,14 @@ export function usePackTextures(
           }
           for (const t of [backs[index], backsEarlier[index]]) {
             if (!t) continue;
-            drawBackScene(t.image, card, fonts, img);
+            const top = drawBackScene(t.image, card, fonts, img);
+            // Up already, it is there at once; in the hand or on its way there
+            // nobody sees its reverse, and nothing is held up.
+            if (inHand.current.card === index) {
+              t.needsUpdate = true;
+              gl.initTexture(t);
+            } else if (!(await layInStrips(gl, t, t.image, () => alive, top))) return null;
             t.userData.hasScene = true;
-            t.needsUpdate = true;
-            gl.initTexture(t);
           }
           invalidate();
           return img;
@@ -430,7 +453,8 @@ export function usePackTextures(
         const lit = laid.then(async (img) => {
           if (!img || (!card.detailRoute && card.id !== "interests")) return;
           await idle();
-          if (alive) backs[index].userData.print = inksUnderLight(img);
+          const print = await inksUnderLight(img);
+          if (alive) backs[index].userData.print = print;
         });
         return { laid, lit };
       };
@@ -525,6 +549,7 @@ export function usePackTextures(
         backsEarlier,
         illustrate,
         expect,
+        expectRest,
         readyPages,
         blanks,
         kite,
@@ -567,7 +592,6 @@ export function usePackTextures(
       resume.current?.();
       refine.current = null;
       stopWatching?.();
-      coast?.forEach((tile) => tile.dispose());
       kite?.dispose();
       if (depth) clearArtDepth(depth);
       if (pouchMade) Object.values(pouchMade).forEach((t) => t.dispose());
