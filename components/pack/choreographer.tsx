@@ -23,6 +23,7 @@ import {
   worldPerPx,
   zoomPose,
   pose,
+  fallUnseen,
   type Pose,
   type Viewport,
 } from "@/lib/pack/layout";
@@ -576,6 +577,8 @@ export function Choreographer({
       }
       trip.title.v = trip.to = 0;
     }
+    // Its paper was let go as it fell below the page (the unfold).
+    if (state.phase !== "unfolded" && rig.fallen.v > 0) rig.opacity[trip.index].v = 1;
     // Called back while it was still dropping, it comes up from there.
     if (state.phase !== "unfolded" && !below && rig.fallen.v > 0) {
       const { over } = PAGE_TRIP.held.rise;
@@ -2085,6 +2088,11 @@ export function Choreographer({
               const { at, over } = PAGE_TRIP.held.drop;
               const v = target.y - droppedPose(target).y;
               timeline.to(rig.fallen, { v, duration: d(over), ease: "power1.in" }, d(at));
+              // Its drawing has left at the foot by the time its top edge comes
+              // in. The rest is blank paper on paper: it is let go there, or
+              // that edge would run down the page as a line.
+              const seen = d(at) + d(over) * Math.sqrt(Math.max(0, fallUnseen(target)) / v);
+              timeline.to(rig.opacity[i], { v: 0, duration: 0.05, ease: "none" }, seen - 0.03);
             }
             timeline.to(
               c,

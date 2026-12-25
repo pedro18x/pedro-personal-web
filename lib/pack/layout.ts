@@ -679,6 +679,10 @@ export function droppedPose(from: Pose): Pose {
   return { ...from, y: (-worldHeight() / 2) * depth - CARD.height * from.s * 0.62 };
 }
 
+/** How far a card can fall before its top edge comes into the window (world units). */
+export const fallUnseen = ({ y, z, s }: Pose): number =>
+  y + (CARD.height * s) / 2 - (worldHeight() / 2) * ((CAMERA.distance - z) / CAMERA.distance);
+
 /** Half the inspection controls' row width (four pills), in CSS px. */
 const CONTROLS_HALF_PX = 180;
 

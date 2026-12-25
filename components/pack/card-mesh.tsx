@@ -437,7 +437,7 @@ export function CardMesh({
         .replace("void main() {", "uniform vec2 uPicture;\nuniform vec3 uTitle;\nvoid main() {")
         .replace(
           "#include <alphatest_fragment>",
-          "if ( vMapUv.y < uPicture.y ) diffuseColor.a = uPicture.x;\nif ( vMapUv.y > uTitle.y && vMapUv.y < uTitle.z ) diffuseColor.a = max( diffuseColor.a, uTitle.x );\n#include <alphatest_fragment>",
+          "if ( vMapUv.y < uPicture.y ) diffuseColor.a = uPicture.x;\nif ( vMapUv.y > uTitle.y && vMapUv.y < uTitle.z ) diffuseColor.a = max( diffuseColor.a, uTitle.x );\nif ( diffuseColor.a < 0.002 ) discard;\n#include <alphatest_fragment>",
         );
     };
     m.customProgramCacheKey = () => "card-face-sharp-picture";
@@ -671,6 +671,13 @@ export function CardMesh({
       const foot = 1 - (line.y + line.size * 0.3) / 704;
       titleVeil.value.set(o, foot, foot + (line.size * 1.3) / 704);
     } else titleVeil.value.x = 0;
+    // As a card is let go under it, the clean paper is laid first and keeps its
+    // place: the words below would show through the two as they fade.
+    const first = o < 0.999 && a > 0.999;
+    if (vm && veilMat.depthWrite !== first) {
+      veilMat.depthWrite = first;
+      vm.renderOrder = first ? -1 : 1;
+    }
     const shown = under || Math.max(a, away, titleVeil.value.x) > 0.001;
     if (vm && (vm.visible !== shown || veilMat.opacity !== a * o)) {
       vm.visible = shown;
