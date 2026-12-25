@@ -383,22 +383,26 @@ export function CardMesh({
   useEffect(() => () => Object.values(mats).forEach((m) => m?.dispose()), [mats]);
   // The art changes hands from its poster to its loop, and a material that
   // samples a video is another program (it decodes the frame's colours
-  // itself). One hidden twin holds that program from the first background
-  // link on, so the first loop to start finds it ready.
-  const loopTwin = useMemo(() => {
+  // itself); the strip, read by coordinates of its own (uv1), one more. Two
+  // hidden twins hold them from the first background link on, so the first
+  // loop to start finds its own ready.
+  const loopTwins = useMemo(() => {
     if (index !== 0) return null;
-    const loop = new THREE.VideoFrameTexture();
-    loop.colorSpace = THREE.SRGBColorSpace;
-    const twin = Object.assign(mats.art.clone(), { map: loop });
-    finishArt(twin, index, view);
-    return twin;
+    return [0, 1].map((channel) => {
+      const loop = Object.assign(new THREE.VideoFrameTexture(), { channel });
+      loop.colorSpace = THREE.SRGBColorSpace;
+      const twin = Object.assign(mats.art.clone(), { map: loop });
+      finishArt(twin, index, view);
+      return twin;
+    });
   }, [mats, index, view]);
   useEffect(
-    () => () => {
-      loopTwin?.map?.dispose();
-      loopTwin?.dispose();
-    },
-    [loopTwin],
+    () => () =>
+      loopTwins?.forEach((twin) => {
+        twin.map!.dispose();
+        twin.dispose();
+      }),
+    [loopTwins],
   );
   // The kite is made when its sail has loaded, seconds in: its two programs
   // are held from the first link on the same way.
@@ -709,10 +713,17 @@ export function CardMesh({
             receiveShadow
             raycast={quiet}
           />
-          {loopTwin && <mesh geometry={flat} material={loopTwin} visible={false} raycast={quiet} />}
-          {kiteTwins?.map((m, k) => (
-            <mesh key={k} geometry={flat} material={m} visible={false} raycast={quiet} />
-          ))}
+          {[loopTwins, kiteTwins].map((twins, set) =>
+            twins?.map((m, k) => (
+              <mesh
+                key={`${set}${k}`}
+                geometry={flat}
+                material={m}
+                visible={false}
+                raycast={quiet}
+              />
+            )),
+          )}
           {mats.foil && (
             <mesh
               geometry={body.front}
