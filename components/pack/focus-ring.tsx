@@ -5,7 +5,7 @@ import { CARD } from "@/lib/pack/tunables";
 let shared: THREE.ShaderMaterial | undefined;
 
 /** With the system's own colours the ring takes theirs, like every other one. */
-function ringColor() {
+export function ringColor() {
   const root = document.documentElement;
   if (!matchMedia("(forced-colors: active)").matches)
     return getComputedStyle(root).getPropertyValue("--ring").trim();

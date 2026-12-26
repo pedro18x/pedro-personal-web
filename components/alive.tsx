@@ -22,7 +22,18 @@ export function Alive() {
   useAtOnce(() => {
     wake(document.querySelector(".pack-page") ? "1" : "2");
     document.getElementById("plain-list")?.remove();
-    return dropSecondPress();
+    // The finger went on to scroll: links stop looking pressed (globals.css).
+    const { dataset } = document.documentElement;
+    const scrolls = () => (dataset.scrolled = "");
+    const presses = () => delete dataset.scrolled;
+    addEventListener("pointercancel", scrolls, { capture: true });
+    addEventListener("pointerdown", presses, { capture: true });
+    const drop = dropSecondPress();
+    return () => {
+      removeEventListener("pointercancel", scrolls, { capture: true });
+      removeEventListener("pointerdown", presses, { capture: true });
+      drop();
+    };
   }, []);
   return null;
 }

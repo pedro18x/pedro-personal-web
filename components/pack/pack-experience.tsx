@@ -26,6 +26,7 @@ import {
   useReducer,
   useRef,
   useState,
+  type FocusEvent as ReactFocusEvent,
 } from "react";
 import { flushSync } from "react-dom";
 import { cards, pack, rarityLabel, reverseText } from "@/lib/cards";
@@ -51,6 +52,7 @@ import {
 import {
   indexForRoute,
   initialPackState,
+  stageUnder,
   packReducer,
   pickSide,
   type EventVia,
@@ -88,7 +90,7 @@ import { DetailButton } from "./detail-button";
 import { settleLines, tied, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { holdPicture } from "./page-stain";
-import { addressedCard, stageEntry, useStageHistory, type Step } from "./stage-history";
+import { addressedCard, oneStage, stageEntry, useStageHistory, type Step } from "./stage-history";
 import { SceneBoundary } from "./scene-boundary";
 import { readKiteLink, type KiteRow } from "./kite-link";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
@@ -238,13 +240,14 @@ const tiedLines = (text: string) =>
   );
 
 const UNDER = "pack-under";
-function leaveUnder(e: React.MouseEvent) {
+/** `from`: what the page's Back returns to, the sealed pack or the cards. */
+function leaveUnder(e: React.MouseEvent, from: "pack" | "cards" = "cards") {
   // A new tab or window has nothing under it.
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   noteList(null);
   playAcross("expand");
   try {
-    sessionStorage.setItem(UNDER, "1");
+    sessionStorage.setItem(UNDER, from);
   } catch {}
 }
 /**
@@ -262,9 +265,11 @@ function noteList(link?: string | null) {
 }
 function takeUnder() {
   try {
-    if (!sessionStorage.getItem(UNDER)) return;
+    const from = sessionStorage.getItem(UNDER);
+    if (!from) return;
     sessionStorage.removeItem(UNDER);
-    window.history.replaceState({ ...window.history.state, packUnder: true }, "");
+    const packOver = from === "pack" ? initialPackState : undefined;
+    window.history.replaceState({ ...window.history.state, packUnder: true, packOver }, "");
   } catch {
     return;
   }
@@ -372,6 +377,8 @@ const STILL_FADES_MS = 90;
 const REST = { duration: 280, easing: "cubic-bezier(0.2, 0.7, 0.4, 1)" };
 /** This far into the loading picture's move the line under the pack no longer waits for the scene. */
 const LATE_SCENE_MS = 1200;
+/** And this far in, the settled pack's own picture is asked for: the move rests at 8 s. */
+const REST_ASKED_MS = 6000;
 
 interface PackExperienceProps {
   /** Render already unfolded into this route (direct load of /work or /contact). */
@@ -436,6 +443,14 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const flipButton = useRef<HTMLButtonElement>(null);
   /** The keyboard is on a card of the hand: the scene lifts it. */
   const [keyFocused, setKeyFocused] = useState(false);
+  /** The printed button or row of the open card that the keyboard is on: the scene rings it. */
+  const [printFocused, setPrintFocused] = useState<string | null>(null);
+  const printed = (name: string) => ({
+    "data-printed": "",
+    onFocus: (e: ReactFocusEvent<HTMLElement>) =>
+      setPrintFocused(e.currentTarget.matches(":focus-visible") ? name : null),
+    onBlur: () => setPrintFocused(null),
+  });
   const listHeading = useRef<HTMLHeadingElement>(null);
   const listButton = useRef<HTMLButtonElement>(null);
   /** Into the picture the five cards make, and back out of it. */
@@ -611,7 +626,18 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       takeUnder();
       // Opened from the list, it goes back to that by a page load of its own.
       if (window.history.state?.packUnder) return;
-      const stopFetching = fetchCardsAhead(mountStage);
+      // Loaded again, a page still leads back to what it was opened from.
+      const under: PackState | undefined = window.history.state?.packOver;
+      if (under) {
+        const opened = under.phase === "loading" && readSessionOpened();
+        dispatch({ type: "UNDER", over: opened ? { phase: "hand", focus: 2 } : under });
+      }
+      const stopFetching = fetchCardsAhead(
+        mountStage,
+        undefined,
+        undefined,
+        under ? undefined : indexForRoute(initialRoute) + 1,
+      );
       // A hand on its way to Back wants them now.
       const page = stage.current;
       const reach = (e: Event) => {
@@ -703,13 +729,20 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     // arriving (the focus pull, which itself waits for the image): the live
     // frame is the still's pixels sharp and opaque, never a soft or faded
     // one. Never longer than 6 s, should the image never come.
+    // Pressed just now, the still gives in the hand first (globals.css). That is
+    // waited out once: somebody who goes on pressing is not kept waiting for it.
+    let gave = false;
+    const giving = () => {
+      const give = gave ? undefined : posterMoving("pack-give-1", "pack-give-2");
+      gave ||= !!give;
+      return give;
+    };
     const focus = arrivePlanRef.current ? posterAnimation("pack-focus") : null;
     if (focus && focus.playState !== "finished") {
       let sent = false;
       const send = () => {
         if (sent) return;
-        // Pressed just now, it gives in the hand first (globals.css).
-        const give = posterMoving("pack-give-1", "pack-give-2");
+        const give = giving();
         if (give) {
           give.finished.then(send, send);
           return;
@@ -727,7 +760,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // After a slow load the still is on its way round to the settled pack
       // for a second (slowLoad): the live one takes over when it is there. So
       // it does when the still was pressed just now and gives in the hand.
-      const round = posterMoving("pack-wait-in", "pack-give-1", "pack-give-2");
+      const round = posterMoving("pack-wait-in") ?? giving();
       if (round) {
         round.finished.then(enter, enter);
         return;
@@ -831,6 +864,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** The site's own way out of a page is under way in the browser's history. */
   const refolding = useRef(false);
   const unfoldedRoute = screen.phase === "unfolded" ? screen.route : null;
+  const opened = useRef(screen);
+  opened.current = screen;
 
   // A page come back to scrolled there itself (packY). A refresh of it, or a
   // visit elsewhere and back, is the browser's to put where it was.
@@ -851,6 +886,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     };
   }, []);
 
+  useLayoutEffect(oneStage, []);
+  /**
+   * On a page that was loaded by itself there may be nothing to go back to yet,
+   * not even a still. A page load of its own has that at once.
+   */
+  const undrawn = () => !!initialRoute && !cardsDrawn.current;
+
   // State → URL.
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -862,15 +904,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         // leads to that page, where it was left (packY; the page scrolls there
         // itself). The page's own Back goes past both (pagesDeep).
         if (pageLeftAt.current === null) return;
-        const { packPage, packUnder } = window.history.state ?? {};
+        const { packPage, packUnder, packOver } = window.history.state ?? {};
         const packDepth = pagesDeep() + 1;
         window.history.scrollRestoration = "manual";
         window.history.replaceState({ ...window.history.state, packY: pageLeftAt.current }, "");
-        window.history.pushState({ packPage, packUnder, packDepth }, "", unfoldedRoute);
+        window.history.pushState({ packPage, packUnder, packOver, packDepth }, "", unfoldedRoute);
         pageLeftAt.current = null;
         window.history.scrollRestoration = "auto";
       } else {
-        window.history.pushState({ packPage: true }, "", unfoldedRoute);
+        const packOver = stageUnder(opened.current);
+        window.history.pushState({ packPage: true, packOver }, "", unfoldedRoute);
       }
     } else if (isDetailRoute(window.location.pathname)) {
       // Forward restores this marker too, so refolding always reveals the
@@ -890,6 +933,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   // URL → state (browser Back/Forward). The router hears of a swipe first, so
   // one is left to onPop, which knows the browser has shown the move already.
   useEffect(() => {
+    if (screen.phase === "unfolded" && !isDetailRoute(pathname) && undrawn()) return;
     if ((swiped() || readAgain(pathname) > 80) && webgl === "yes") return;
     if (isDetailRoute(pathname)) {
       if (!(screen.phase === "unfolded" && screen.route === pathname))
@@ -1272,6 +1316,11 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       } else steps.current.follow?.(land);
     };
     const onPop = () => {
+      if (screen.phase === "unfolded" && !isDetailRoute(window.location.pathname) && undrawn()) {
+        document.documentElement.dataset.leaving = "1";
+        window.location.reload();
+        return;
+      }
       if (steps.current.wasOurs?.()) {
         // A drawing opened again by a refresh went after its list did: the
         // list's own entry comes up under it, and is unmarked as leaveList does.
@@ -1403,7 +1452,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** Where the last press was, on the screen, and whether a mouse made it (see restMouse). */
   const lastPress = useRef({ mouse: false, x: 0, y: 0 });
   useLayoutEffect(() => {
-    if (wasKeyed()) {
+    // (Or with a key pressed on the still, before this was here.)
+    if (wasKeyed() || document.documentElement.dataset.keyed) {
       lastInput.current = "keyboard";
       onKeyboard();
     }
@@ -1731,7 +1781,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
    */
   const visit = (e: React.MouseEvent<HTMLAnchorElement>, route: DetailRoute) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    if (state.phase === "loading" || state.phase === "fallback" || listOpen) return leaveUnder(e);
+    if (state.phase === "loading" || state.phase === "fallback" || listOpen) {
+      const sealed = state.phase === "loading" && !listOpen && !readSessionOpened();
+      return leaveUnder(e, sealed ? "pack" : "cards");
+    }
     e.preventDefault();
     if (screen.phase === "unfolded") return;
     cardPress.current = { t: e.timeStamp, x: e.clientX, y: e.clientY };
@@ -1773,9 +1826,16 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         return;
       }
       const via = keyed();
-      if (cardsDrawn.current || sheetUp.current || !initialRoute) {
+      if (cardsDrawn.current || !initialRoute) {
         e?.preventDefault();
         return dispatch({ type: "REFOLD", via });
+      }
+      // Loaded again: back to the entry it was opened from, which loads itself (undrawn).
+      if (window.history.state?.packPage) {
+        e?.preventDefault();
+        document.documentElement.dataset.leaving = "1";
+        window.history.go(-pagesDeep());
+        return;
       }
       // A page opened directly, and the cards behind it are not drawn yet: Back is
       // the plain link it is, to the card's own address. The card's picture
@@ -2509,6 +2569,22 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     const decoded = () => {
       img?.decode().then(turn, turn);
     };
+    // Asked for while the first one still moves, on a line slow enough to need it.
+    let ask = 0;
+    const askLater = () => {
+      if (cancelled) return;
+      const left = REST_ASKED_MS - Number(run.currentTime ?? 0);
+      ask = window.setTimeout(
+        () => {
+          const still = restStill.current;
+          if (!still || phaseNow.current !== "loading") return;
+          still.fetchPriority = "high";
+          still.loading = "eager";
+        },
+        Math.max(0, left),
+      );
+    };
+    run.ready.then(askLater, () => {});
     const whenRestShows = () => {
       if (cancelled) return;
       img = restStill.current;
@@ -2516,8 +2592,6 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       else if (img.complete && img.naturalWidth > 0) decoded();
       else {
         img.addEventListener("load", decoded, { once: true });
-        // The resting print is normally hidden. Request it only if the
-        // entrance has actually outlasted the opening shot.
         img.loading = "eager";
       }
     };
@@ -2526,6 +2600,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     run.finished.then(whenRestShows, () => {});
     return () => {
       cancelled = true;
+      window.clearTimeout(ask);
       img?.removeEventListener("load", decoded);
     };
   }, [arrivePlan, state.phase]);
@@ -2808,6 +2883,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 tooltipRef={tooltip}
                 onHover={onHover}
                 keyFocused={keyFocused}
+                printFocused={printFocused}
                 willArrive={arrivePlan}
                 onBeat={onBeat}
                 onResealed={onResealed}
@@ -3146,12 +3222,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             <div className="pack-inspect-context">
               {/* The card's action is printed on its reverse, and the print is a
                   link (see the scene). This copy is for keyboards and screen
-                  readers, shown when focused, so the action is never on
-                  screen twice. */}
+                  readers, and stays unseen: the scene draws the focus ring
+                  round the print itself. */}
               {!landscape && action?.kind === "unfold" && (
                 <button
                   type="button"
-                  className="pack-inspect-action pack-pill pack-pill-primary sr-only focus-visible:not-sr-only"
+                  className="pack-inspect-action sr-only"
+                  {...printed("action")}
                   onClick={() => dispatch({ type: "UNFOLD", route: action.route, via: keyed() })}
                 >
                   {action.label}
@@ -3160,7 +3237,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
               )}
               {!landscape && action?.kind === "external" && (
                 <a
-                  className="pack-inspect-action pack-pill pack-pill-primary plain sr-only focus-visible:not-sr-only"
+                  className="pack-inspect-action plain sr-only"
+                  {...printed("action")}
                   href={action.href}
                   target="_blank"
                   rel="noopener noreferrer"
@@ -3175,7 +3253,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
                 rowActions.map((row) => (
                   <a
                     key={row.href}
-                    className="pack-inspect-action pack-pill plain sr-only focus-visible:not-sr-only"
+                    className="pack-inspect-action plain sr-only"
+                    {...printed(row.href!)}
                     href={row.href}
                     target="_blank"
                     rel="noopener noreferrer"

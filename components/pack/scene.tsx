@@ -90,6 +90,7 @@ import {
   calendarCellCentre,
   calendarLayouts,
   rowLinkAt,
+  rowLinks,
 } from "@/lib/pack/textures";
 import {
   CAMERA,
@@ -177,6 +178,8 @@ export interface SceneProps {
   onHover?: (index: number | null) => void;
   /** The keyboard's focus is on the hand's current card. */
   keyFocused?: boolean;
+  /** What is printed on the open card that the keyboard's focus is on: its button, or a row's address. */
+  printFocused?: string | null;
   /** Whether the opening scene will play once the scene is ready (decided before the first frame). */
   willArrive: boolean;
   /** A beat of the opening scene began (the HTML layer shows the affordance on "invite"). */
@@ -1147,6 +1150,7 @@ function SceneContent({
   tooltipRef,
   onHover,
   keyFocused,
+  printFocused = null,
   willArrive,
   onBeat,
   onResealed,
@@ -1662,10 +1666,9 @@ function SceneContent({
   /** The linked row of the reverse under the pointer; a finger gets more slack. */
   const rowUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
     if (!reads(i) || !e.uv) return null;
-    const slack = e.pointerType === "touch" ? 0.02 : 0.012;
-    return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, slack);
+    return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, e.pointerType === "touch");
   };
-  const answer = usePrintedAnswer(
+  const { answer, focus: ringPrint } = usePrintedAnswer(
     useCallback(
       (i) => [textures.cards?.backs[i] ?? null, textures.cards?.backsEarlier[i] ?? null],
       [textures.cards],
@@ -2580,6 +2583,15 @@ function SceneContent({
   );
   // A card that turns or leaves takes no answer with it.
   useEffect(() => answer(0, null), [state, answer]);
+  // The keyboard's ring goes round the print itself, and off it as the card turns.
+  useEffect(() => {
+    const id = state.phase === "inspecting" && state.side === "back" ? cards[state.index].id : null;
+    const on =
+      id && printFocused === "action"
+        ? actionPlates.get(id)
+        : id && rowLinks.get(id)?.find((row) => row.href === printFocused);
+    ringPrint(state.phase === "inspecting" ? state.index : 0, on || null);
+  }, [state, printFocused, ringPrint]);
   useLayoutEffect(() => {
     // The pickup timeline already owns lift now. Stop only our previews.
     peekTweens.current.forEach((tween) => tween.kill());

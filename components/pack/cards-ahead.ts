@@ -1,6 +1,6 @@
 import { useRouter } from "next/navigation";
 import { useEffect, type MouseEvent } from "react";
-import { placeFront, readSessionOpened } from "@/lib/pack/dealt";
+import { linkedPicture, placeFront, readSessionOpened } from "@/lib/pack/dealt";
 import { requestCards, requestFirstImages } from "@/lib/pack/first-images";
 import { packPose, worldPerPx } from "@/lib/pack/layout";
 import { playHit, unlockSound } from "@/lib/pack/sound";
@@ -52,11 +52,15 @@ const MOVES = ["pointermove", "pointerdown", "touchmove", "wheel", "scroll", "ke
  * what the cards need; then the cards themselves (`setOut`), in a pause and
  * never in the way of a scroll or of typing. "Back to the cards" used to start
  * from nothing. Never on a visitor who asked the browser to save data.
+ * Before all that, as soon as the page is whole, the picture of the card its
+ * Back leads to (`back`, by number): pressed too early for the rest, that way
+ * is a page load, and the picture is the first thing there.
  */
 export function fetchCardsAhead(
   setOut?: () => void,
   also?: () => void,
   reading = CARDS_AHEAD_MS,
+  back?: number,
 ): () => void {
   const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
   if (connection?.saveData) return () => {};
@@ -85,7 +89,13 @@ export function fetchCardsAhead(
       () => {},
     );
   };
-  const begin = () => later(fetchNow, reading);
+  const begin = () => {
+    if (back) {
+      const { src, srcSet, sizes } = linkedPicture(back);
+      Object.assign(new Image(), { fetchPriority: "low", sizes, srcset: srcSet, src });
+    }
+    later(fetchNow, reading);
+  };
   if (document.readyState === "complete") begin();
   else window.addEventListener("load", begin, { once: true });
   return () => {

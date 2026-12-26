@@ -99,12 +99,28 @@ export type PackEvent =
    * `asLeft`: the hand keeps the card it had in front.
    */
   | { type: "REFOLD"; via?: EventVia; asLeft?: true }
+  /** A page loaded again, and what the stage was under it (stageUnder): it is so still. */
+  | { type: "UNDER"; over: PackState }
   /** Fresh sealed pack. */
   | { type: "REPLAY" };
 
 const clampIndex = (i: number): number => Math.max(0, Math.min(SET_SIZE - 1, i));
 
 export const initialPackState: PackState = { phase: "loading" };
+
+/**
+ * The stage under a page, for the page's own history entry: a refresh forgets
+ * it. The joined picture is put together again from the hand by its own entry.
+ */
+export function stageUnder(page: PackState): PackState | undefined {
+  if (page.phase !== "unfolded" || !page.over) return undefined;
+  const { over } = page;
+  if (over.phase === "hand") return { phase: "hand", focus: over.focus };
+  if (over.phase === "joined") return { phase: "hand", focus: over.front };
+  if (over.phase === "inspecting")
+    return { phase: "inspecting", index: over.index, side: over.side };
+  return initialPackState;
+}
 
 /**
  * The face a card picked up from the hand shows. Where the hand holds one card
@@ -277,6 +293,13 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
         };
       if (state.over) return { ...state.over, via: event.via };
       return { phase: "inspecting", index: state.index, side: "back", via: event.via };
+
+    case "UNDER": {
+      if (state.phase !== "unfolded" || state.over || state.failed) return state;
+      const { over } = event;
+      const through = over.phase === "hand" || over.phase === "inspecting";
+      return { ...state, over, ...(through && { through }) };
+    }
 
     case "REPLAY":
       return state.phase === "hand" || state.phase === "inspecting" ? { phase: "sealed" } : state;

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import { cards } from "@/lib/cards";
-import { DEALT_READY_JS } from "@/lib/pack/dealt";
+import { DEALT_READY_JS, linkedPicture } from "@/lib/pack/dealt";
 
 /** Only the card the link names. */
 const LINKED_CSS = `${cards
@@ -41,25 +41,20 @@ export function DealtCards({ shown }: { shown: boolean }) {
           </div>
         );
       })}
-      {cards.map((card, i) => {
-        const src = picture(i + 1);
-        return (
-          <div key={card.id} className="dealt dealt-one" data-card={card.id}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={`${src}@2x.webp`}
-              srcSet={`${src}@2x.webp 504w, ${src}@3x.webp 880w`}
-              sizes="(max-width: 599px) 84vw, 52vh"
-              loading="lazy" // Eager as soon as it shows (showDealt).
-              suppressHydrationWarning
-              fetchPriority="high"
-              alt=""
-              width={504}
-              height={704}
-            />
-          </div>
-        );
-      })}
+      {cards.map((card, i) => (
+        <div key={card.id} className="dealt dealt-one" data-card={card.id}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            {...linkedPicture(i + 1)}
+            loading="lazy" // Eager as soon as it shows (showDealt).
+            suppressHydrationWarning
+            fetchPriority="high"
+            alt=""
+            width={504}
+            height={704}
+          />
+        </div>
+      ))}
       {/* The server's own copy of the function: minified, it reads differently here. */}
       <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: DEALT_READY_JS }} />
     </div>

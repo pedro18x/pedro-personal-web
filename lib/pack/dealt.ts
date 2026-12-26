@@ -10,14 +10,24 @@ import { cards } from "../cards";
  * the same as the page found it (towardCards sets the other). `data-pack-deal` says
  * what comes instead: a card's id, or "hand". Not over the list, which comes
  * back by itself. Before the first paint, in the layout.
+ *
+ * `data-pack-over`: a page opened from the sealed pack, which its Back leads to.
  */
 export const DEALT_JS =
   `try{(function(){var d=document.documentElement.dataset,q=location.search,` +
   `c=/[?&]card=(${cards.map((card) => card.id).join("|")})(&|$)/.exec(q),k=/[?&]return=kite/.test(q);` +
-  `if(!c&&!k&&sessionStorage.getItem("pack-opened")!=="1")return;` +
+  `if(!c&&!k&&sessionStorage.getItem("pack-opened")!=="1"){` +
+  `if(((history.state||{}).packOver||{}).phase==="loading"||sessionStorage.getItem("pack-under")==="pack")d.packOver="1";return}` +
   `d.packSkip=d.packOut="1";if(!k&&!(history.state||{}).packList)d.packDeal=c?c[1]:"hand";` +
   `if(d.packDeal==="hand")document.documentElement.style.setProperty("--front",sessionStorage.getItem("pack-front")||2)` +
   `})()}catch(e){}`;
+
+/** The one card's picture, in the size its place on this screen asks for. */
+export const linkedPicture = (n: number) => ({
+  src: `/projects/card-${n}@2x.webp`,
+  srcSet: `/projects/card-${n}@2x.webp 504w, /projects/card-${n}@3x.webp 880w`,
+  sizes: "(max-width: 599px) 84vw, 52vh",
+});
 
 /**
  * They come up whole: once every one that shows is decoded, or 6 s after at

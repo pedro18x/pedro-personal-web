@@ -185,7 +185,7 @@ function text(
 const mono = (fonts: Fonts, size: number, weight = 400) => `${weight} ${size}px ${fonts.mono}`;
 const sans = (fonts: Fonts, size: number, weight = 400) => `${weight} ${size}px ${fonts.sans}`;
 
-function rrect(
+export function rrect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -600,6 +600,8 @@ export interface PrintedAction {
   patch: [number, number, number, number];
   /** Prints the answer over the print at rest: the arrow gone `slide` design px, ink and paper changed over while `held`. */
   answer: (ctx: CanvasRenderingContext2D, slide: number, held: boolean) => void;
+  /** What the keyboard's ring goes round, in design px, and how round its corners are. */
+  outline: [x: number, y: number, w: number, h: number, r: number];
 }
 /** Each reverse's printed action, by card. */
 export const actionPlates = new Map<string, PrintedAction>();
@@ -625,14 +627,19 @@ export interface RowLink extends PrintedAction {
 /** Filled in by drawCardBack, by card. */
 export const rowLinks = new Map<string, RowLink[]>();
 
-/** The row link under a texture UV (v up), with a little slack around it; null off every one. */
-export function rowLinkAt(cardId: string, u: number, v: number, slack = 0.012): RowLink | null {
+/**
+ * The row link under a texture UV (v up), with a little slack around it; null
+ * off every one. A finger's is taller, most of it above the name: the line
+ * under it is not the link, and a tap there turns the card.
+ */
+export function rowLinkAt(cardId: string, u: number, v: number, finger = false): RowLink | null {
   const y = 1 - v;
+  const [side, above, below] = finger ? [0.03, 0.036, 0.014] : [0.012, 0.012, 0];
   return (
     rowLinks
       .get(cardId)
       ?.find(
-        (r) => u > r.x - slack && u < r.x + r.w + slack && y > r.y - slack && y < r.y + r.h + slack,
+        (r) => u > r.x - side && u < r.x + r.w + side && y > r.y - above && y < r.y + r.h + below,
       ) ?? null
   );
 }
@@ -740,7 +747,8 @@ export function drawBackScene(
     y: y / DH,
     w: w / DW,
     h: h / DH,
-    patch: [x - 2, y - 2, w + 4, h + 4],
+    patch: [x - 8, y - 8, w + 16, h + 16],
+    outline: [x, y, w, h, 8],
     answer: (on, slide, held) => {
       // Inside the ink line, which stays as it is; held, up to it.
       const inside = held ? 0 : 2;
@@ -875,7 +883,7 @@ function drawRows(
         baseline: "top",
       });
     const words = name(ctx, INK);
-    let w = words;
+    let named = words;
     text(ctx, row.note, x1, y + 5, {
       font: mono(fonts, type.note, 500),
       color: LABEL,
@@ -894,12 +902,12 @@ function drawRows(
     };
     if (row.href) {
       ctx.fillStyle = "rgba(39,42,41,0.45)";
-      ctx.fillRect(x0, y + type.title + 5, w, 1);
-      w += 5 + arrow(ctx, LABEL);
+      ctx.fillRect(x0, y + type.title + 5, words, 1);
+      named += 5 + arrow(ctx, LABEL);
       y += 2;
     }
     y += type.titleLead;
-    const named = w;
+    const nameEnd = y;
     // A line that only just does not fit is set a little smaller, not in two.
     const inner = x1 - x0;
     const over = row.text
@@ -907,17 +915,18 @@ function drawRows(
       : 0;
     const font = sans(fonts, over > 1 && over < type.fit ? type.text / over : type.text);
     for (const line of row.text ? wrapLines(withFont(ctx, font), row.text, inner) : []) {
-      w = Math.max(w, text(ctx, line, x0, y + 2, { font, color: "#41483f", baseline: "top" }));
+      text(ctx, line, x0, y + 2, { font, color: "#41483f", baseline: "top" });
       y += type.lead;
     }
     if (row.href)
       links.push({
         x: x0 / DW,
         y: rowTop / DH,
-        w: w / DW,
-        h: (y - rowTop) / DH,
+        w: named / DW,
+        h: (nameEnd - rowTop) / DH,
         href: row.href,
-        patch: [x0 - 6, rowTop - 4, named + 14, type.title + 12],
+        patch: [x0 - 11, rowTop - 9, named + 24, type.title + 21],
+        outline: [x0 - 4, rowTop - 2, named + 10, type.title + 7, 4],
         answer: (on, slide, held) => {
           on.fillStyle = held ? INK : PAPER;
           if (held) rrect(on, x0 - 5, rowTop - 3, named + 12, type.title + 9, 4);

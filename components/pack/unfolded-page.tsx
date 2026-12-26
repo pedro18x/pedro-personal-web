@@ -377,7 +377,19 @@ export function UnfoldedPage({
           >
             <ArrowLeft size={15} aria-hidden="true" />
             <span>
-              Back<span className="max-sm:sr-only"> to the {backTo}</span>
+              Back
+              <span className="max-sm:sr-only">
+                {" to the "}
+                {/* Before its scripts a page does not know yet that it was opened from the pack. */}
+                {direct ? (
+                  <>
+                    <span className="[html[data-pack-over]_&]:hidden">cards</span>
+                    <span className="hidden [html[data-pack-over]_&]:inline">pack</span>
+                  </>
+                ) : (
+                  backTo
+                )}
+              </span>
             </span>
           </a>
           <nav aria-label="Pages" className="pack-links">

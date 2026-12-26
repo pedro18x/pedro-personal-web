@@ -31,6 +31,35 @@ const keptMarks = (): StageEntry => {
   };
 };
 
+/** Next's own note on an entry: the tree of the route the document was loaded at. */
+const TREE = "__PRIVATE_NEXTJS_INTERNALS_TREE";
+const ownRoute = (): unknown => window.history.state?.[TREE]?.[1]?.children?.[0];
+
+/**
+ * A page loaded again (/work, /contact) draws the stage from its own route,
+ * and the entry under it was drawn from the front page's. Next would build the
+ * stage a second time for that, pack and all. Every one of these entries is the
+ * same stage: it gets this document's route before anybody hears of the move.
+ * Returns the effect's clean-up.
+ */
+export function oneStage(): () => void {
+  const at = (route: unknown) => typeof route === "string" && route.split("?")[0];
+  const own = ownRoute();
+  const tree = window.history.state?.[TREE];
+  const onPop = (e: PopStateEvent) => {
+    const { pathname } = window.location;
+    if (!at(own) || !at(ownRoute()) || at(ownRoute()) === at(own)) return;
+    if (pathname !== "/" && !isDetailRoute(pathname)) return;
+    e.stopImmediatePropagation();
+    const state = { ...window.history.state, [TREE]: tree };
+    window.history.replaceState(state, "");
+    const init = { state, hasUAVisualTransition: e.hasUAVisualTransition };
+    window.dispatchEvent(new PopStateEvent("popstate", init));
+  };
+  window.addEventListener("popstate", onPop, true);
+  return () => window.removeEventListener("popstate", onPop, true);
+}
+
 /** The card the address names. */
 export const addressedCard = () => new URLSearchParams(window.location.search).get("card");
 

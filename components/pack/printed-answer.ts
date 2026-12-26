@@ -2,8 +2,9 @@ import { useFrame, useThree } from "@react-three/fiber";
 import gsap from "gsap";
 import { useCallback, useRef } from "react";
 import * as THREE from "three";
-import { PRINT_WIDTH, type PrintedAction } from "@/lib/pack/textures";
+import { PAPER, PRINT_WIDTH, rrect, type PrintedAction } from "@/lib/pack/textures";
 import { EASE } from "@/lib/pack/tunables";
+import { ringColor } from "./focus-ring";
 
 /** How far the arrow goes (design px, about 3 on a laptop's screen), and for how long (s). */
 const SLIDE = 3.4;
@@ -25,6 +26,8 @@ interface Answer {
   /** How far its arrow is out, and where that is going (0 to 1). */
   slide: { v: number; to: number };
   held: boolean;
+  /** The keyboard's focus is on it. */
+  ringed: boolean;
   drawn: string;
 }
 
@@ -52,7 +55,26 @@ function print(texture: THREE.CanvasTexture, { patch }: PrintedAction): Print {
   };
 }
 
-function draw(gl: THREE.WebGLRenderer, { on, slide, held }: Answer, to: Print) {
+/**
+ * The site's focus ring (globals.css: 2px wide, 2px clear of its control),
+ * about that on a laptop's screen. A scene's ink may lie under it, as dark as
+ * the ring: it stands on a band of the card's paper.
+ */
+const RING = { wide: 2.4, clear: 2.4, paper: 1.6 };
+function ring(ctx: CanvasRenderingContext2D, [x, y, w, h, r]: PrintedAction["outline"]) {
+  const band = (from: number, to: number, color: string) => {
+    const off = (from + to) / 2;
+    rrect(ctx, x - off, y - off, w + 2 * off, h + 2 * off, r + off);
+    ctx.lineWidth = to - from;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+  };
+  const { clear, wide, paper } = RING;
+  band(0.7, clear + wide + paper, PAPER);
+  band(clear, clear + wide, ringColor());
+}
+
+function draw(gl: THREE.WebGLRenderer, { on, slide, held, ringed }: Answer, to: Print) {
   const { texture, rest, piece, at } = to;
   const image = texture.image as HTMLCanvasElement;
   const canvas = piece.image as HTMLCanvasElement;
@@ -66,11 +88,10 @@ function draw(gl: THREE.WebGLRenderer, { on, slide, held }: Answer, to: Print) {
   if (!ctx) return;
   ctx.resetTransform();
   ctx.drawImage(rest, 0, 0);
-  if (held || slide.v) {
-    const scale = image.width / PRINT_WIDTH;
-    ctx.setTransform(scale, 0, 0, scale, -x, -y);
-    on.answer(ctx, slide.v * SLIDE, held);
-  }
+  const scale = image.width / PRINT_WIDTH;
+  ctx.setTransform(scale, 0, 0, scale, -x, -y);
+  if (held || slide.v) on.answer(ctx, slide.v * SLIDE, held);
+  if (ringed) ring(ctx, on.outline);
   gl.copyTextureToTexture(piece, texture, null, at);
 }
 
@@ -79,6 +100,7 @@ function draw(gl: THREE.WebGLRenderer, { on, slide, held }: Answer, to: Print) {
  * a little, and while it is held its ink and paper change places. It is
  * printed into the reverse's own picture (only the piece that changes is sent
  * to the graphics card), never laid over it: nothing can double or blur.
+ * So is the keyboard's ring round it.
  */
 export function usePrintedAnswer(
   prints: (i: number) => (THREE.CanvasTexture | null)[],
@@ -89,27 +111,45 @@ export function usePrintedAnswer(
   const answers = useRef(new Map<string, Answer>());
   useFrame(() => {
     for (const [key, a] of answers.current) {
-      const now = `${a.slide.v} ${a.held} ${a.prints.map((p) => p.texture.version)}`;
+      const now = `${a.slide.v} ${a.held} ${a.ringed} ${a.prints.map((p) => p.texture.version)}`;
       if (now !== a.drawn) for (const p of a.prints) draw(gl, a, p);
       a.drawn = now;
-      if (!a.slide.v && !a.slide.to && !a.held) answers.current.delete(key);
+      if (!a.slide.v && !a.slide.to && !a.held && !a.ringed) answers.current.delete(key);
     }
   });
-  /** `on` is what the pointer is on, null for nothing. Only a mouse slides an arrow. */
-  return useCallback(
-    (i: number, on: PrintedAction | null, mouse = false, held = false) => {
-      const own = on && `${i} ${on.patch}`;
-      if (on && own && !answers.current.has(own))
-        answers.current.set(own, {
+  /** What `on` answers with, by its name; the ones at rest are not kept. */
+  const own = useCallback(
+    (i: number, on: PrintedAction | null) => {
+      const key = on && `${i} ${on.patch}`;
+      if (on && key && !answers.current.has(key))
+        answers.current.set(key, {
           on,
           prints: prints(i).flatMap((t) => (t ? print(t, on) : [])),
           slide: { v: 0, to: 0 },
           held: false,
+          ringed: false,
           drawn: "",
         });
+      return key;
+    },
+    [prints],
+  );
+  /** Puts the keyboard's ring round `on`, or takes it off with null. */
+  const focus = useCallback(
+    (i: number, on: PrintedAction | null) => {
+      const its = own(i, on);
+      for (const [key, a] of answers.current) a.ringed = key === its;
+      invalidate();
+    },
+    [own, invalidate],
+  );
+  /** `on` is what the pointer is on, null for nothing. Only a mouse slides an arrow. */
+  const answer = useCallback(
+    (i: number, on: PrintedAction | null, mouse = false, held = false) => {
+      const its = own(i, on);
       for (const [key, a] of answers.current) {
-        a.held = key === own && held;
-        const to = key === own && mouse ? 1 : 0;
+        a.held = key === its && held;
+        const to = key === its && mouse ? 1 : 0;
         if (a.slide.to === to) continue;
         a.slide.to = to;
         gsap.to(a.slide, {
@@ -122,6 +162,7 @@ export function usePrintedAnswer(
       }
       invalidate();
     },
-    [prints, reducedMotion, invalidate],
+    [own, reducedMotion, invalidate],
   );
+  return { answer, focus };
 }
