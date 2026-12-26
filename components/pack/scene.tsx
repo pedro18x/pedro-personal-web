@@ -3218,7 +3218,9 @@ function SceneContent({
           studios' key panel and is the only shadow caster: every shadow in the
           scene, on the wall, on the pack, between cards, comes from it. */}
       <ambientLight intensity={3.5} />
-      <KeyLight rig={rig} mapSize={shadowMap} blurSamples={lowPower ? 8 : 12} />
+      {/* Enough samples for the soft shadow of the arrival: with fewer, its
+          edge comes apart into upright stripes on a sharp screen. */}
+      <KeyLight rig={rig} mapSize={shadowMap} blurSamples={lowPower ? 16 : 20} />
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
       <Wall rig={rig} />
