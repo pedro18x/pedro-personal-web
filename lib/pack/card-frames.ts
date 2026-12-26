@@ -303,14 +303,20 @@ export function animatePrint(url: string, clock: ArtClock, present: (frame: Vide
     next();
   };
   const come = (print: Print) => {
-    const index = decoder ? null : indexOf(print);
+    // Let go while it waited for its turn: nobody would ever stop it again.
+    if (decoder || request.signal.aborted) return;
+    const index = indexOf(print);
     if (!index) return;
     const { samples } = index;
     const at = (clock.time * ART_FPS) % samples.length;
     if (playsThrough(samples, print.size, print.pace, at)) play(print, index);
   };
   if (typeof VideoDecoder !== "undefined") {
-    turn = turn.then(() => fetchPrint(url, request.signal, come)).catch(stop);
+    const go = () => fetchPrint(url, request.signal, come);
+    const print = kept.get(url);
+    // One that is whole asks nothing of the line, and waits for no other.
+    if (print && print.size === print.bytes.length) void go().catch(stop);
+    else turn = turn.then(go).catch(stop);
   }
   return stop;
 }
