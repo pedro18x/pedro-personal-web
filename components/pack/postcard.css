@@ -453,7 +453,7 @@ html:has(.flight-table) {
 }
 @keyframes clear-copy {
   from {
-    opacity: 0;
+    opacity: 0.001;
   }
 }
 

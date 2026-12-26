@@ -1,3 +1,4 @@
+import { UNSEEN } from "@/lib/pack/tunables";
 import type { KiteLink } from "./kite-link";
 import { flySail } from "./sky";
 
@@ -77,7 +78,7 @@ export function openKiteRow(table: HTMLElement, link: KiteLink, empty: () => boo
     const sheet = Math.min(1, open / 0.4);
     table.style.setProperty("--sheet", `${sheet}`);
     kite.style.opacity = `${sheet}`;
-    words.style.opacity = `${Math.max(0, 1 - open / 0.2)}`;
+    words.style.opacity = `${Math.max(UNSEEN, 1 - open / 0.2)}`;
     if (!fly) return;
     fly(flown);
     // The small print turns into the kite as it leaves the link, and back.
@@ -108,7 +109,7 @@ export function openKiteRow(table: HTMLElement, link: KiteLink, empty: () => boo
     open = flown = 1;
     look();
     rest();
-    table.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
+    table.animate([{ opacity: UNSEEN }, { opacity: 1 }], { duration: 180, easing: "ease-out" });
   } else {
     svg.setAttribute("data-lifting", "");
     run(

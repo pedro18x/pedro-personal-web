@@ -14,7 +14,7 @@ import {
   type Quad,
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
-import { CARD, PAGE_TRIP } from "@/lib/pack/tunables";
+import { CARD, PAGE_TRIP, UNSEEN } from "@/lib/pack/tunables";
 import { headerPicture, pictureUnit, takeStain } from "./page-stain";
 import { titleFlight } from "./page-title";
 import { scratchOff, strokeIn } from "./picture-wipe";
@@ -501,7 +501,7 @@ export function PagePictureFlight({
     f.inks.style.opacity = (1 - smoothstep(e, f.scratch ? 0.84 : 0.55, 0.95)).toFixed(3);
     if (f.words) {
       const { root, blocks, from, line } = f.words;
-      root.style.opacity = smoothstep(e, 0.36, 0.8).toFixed(3);
+      root.style.opacity = Math.max(UNSEEN, smoothstep(e, 0.36, 0.8)).toFixed(3);
       // What is left of the picture on the screen, leaning or not (its
       // outermost corners), and the page's scroll since.
       const px = (quad[2] - quad[0]) / (width * unit);
@@ -523,7 +523,7 @@ export function PagePictureFlight({
         if (e > 0.4 && time >= before && nearest(block.box, now, from, loose, i > 0) > -PASSING)
           block.since ??= time;
         const shown = block.since === null ? 0 : (time - block.since) / WORDS_IN;
-        block.el.style.opacity = smoothstep(shown, 0, 1).toFixed(3);
+        block.el.style.opacity = Math.max(UNSEEN, smoothstep(shown, 0, 1)).toFixed(3);
       });
     }
     // From half way there is only paper underneath. The picture's own paper

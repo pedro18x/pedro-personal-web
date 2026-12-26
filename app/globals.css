@@ -1203,9 +1203,11 @@ html:not([data-pack-still]) .pack-poster-shade {
 .pack-fade-in {
   animation: pack-fade-in 240ms var(--ease-strong) backwards;
 }
+/* 0.001 and not 0, here and wherever something to press fades in: UNSEEN in
+   lib/pack/tunables.ts says why. */
 @keyframes pack-fade-in {
   from {
-    opacity: 0;
+    opacity: 0.001;
     transform: translateY(3px);
   }
   to {
@@ -1216,7 +1218,7 @@ html:not([data-pack-still]) .pack-poster-shade {
 /* No `to`: the fade ends at the element's own opacity (a disabled pill lands at 0.35). */
 @keyframes pack-fade-in-still {
   from {
-    opacity: 0;
+    opacity: 0.001;
   }
 }
 /* A control row that takes over from another in the same place: opacity
@@ -1518,10 +1520,10 @@ html:not([data-pack-still]) .pack-poster-shade {
   opacity: 0 !important;
 }
 .pack-page[data-presence="entering"] .page-paper {
-  opacity: 0;
+  opacity: 0.001;
 }
 .pack-page[data-presence="leaving"] .page-paper {
-  opacity: 0;
+  opacity: 0.001;
   transition: opacity 180ms cubic-bezier(0.4, 0, 0.6, 1);
 }
 /* The bar's own paper is gone at once: a strip of the page's stands in for it,
@@ -1840,7 +1842,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     visibility 0s;
 }
 .pack-stage[data-drawing] .pack-tools > :is(.pack-links, .pack-pause) {
-  opacity: 0;
+  opacity: 0.001;
   visibility: hidden;
   transition:
     opacity 110ms ease-out,
@@ -2191,7 +2193,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 /* One is gone before the other comes: two words never lie over each other. */
 .pack-stage:has(> .pack-page:not([data-presence="leaving"])) > .pack-status .pack-pause,
 .pack-page[data-presence="leaving"] .pack-back {
-  opacity: 0;
+  opacity: 0.001;
   transition:
     opacity 90ms ease-out,
     visibility 0s 90ms;

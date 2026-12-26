@@ -1,3 +1,4 @@
+import { UNSEEN } from "@/lib/pack/tunables";
 import { wipePicture, type Wipe } from "./picture-wipe";
 
 /**
@@ -218,7 +219,7 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
       [
         column
           ? { borderColor: "transparent" }
-          : { opacity: 0, transform: `translateX(${dir * shift}px)` },
+          : { opacity: UNSEEN, transform: `translateX(${dir * shift}px)` },
         {},
       ],
       { duration, delay: wait, easing: EASE, fill: "backwards" },
@@ -287,7 +288,7 @@ export function enterPage(words: HTMLElement, leave: PageLeave) {
         : null;
     if (wipe) return;
     // Both can be seen through, so the one goes as the other comes.
-    view.animate([{ opacity: 0 }, {}], { duration: picture, easing: "ease-in-out" });
+    view.animate([{ opacity: UNSEEN }, {}], { duration: picture, easing: "ease-in-out" });
     const fade = leave.view!.animate([{ opacity: 1 }, { opacity: 0 }], {
       duration: picture,
       easing: "ease-in-out",

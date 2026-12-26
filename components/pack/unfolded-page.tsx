@@ -23,7 +23,7 @@ import { ProjectFigure } from "./project-figure";
 import { ContactForm } from "@/components/contact-form";
 import { PAGE_PICTURE } from "@/lib/pack/page-picture";
 import { isDetailRoute, PAGE_LINKS, type DetailRoute } from "@/lib/pack/routes";
-import { GESTURE } from "@/lib/pack/tunables";
+import { GESTURE, UNSEEN } from "@/lib/pack/tunables";
 import { CopyButton } from "./collection-tools";
 import { enterPage, leavePage, type PageLeave } from "./page-swap";
 import { readyWipe } from "./picture-wipe";
@@ -209,7 +209,7 @@ function comeWhole(picture: HTMLImageElement | null) {
   picture.dataset.coming = "";
   const show = () => {
     delete picture.dataset.coming;
-    picture.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
+    picture.animate([{ opacity: UNSEEN }, { opacity: 1 }], { duration: 320, easing: "ease-out" });
   };
   picture.decode().then(show, show);
 }

@@ -1,6 +1,6 @@
 import { inspectPose, isMobile, packPose, worldPerPx } from "@/lib/pack/layout";
 import type { Rig } from "@/lib/pack/rig";
-import { CAMERA, CARD, TIMING } from "@/lib/pack/tunables";
+import { CAMERA, CARD, TIMING, UNSEEN } from "@/lib/pack/tunables";
 
 /** The first links start appearing here. Ignore taps through the moving hand. */
 export const COPY_START = 0.5;
@@ -72,9 +72,9 @@ export function dealList(
     return animation;
   };
   const reveal = (from: number, to: number): Keyframe[] => [
-    { opacity: 0, transform: "translateY(10px)" },
+    { opacity: UNSEEN, transform: "translateY(10px)" },
     {
-      opacity: 0,
+      opacity: UNSEEN,
       transform: "translateY(10px)",
       offset: from,
       easing: "cubic-bezier(.28,.1,.3,1)",
@@ -85,8 +85,8 @@ export function dealList(
   const clock = run(
     list,
     [
-      { opacity: 0 },
-      { opacity: 0, offset: 0.28, easing: "ease-out" },
+      { opacity: UNSEEN },
+      { opacity: UNSEEN, offset: 0.28, easing: "ease-out" },
       { opacity: 1, offset: UNDER },
       { opacity: 1 },
     ],
@@ -100,8 +100,8 @@ export function dealList(
       for (const words of entry.children)
         if (!words.contains(prints[i])) run(words, reveal(COPY_START + delay, 0.82 + delay));
     run(prints[i], [
-      { opacity: 0 },
-      { opacity: 0, offset: UNDER - 0.1 },
+      { opacity: UNSEEN },
+      { opacity: UNSEEN, offset: UNDER - 0.1 },
       { opacity: 1, offset: UNDER },
       { opacity: 1 },
     ]);

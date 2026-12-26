@@ -74,6 +74,7 @@ import {
   SHEET,
   STILL_READY_JS,
   TIMING,
+  UNSEEN,
   WORDS_SHOWN_QUERY,
 } from "@/lib/pack/tunables";
 import { PREROLL_CSS, settleKeyframes } from "@/lib/pack/preroll";
@@ -1352,7 +1353,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         if (!shown)
           stage.current
             ?.querySelector(".page-body")
-            ?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 240, easing: CSS_EASE_STRONG });
+            ?.animate([{ opacity: UNSEEN }, { opacity: 1 }], {
+              duration: 240,
+              easing: CSS_EASE_STRONG,
+            });
         return;
       }
       // What lay over the stage leaves from where it was read. The browser puts
@@ -3018,7 +3022,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             data-row="sealed"
             // Out at once while the pack closes, or is pressed before it came:
             // it stood here unseen, not to fade.
-            className={`${sealing || pressedFirst ? "" : "transition-[opacity,visibility] duration-200"} ${state.phase === "opening" ? "invisible opacity-0" : sealing || pressedFirst ? "opacity-0" : invitedNow ? "pointer-events-auto" : ""}`}
+            className={`${sealing || pressedFirst ? "" : "transition-[opacity,visibility] duration-200"} ${state.phase === "opening" ? "invisible opacity-[0.001]" : sealing || pressedFirst ? "opacity-0" : invitedNow ? "pointer-events-auto" : ""}`}
           >
             <button
               type="button"
@@ -3395,7 +3399,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
             // A second click where Back just disappeared should keep focus on the list trigger.
             if (listLeaving && event.target === event.currentTarget) event.preventDefault();
           }}
-          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-end transition-[opacity,visibility] duration-150${state.phase === "opening" || state.phase === "tearing" || sealing ? " max-[600px]:invisible max-[600px]:opacity-0" : ""}`}
+          className={`pack-status pack-fade-in pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center justify-end transition-[opacity,visibility] duration-150${state.phase === "opening" || state.phase === "tearing" || sealing ? " max-[600px]:invisible max-[600px]:opacity-[0.001]" : ""}`}
         >
           <div className="pack-tools pointer-events-auto">
             {listOpen && state.phase !== "fallback" && (

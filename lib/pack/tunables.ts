@@ -843,6 +843,15 @@ export const HAND = {
   touchLean: 5,
 };
 
+/**
+ * What fades in starts here, not at nothing. A tap that ends while something
+ * to press comes up from an opacity of 0 is a hover to Safari on a phone (it
+ * opened a menu, Safari thinks) and the click is dropped, whatever was tapped.
+ * A thousandth shows nowhere and counts as there. globals.css and postcard.css
+ * write the same number.
+ */
+export const UNSEEN = 0.001;
+
 /** A landscape phone's height: its rows stand nearer the edge. The same 480 px as in globals.css. */
 export const SHORT_SCREEN_MAX_HEIGHT = 480;
 
