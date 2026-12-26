@@ -16,6 +16,8 @@ const UNDER = 0.72;
 const OFF = 0.92;
 /** The way back sets off from here: played backwards, the end is only stillness. */
 export const AWAY = 0.86;
+/** Sent back half way, the cards slow down and turn round in this time (ms). */
+const ROUND = 140;
 
 /**
  * One reversible timeline. The cards lead the heading and each row of
@@ -115,6 +117,16 @@ export function dealList(
     { opacity: 0 },
   ]);
   if (back) stage.pause();
+  let steering = 0;
+  if (resume !== null && start > ROUND / 2 && start < AWAY * duration) {
+    const [way, since] = [leaving ? -1 : 1, performance.now()];
+    const steer = () => {
+      const t = Math.min(1, (performance.now() - since) / ROUND);
+      for (const animation of animations) animation.playbackRate = way * (2 * t - 1) || 0.01;
+      if (t < 1) steering = requestAnimationFrame(steer);
+    };
+    steer();
+  }
 
   const progress = () => Number(clock.currentTime) / duration;
   // A visitor can start scrolling before the last print has settled. On the
@@ -154,6 +166,7 @@ export function dealList(
   };
   return () => {
     const at = progress();
+    cancelAnimationFrame(steering);
     clock.onfinish = null;
     for (const animation of animations) animation.cancel();
     down();

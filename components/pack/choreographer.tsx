@@ -129,15 +129,17 @@ declare global {
 const set = (dst: Pose, src: Pose) => Object.assign(dst, src);
 
 /** How fast a move still under way takes this value along (per second). */
-function speedOf(value: { v: number }) {
-  const tween = gsap.getTweensOf(value).find((t) => t.time() > 0 && t.time() < t.duration());
+function speedOf<K extends string>(value: Record<K, number>, key: K) {
+  const tween = gsap
+    .getTweensOf(value)
+    .find((t) => key in t.vars && t.time() > 0 && t.time() < t.duration());
   if (!tween) return 0;
-  const { v, ease } = tween.vars;
+  const { [key]: to, ease } = tween.vars;
   const go: (t: number) => number =
     typeof ease === "function" ? ease : gsap.parseEase(ease ?? "power1.out");
   const [at, h] = [tween.time() / tween.duration(), 1e-3];
   const slope = (go(at + h) - go(at - h)) / (2 * h);
-  return (((v - value.v) / Math.max(1e-3, 1 - go(at))) * slope) / tween.duration();
+  return (((to - value[key]) / Math.max(1e-3, 1 - go(at))) * slope) / tween.duration();
 }
 
 /** `ease` for a move that begins at a speed of its own: so many of its lengths in its time. */
@@ -145,6 +147,9 @@ const underWay =
   (ease: (t: number) => number, speed: number) =>
   (t: number): number =>
     ease(t) + (speed - ease(1e-3) * 1e3) * t * (1 - t) ** 6;
+
+/** A card on edge lies down: quick at first, then softly onto its side. */
+const LAY = (t: number) => 1 - (1 - t) ** 4;
 
 /** Has a move's first frame be one frame long, however long it took to set up. */
 function fromNextFrame(timeline: gsap.core.Timeline) {
@@ -409,6 +414,8 @@ export function Choreographer({
   const putAway = useRef<PutAwayRun | null>(null);
   /** The phase's own move, while it plays. */
   const moving = useRef<gsap.core.Timeline | null>(null);
+  /** How fast everything went when the last move was cut short: the next one takes it from there. */
+  const speeds = useRef<{ turn: number; x: number; y: number; s: number }[]>([]);
   const vpRef = useRef<Viewport>({ width: size.width, height: size.height });
   vpRef.current = { width: size.width, height: size.height };
 
@@ -456,8 +463,8 @@ export function Choreographer({
           ? settleFor.current - tl.current.time()
           : 0;
     settleFor.current = 0;
-    /** A card turned back while it still turns slows down first, as any card would. */
-    const turning = state.phase === "inspecting" ? speedOf(rig.flip[state.index]) : 0;
+    const cut = speeds.current;
+    speeds.current = [];
     tl.current?.kill();
     const timeline = gsap.timeline({ defaults: { onUpdate: invalidate, overwrite: "auto" } });
     tl.current = timeline;
@@ -1789,17 +1796,34 @@ export function Choreographer({
         const dur = direct || sameCard ? 0 : sheet ? sheet.at + sheet.duration : d(pace);
         const flipDur = alreadyThere ? 0 : d(TIMING.flip);
         // A swap that cuts into a turn, or into another swap, finds a card on
-        // edge: it lies down on its nearer side before the two meet, or one
-        // would cut through the other. At rest there is nothing to lay down.
+        // edge: it lies down on the side it was turning to, or one would cut
+        // through the other. The one that comes in does so before the two meet;
+        // the one that leaves takes its time, and the other passes over it.
         const layDown = (i: number) => {
           const [flip, grab] = [rig.flip[i], rig.grab[i]];
-          const flat = { flip: Math.round(flip.v), grab: Math.round(grab.v / Math.PI) * Math.PI };
+          const speed = cut[i]?.turn ?? 0;
+          const flat = {
+            flip: Math.round(flip.v + speed * 0.03),
+            grab: Math.round(grab.v / Math.PI) * Math.PI,
+          };
           const off = Math.abs(flip.v - flat.flip) * Math.PI + Math.abs(grab.v - flat.grab);
-          if (!step || oneCardHand(vp) || reducedMotion || off < 0.05) return 0;
-          const lay = { duration: TIMING.stepLevel, ease: EASE.out };
-          timeline.to(flip, { v: flat.flip, ...lay }, 0);
-          timeline.to(grab, { v: flat.grab, ...lay }, 0);
-          return TIMING.stepLevel;
+          const coming = i === state.index;
+          if (!step || (coming && oneCardHand(vp)) || reducedMotion || off < 0.05) return 0;
+          const duration = coming ? TIMING.stepLevel : d(TIMING.stepLaid);
+          const lengths = (speed * duration) / (flat.flip - flip.v || 1);
+          timeline.to(flip, { v: flat.flip, duration, ease: underWay(LAY, lengths) }, 0);
+          timeline.to(grab, { v: flat.grab, duration, ease: EASE.out }, 0);
+          return duration;
+        };
+        /** A card's way across the window, on from the speed it had. */
+        const across = (i: number, to: Partial<Pose>, duration: number, ease: typeof LAY) => {
+          for (const key of ["x", "y", "s"] as const) {
+            const end = to[key];
+            if (end === undefined) continue;
+            const lengths = ((cut[i]?.[key] ?? 0) * duration) / (end - rig.cards[i][key] || 1);
+            const on = lengths && !reducedMotion ? underWay(ease, lengths) : ease;
+            timeline.to(rig.cards[i], { [key]: end, duration, ease: on }, 0);
+          }
         };
 
         rig.cards.forEach((c, i) => {
@@ -1860,15 +1884,24 @@ export function Choreographer({
               // From the tray it is over the one it replaces before it moves: the
               // two swap along one line, and would meet half way otherwise.
               const left = from?.phase === "inspecting" && !oneCard ? from.index : null;
+              // One that still turns stands up out of its place by so much.
+              const stands =
+                left === null
+                  ? 0
+                  : Math.abs(Math.sin(rig.flip[left].v * Math.PI + rig.grab[left].v)) *
+                    (CARD.width / 2) *
+                    rig.cards[left].s;
               if (left !== null && c.z - recededPose(vp, i, left).z < 1)
-                set(c, atDepth(c, rig.cards[left].z + 0.4));
+                set(c, atDepth(c, rig.cards[left].z + 0.4 + stands));
               const rise = dur * 0.46;
               const weight = reducedMotion ? 0 : dur / pace;
-              const { z, rx, ...targetPose } = heldCard(vp, state);
+              const { z, rx, x, y, s, ...targetPose } = heldCard(vp, state);
+              const over = Math.max(0.68, stands * 0.5) * weight;
               timeline.to(c, { ...targetPose, duration: dur, ease: EASE.travel }, 0);
+              across(i, { x, y, s }, dur, EASE.travel);
               timeline.to(
                 c,
-                { z: z + 0.68 * weight, rx: rx - 0.06 * weight, duration: rise, ease: EASE.hover },
+                { z: z + over, rx: rx - 0.06 * weight, duration: rise, ease: EASE.hover },
                 0,
               );
               timeline.to(c, { z, rx, duration: dur - rise, ease: "sine.inOut" }, rise);
@@ -1892,6 +1925,7 @@ export function Choreographer({
               // there to see, and lands turned.
               const stepping = step && !alreadyThere;
               const laid = layDown(i);
+              const turning = cut[i]?.turn ?? 0;
               const lengths = (turning * flipDur) / (target - rig.flip[i].v || 1);
               const turn = {
                 duration: direct ? 0 : stepping ? dur * 0.84 - laid : flipDur,
@@ -1915,16 +1949,18 @@ export function Choreographer({
               timeline.to(c, { ...aside, duration: DEALT.rise, ease: EASE.out }, at);
               return;
             }
-            timeline.to(c, { ...aside, duration: settle, ease: EASE.travel }, 0);
+            const { x, y, s, ...place } = aside;
+            timeline.to(c, { ...place, duration: settle, ease: EASE.travel }, 0);
+            across(i, { x, y, s }, settle, EASE.travel);
             // Out of a one-card hand it slides as it is, and turns back once
             // unseen. Elsewhere it turns after the one replacing it has, so one
             // of the two always shows a face.
+            const laid = layDown(i);
             const [turn, at] = !step
               ? [settle, 0]
               : oneCard
-                ? [0, settle]
+                ? [0, Math.max(settle, laid)]
                 : [settle * 0.62, settle * 0.38];
-            layDown(i);
             timeline.to(rig.flip[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
             timeline.to(rig.grab[i], { v: 0, duration: turn, ease: EASE.inOut }, at);
           }
@@ -2172,6 +2208,12 @@ export function Choreographer({
     // (A key or tap before the first drawn card leaves the wait for it behind.)
     if (state.phase !== "loading" && !rig.drawn) layPage();
     return () => {
+      speeds.current = rig.cards.map((c, i) => ({
+        turn: speedOf(rig.flip[i], "v"),
+        x: speedOf(c, "x"),
+        y: speedOf(c, "y"),
+        s: speedOf(c, "s"),
+      }));
       gsap.killTweensOf(timeline);
       timeline.kill();
       score.kill();

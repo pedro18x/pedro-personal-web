@@ -596,6 +596,8 @@ export const TIMING = {
   stepTurned: 0.36,
   /** A step that cuts into a turn lays the turning card flat over this, before the two cards meet. */
   stepLevel: 0.08,
+  /** The same for the one that leaves: the next one passes over it meanwhile. */
+  stepLaid: 0.2,
   /** One arrow's turn of a phone's hand: the front card draws aside, goes behind, and the next comes in. */
   fanTurn: 0.42,
   /** A finger letting go of that hand: this long, and this much more per card still to go. */
