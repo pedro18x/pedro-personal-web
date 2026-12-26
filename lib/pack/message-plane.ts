@@ -43,10 +43,12 @@ const PLANE = {
   eye: 1100,
 } as const;
 
-const INK = "24, 33, 48";
+/** The ink of the site's other shadows: a warm grey-green, never blue. */
+const INK = "24, 33, 23";
 const YELLOW = "#f4dc2c";
-/** Towards the light: upper left, in front of the page. */
-const LIGHT: V3 = [-0.36, -0.52, 0.775];
+const YELLOW_RGB: V3 = [244, 220, 44];
+/** Towards the light: upper right, in front of the page, as over the cards. */
+const LIGHT: V3 = [0.36, -0.52, 0.775];
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const clamp01 = (t: number) => Math.min(1, Math.max(0, t));
@@ -663,7 +665,7 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
         );
       g.shadowColor = `rgba(${INK}, ${0.22 * up * alpha})`;
       g.shadowBlur = (3 + 18 * up) * dpr;
-      g.shadowOffsetX = away;
+      g.shadowOffsetX = away - 4 * up * dpr;
       g.shadowOffsetY = 7 * up * dpr;
       g.fill();
       g.restore();
@@ -674,14 +676,15 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
       if (d.up > 0.02 && !thrown.has(d.face.side)) throwShadow(d.face.side);
       g.beginPath();
       outline(d.pts);
-      const base = d.front ? "#ffffff" : YELLOW;
-      g.fillStyle = base;
-      g.fill();
-      // The same colour a hair wider, so no seam shows between faces in one plane.
+      const dark = clamp01(LIGHT[2] - d.light) * 0.5;
+      // The face's own colour a hair wider under it, as dark as the face will be,
+      // so no seam shows between faces in one plane, turning or not.
       g.lineWidth = 0.7 * dpr;
       g.lineJoin = "round";
-      g.strokeStyle = base;
+      g.strokeStyle = shaded(d.front ? [255, 255, 255] : YELLOW_RGB, dark);
       g.stroke();
+      g.fillStyle = d.front ? "#ffffff" : YELLOW;
+      g.fill();
       g.save();
       g.clip();
       // The face's own part of the sheet, laid in its plane.
@@ -697,7 +700,6 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
       g.imageSmoothingQuality = "high";
       g.drawImage(d.front ? words : back, 0, 0, pageW, pageH);
       g.setTransform(1, 0, 0, 1, 0, 0);
-      const dark = clamp01(LIGHT[2] - d.light) * 0.5;
       if (dark > 0.004) {
         g.fillStyle = `rgba(${INK}, ${dark})`;
         g.fill();
@@ -784,12 +786,17 @@ export function foldMessage(sheet: HTMLElement, picture: Element | null): Messag
   };
 }
 
+/** Paper of this colour with `dark` of the ink over it. */
+const shaded = (paper: V3, dark: number) =>
+  `rgb(${paper.map((c, i) => Math.round(mix(c, [24, 33, 23][i], dark))).join(" ")})`;
+
 const clampAbs = (v: number, most: number) => Math.min(most, Math.max(-most, v));
 
 /** The shadow of paper `height` (0 on the page, 1 in the air) above it. */
 function shade(g: CanvasRenderingContext2D, height: number, dpr: number, away = 0) {
   g.shadowColor = `rgba(${INK}, ${0.05 + 0.13 * Math.min(1, height)})`;
   g.shadowBlur = (2 + 26 * height) * dpr;
-  g.shadowOffsetX = away;
+  // Down and to the left, as the cards' shadows fall.
+  g.shadowOffsetX = away - 11 * height * dpr;
   g.shadowOffsetY = (1 + 20 * height) * dpr;
 }
