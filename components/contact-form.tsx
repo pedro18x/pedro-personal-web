@@ -112,18 +112,43 @@ function growField(field: HTMLElement) {
   row.style.minHeight = "";
 }
 
+/** The foot of the line being written, in the window. */
+function writtenLine(field: HTMLTextAreaElement) {
+  const { bottom } = field.getBoundingClientRect();
+  const foot = bottom - parseFloat(getComputedStyle(field).paddingBottom);
+  const at = field.selectionEnd;
+  if (at === field.value.length) return foot;
+  // Half way up the text: as much higher as what comes after it is tall.
+  const copy = field.cloneNode() as HTMLTextAreaElement;
+  copy.removeAttribute("id");
+  copy.removeAttribute("name");
+  copy.style.cssText = `position:absolute;visibility:hidden;height:0;min-height:0;width:${field.offsetWidth}px`;
+  field.after(copy);
+  const [whole, before] = [field.value, field.value.slice(0, at)].map((text) => {
+    copy.value = text;
+    return copy.scrollHeight;
+  });
+  copy.remove();
+  return foot - (whole - before);
+}
+
+/** How far that line stays clear of the keyboard (px): Safari's small address bar lies over its edge. */
+const CLEAR_OF_KEYS = 40;
+
 /**
  * An iPhone lays its keyboard over the page and scrolls to the words before
  * the field has grown, so the line being written ended up underneath. This
  * brings it up, with room under the page for as long as the field is written in.
+ * (Safari has innerHeight grow with the page once it has scrolled it for the
+ * keyboard, and counts the scroll from the part that shows: neither is a
+ * measure of what is hidden.)
  */
 function keepInSight(field: HTMLTextAreaElement, again = true) {
   const view = window.visualViewport;
-  const keys = view ? window.innerHeight - view.height : 0;
-  if (!view || keys < 120 || field.selectionEnd < field.value.length) return;
-  const { bottom } = field.getBoundingClientRect();
-  const words = bottom - parseFloat(getComputedStyle(field).paddingBottom);
-  const hidden = Math.ceil(words + 14 - view.offsetTop - view.height);
+  const keys = view ? document.documentElement.clientHeight - view.height : 0;
+  if (!view || keys < 120) return;
+  const shown = view.pageTop - window.scrollY + view.height;
+  const hidden = Math.ceil(writtenLine(field) + CLEAR_OF_KEYS - shown);
   if (hidden <= 0) return;
   document.body.style.paddingBottom ||= `${keys}px`;
   window.scrollBy({ top: hidden, behavior: "instant" });
@@ -549,6 +574,12 @@ export function ContactForm() {
                 touched.message && errors.message ? "contact-message-error" : undefined
               }
               className={inputClasses}
+              onFocus={(e) => {
+                // A draft may be longer than what the keyboard leaves of the page.
+                const field = e.currentTarget;
+                const up = () => document.activeElement === field && keepInSight(field);
+                window.visualViewport?.addEventListener("resize", up, { once: true });
+              }}
               onBlur={(e) => {
                 giveRoomBack();
                 handleBlur("message", e.currentTarget.value);
