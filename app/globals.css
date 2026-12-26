@@ -175,6 +175,12 @@
     opacity: 0.55;
     transition-duration: 0ms;
   }
+  /* The finger went on to scroll: what it came down on is not pressed. */
+  html[data-scrolled] a:active:not(.pack-pill),
+  html[data-scrolled] .press:active {
+    opacity: 1;
+    transition-duration: 150ms;
+  }
   /* Press feedback for text controls that are not links, in the links'
      own language. */
   .press:active {
@@ -302,11 +308,38 @@
 }
 /* One even tone. On a touch screen the top stays the page's own colour: the
    status bar runs into it. */
-.pack-dim {
+.pack-dim,
+:is(.sunset, .postcard)::before {
   background: linear-gradient(
     rgb(44 54 46 / var(--stage-lip-dim, 0.052)),
     rgb(44 54 46 / 0.052) 84px
   );
+}
+/* The kite's own pages: their card lies on the same table, in the same light. */
+:is(.sunset, .postcard) {
+  isolation: isolate;
+  --far: 1px;
+}
+:is(.diptych, .shore),
+.postcard .flight-paper {
+  --shade: 1;
+  box-shadow:
+    0 0 calc(60 * var(--far)) rgb(43 51 42 / calc(0.035 * var(--shade))),
+    calc(-26 * var(--far)) calc(46 * var(--far)) calc(80 * var(--far)) calc(-14 * var(--far))
+      rgb(43 51 42 / calc(0.17 * var(--shade)));
+}
+:is(.sunset, .postcard)::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+}
+@media (max-width: 599px), (max-height: 520px) {
+  :is(.sunset, .postcard) {
+    --far: 0.7px;
+  }
+}
+.pack-dim {
   opacity: 0;
   transition: opacity 420ms var(--ease-strong);
 }
@@ -316,7 +349,7 @@
 /* A phone paints its status bar in the page's plain colour. The sweep starts
    from that colour there, grain and all, so the two meet without a line. */
 @media (pointer: coarse) {
-  .pack-stage {
+  :is(.pack-stage, .sunset, .postcard) {
     --stage-lip: 96px;
     --stage-lip-dim: 0;
   }
@@ -746,6 +779,10 @@ html[data-pack-deal]:not([data-pack-deal="hand"], :has(.page-carry.lost))
     opacity: 1;
     background: transparent;
     transition: background-color 260ms linear;
+  }
+  .page-carry:is(.sunset[data-lifted], .postcard[data-over])::before {
+    opacity: 0;
+    transition: opacity 260ms linear;
   }
   .page-carry.sunset[data-lifted] .bay {
     display: block;
@@ -1393,6 +1430,23 @@ html:not([data-pack-still]) .pack-poster-shade {
    blue wash over the scene, its magnifier, a Copy bar). The list and the
    pages are text, and stay text (the list by its attribute: without
    JavaScript it is shown without its drawn class). */
+/* How far the words and buttons in the stage's fixed rows follow the browser's
+   own text size. */
+:root {
+  --row-type: 18px;
+  --pill-type: 18px;
+}
+@media (min-width: 600px) and (min-height: 600px) {
+  :root {
+    --row-type: 22px;
+    --pill-type: 22px;
+  }
+}
+@media (max-height: 480px) {
+  :root {
+    --pill-type: 16px;
+  }
+}
 .pack-stage {
   -webkit-user-select: none;
   user-select: none;
@@ -1855,7 +1909,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   align-items: center;
   min-height: 21px;
   color: #565f59;
-  font-size: min(0.875rem, 18px);
+  font-size: min(0.875rem, var(--row-type));
   line-height: 1.5;
 }
 .pack-hint > * {
@@ -1875,7 +1929,7 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
   padding: 0 6px;
   color: #565f59;
   /* (Type follows the browser's own size, as far as these fixed rows hold it.) */
-  font: min(0.875rem, 18px) / 1.5 var(--font-sans);
+  font: min(0.875rem, var(--row-type)) / 1.5 var(--font-sans);
   touch-action: manipulation;
 }
 .pack-invitation .pack-text-action {
@@ -2148,15 +2202,18 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 /* The repeated controls never move when a face, action or calendar changes.
    Context grows upward into the clearance already reserved by inspectPose. */
 .pack-inspect-controls {
+  /* As large as the browser's text is set, and all four still in one row. */
+  --most: max(14px, 7.3vw - 10.5px);
   position: relative;
   display: grid;
-  grid-template-columns: 44px 104px 88px 44px;
+  font-size: min(0.875rem, var(--pill-type), var(--most));
+  grid-template-columns: 44px max(104px, 7.42em) max(88px, 6.28em) 44px;
   gap: 8px;
 }
 .pack-hand-controls > .pack-pill,
 .pack-inspect-controls > .pack-pill {
   padding-inline: 0;
-  font-size: min(0.875rem, 16px);
+  font-size: min(0.875rem, var(--pill-type), var(--most, 100vw));
 }
 .pack-inspect-context {
   position: absolute;
@@ -2171,7 +2228,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   max-width: calc(100vw - 32px);
 }
 /* An action shown on focus wears a ring: that stands clear of the pills too. */
-.pack-inspect-context:has(> .pack-inspect-action:focus-visible) {
+.pack-inspect-context:has(> .pack-inspect-action:not([data-printed]):focus-visible) {
   margin-bottom: 8px;
 }
 /* The card's own link (Draw with the kite, Earlier) keeps to the pills it
@@ -2187,7 +2244,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   .pack-hand-actions {
     justify-content: space-between;
     gap: 0;
-    width: min(344px, calc(100vw - 32px));
+    width: min(max(344px, min(21.5rem, 540px)), calc(100vw - 32px));
   }
   .pack-hand-joined {
     justify-content: center;
@@ -2196,11 +2253,17 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     padding-inline: 0;
     white-space: nowrap;
   }
+  /* The narrowest phones: three links in a row still read as three. */
+  @media (max-width: 350px) {
+    .pack-hand-actions {
+      width: calc(100vw - 24px);
+    }
+  }
 }
 /* The three have no room here for more. */
 @media (max-width: 359px) {
   .pack-hand-actions button {
-    font-size: min(0.8125rem, 14px);
+    font-size: min(0.8125rem, max(13px, 3.9vw));
   }
 }
 /* A small phone's two rows (SMALL_PHONE in lib/pack/layout.ts): the pills
@@ -2308,7 +2371,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   .pack-reading:has(+ .pack-hud :is([data-row="draw"], [data-row="range"])) {
     bottom: 96px;
   }
-  .pack-reading:has(+ .pack-hud .pack-inspect-action:focus-visible) {
+  .pack-reading:has(+ .pack-hud .pack-inspect-action:not([data-printed]):focus-visible) {
     bottom: 122px;
   }
 }
@@ -2365,22 +2428,23 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     animation-delay: 140ms;
   }
 }
-/* An open card with its words beside it: the hint left of the controls and the
-   card's own link (the calendar's range, the kite) right of them, so the card
-   keeps the height above the one row (WORDS_BESIDE_QUERY in lib/pack/tunables.ts). */
+/* An open card with its words beside it: the hint under the card, the controls
+   under the words, from the same edge (as far as they fit), and the card's own
+   link (the calendar's range, the kite) right of them, so the card keeps the
+   height above the one row (WORDS_BESIDE_QUERY in lib/pack/tunables.ts). */
 @media (min-width: 548px) and (max-height: 480px),
   (min-width: 480px) and (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .pack-hud:has(> [data-row="inspect"]) {
+    --row-at: min(48vw, 100vw - 320px);
     display: grid;
-    grid-template-columns: 1fr auto 1fr;
+    grid-template-columns: calc(var(--row-at) - 16px) auto 1fr;
     align-items: center;
     align-content: end;
-    column-gap: 28px;
+    column-gap: 0;
   }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
     grid-area: 1 / 1;
-    justify-self: end;
-    text-align: right;
+    justify-self: center;
   }
   .pack-hud:has(> [data-row="inspect"]) > [data-row="inspect"] {
     grid-area: 1 / 2;
@@ -2391,48 +2455,42 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
     left: calc(100% + 28px);
     transform: translateY(-50%);
     justify-content: flex-start;
-    max-width: calc(50vw - 196px);
+    max-width: calc(52vw - 340px);
   }
-  /* Too little room there for an action's words: it stands over the row. */
-  @media (max-width: 819px) {
+  /* What the keyboard finds there stands over the card, clear of the words. */
+  .pack-inspect-action:not([data-printed]):focus-visible {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    right: calc(100% + 10px);
+  }
+  /* Too narrow for the kite's line beside the row: it stands over it, under the
+     words and from their edge. */
+  @media (max-width: 979px) {
     .pack-inspect-context {
       display: contents;
     }
-    :is(.pack-calendar-range, .pack-draw-hint) {
+    .pack-calendar-range {
       position: absolute;
       top: calc(50% - 22px);
       left: calc(100% + 28px);
     }
-    .pack-inspect-action:focus-visible {
-      /* Over the card, clear of the words beside it. */
-      position: absolute;
-      bottom: calc(100% + 8px);
-      right: calc(50% + 2vw + 10px);
-    }
-  }
-  /* Narrower still, only Earlier fits beside the row: the longer lines stand
-     over it, under the words. */
-  @media (max-width: 719px) {
     .pack-draw-hint {
-      top: auto;
+      position: absolute;
       bottom: calc(100% - 3px);
-      left: calc(50% - 2vw);
+      left: calc(48vw - var(--row-at));
     }
     .pack-reading:has(+ .pack-hud [data-row="draw"]) {
       bottom: 88px;
     }
   }
-  @media (max-width: 547px) {
+  /* And for the calendar's. */
+  @media (max-width: 829px) {
     .pack-calendar-range {
-      left: calc(100% + 12px);
+      top: auto;
+      bottom: calc(100% - 3px);
+      left: calc(48vw - var(--row-at));
     }
-    .pack-hud:has(> [data-row="inspect"]) > [data-row="hint"] {
-      grid-area: auto;
-      position: absolute;
-      bottom: 66px;
-      left: 48%;
-    }
-    .pack-reading:has(+ .pack-hud [data-row="hint"]) {
+    .pack-reading:has(+ .pack-hud [data-row="range"]) {
       bottom: 88px;
     }
   }
@@ -2583,6 +2641,37 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
 /* Not fetched while the first screen is on its way (root layout). */
 html[data-arriving] .project-figure img {
   display: none;
+}
+/* On a phone held sideways a print that wide is taller than the window: it
+   stands beside its words there, whole. */
+@media (max-height: 480px) and (min-width: 640px) {
+  .project-entry {
+    --print: min(
+      (100svh - 88px) * 16 / 9,
+      0.58 * min(45rem, 100vw - 2 * max(24px, var(--inset-x)))
+    );
+    grid-template-columns: minmax(0, 1fr) var(--print);
+    align-items: center;
+    column-gap: 32px;
+  }
+  .project-entry > :first-child {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  /* Its tags on one line, with the dots between them. */
+  .project-entry > :first-child > :first-child span {
+    display: inline;
+  }
+  .project-link::after {
+    grid-area: 1 / 2;
+    left: 0;
+    width: 100%;
+    translate: none;
+  }
+  .project-figure {
+    margin-inline: 0;
+  }
 }
 /* No scrolling to follow: the picture stands finished. */
 @media (prefers-reduced-motion: reduce), (scripting: none) {
@@ -2799,6 +2888,8 @@ html[data-arriving] .project-figure img {
     --row: 12cqw;
     width: 89cqw;
     padding: 7cqw 3cqw 7cqw 6cqw;
+    /* The pile leans to the right: as far from either side with this. */
+    margin-right: 3cqw;
   }
   .ruling-sheet[data-under] {
     height: 98cqw;
