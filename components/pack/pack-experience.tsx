@@ -1317,6 +1317,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     };
     const onPop = () => {
       if (screen.phase === "unfolded" && !isDetailRoute(window.location.pathname) && undrawn()) {
+        // Its card comes to the front of the hand, as when the stage was here (REFOLD).
+        if (!swiped() && screen.over?.phase === "hand") writeFront(screen.index);
         document.documentElement.dataset.leaving = "1";
         window.location.reload();
         return;

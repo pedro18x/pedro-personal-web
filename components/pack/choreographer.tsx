@@ -1975,6 +1975,8 @@ export function Choreographer({
           // on to the page as its picture.
           const { front } = PAGE_TRIP;
           const direct = from?.phase !== "hand" && from?.phase !== "inspecting";
+          // A page loaded again: the stage comes up under it, long since opened.
+          if (direct) hidePouch();
           // Called back while it was still on its way home.
           const again = trip.as === "front" && trip.index === state.index && trip.at.v > 0;
           trip.index = state.index;
