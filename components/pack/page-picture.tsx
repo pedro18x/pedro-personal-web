@@ -32,7 +32,7 @@ interface Flight {
   scratch: ReturnType<typeof scratchOff> | undefined;
   /** The header's picture coming up through them, and how it is laid there stroke by stroke. */
   colour: HTMLElement;
-  lay: ((there: number) => void) | undefined;
+  lay: ((there: number, top?: number) => void) | undefined;
   /** The page's writing, which comes in as the picture clears it. */
   words: Words | null;
   picture: PagePicture;
@@ -286,7 +286,7 @@ export function PagePictureFlight({
     whole.alt = "";
     whole.decoding = "sync";
     whole.src = header.currentSrc || header.src;
-    const laid = as === "front" ? strokeIn(header) : null;
+    const laid = as === "held" ? null : strokeIn(header);
     const colour = laid?.canvas ?? whole;
     place(colour, 0, 0, picture.width, picture.height);
     layer.append(root);
@@ -433,7 +433,7 @@ export function PagePictureFlight({
       ? smoothstep(e, 0.1, 0.42)
       : shade
         ? smoothstep(e, 0.22, 0.5)
-        : smoothstep(e, 0, 0.5);
+        : smoothstep(e, 0, 0.34);
     const open = front
       ? smoothstep(e, 0.42, 0.96)
       : shade
@@ -443,13 +443,17 @@ export function PagePictureFlight({
       ? smoothstep(e, f.lay ? 0.14 : 0.3, 0.62)
       : shade
         ? smoothstep(e, 0.28, 0.58)
-        : smoothstep(e, 0.08, 0.5);
+        : smoothstep(e, f.lay ? 0.2 : 0.08, f.lay ? 0.64 : 0.5);
     const inset = (past: number, window = past < 0 ? 0 : past) =>
       lerp(past, Math.max(0, window), trim) * (1 - open) * unit;
     const { window } = f.picture.front;
     const cut = (from: number, to: number, share: number) =>
       shade ? from + (to - from) * share : undefined;
-    const top = inset(print.y, cut(print.y, print.y + print.h, window.top));
+    // The reverse's print ends in loose strokes at its top, and that edge goes up
+    // ahead: it is the header's own by the time the paper is gone from under it.
+    const top = shade
+      ? inset(print.y, cut(print.y, print.y + print.h, window.top))
+      : print.y * (1 - smoothstep(e, 0.24, 0.56)) * unit;
     const left = inset(print.x, cut(print.x, print.x + print.w, window.left));
     const right = inset(
       width - print.x - print.w,
@@ -474,11 +478,19 @@ export function PagePictureFlight({
         for (let i = 0; i < 8; i += 2) quad[i] += aside;
       }
     }
+    // One off a reverse is larger than its place too, and would come up over the
+    // writing above it on a phone: it comes up to that place and no further.
+    else {
+      const py = (quad[7] - quad[1]) / (height * unit);
+      const high = to.top - Math.min(quad[1], quad[3]) - top * py;
+      const down = high > 0 ? ((high * high) / (high + SOFT)) * smoothstep(e, 0, 0.3) : 0;
+      for (let i = 1; i < 8; i += 2) quad[i] += down;
+    }
     const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
-    if (f.lay) f.lay(tint);
+    if (f.lay) f.lay(tint, shade ? 0 : top / (height * unit));
     else f.colour.style.opacity = tint.toFixed(3);
     // The reverse's print thins out into bare paper at its top: the colours start as softly.
-    if (!shade) {
+    if (!shade && !f.lay) {
       const sky = smoothstep(e, 0.22, 0.56);
       f.colour.style.maskImage =
         sky < 1 ? `linear-gradient(rgb(0 0 0 / ${sky.toFixed(3)}), #000 45%)` : "";

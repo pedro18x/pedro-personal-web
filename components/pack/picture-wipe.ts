@@ -11,6 +11,8 @@ const WIDE = 720;
 const TALL = 333;
 /** How much of the width the loose strokes ahead of the line take. */
 const REACH = 0.42;
+/** How deep the loose strokes go at an edge that is still on its way (px). */
+const FRAYED = 44;
 /** The way the strokes are drawn, as in the pictures' own edges: up to the right. */
 const SLANT = -0.23;
 
@@ -218,7 +220,8 @@ export async function readyScratch(header: HTMLImageElement) {
  * The header's picture over the card's art, laid stroke by stroke from the
  * right: the art moves and may be at any moment of its loop, and faded into
  * the header's it would show the same person twice. Returns how to draw it
- * for how much is there.
+ * for how much is there, and how much of its height is still cut off at the
+ * `top`: it ends there in loose strokes too.
  */
 export function strokeIn(header: HTMLImageElement) {
   const turn = strokeOrder(WIDE);
@@ -228,16 +231,20 @@ export function strokeIn(header: HTMLImageElement) {
   const image = ctx.createImageData(WIDE, TALL);
   image.data.set(paper.over);
   const edge = 0.05 * REACH;
-  let last = -1;
-  const paint = (there: number) => {
-    if (there === last) return;
-    last = there;
+  let last = "";
+  const paint = (there: number, top = 0) => {
+    const now = `${there} ${top}`;
+    if (now === last) return;
+    last = now;
     const line = there * (1 + REACH + edge);
     for (let y = 0, i = 0; y < TALL; y++) {
       const lean = 0.12 * (y / TALL);
+      const under = top > 0 ? (y - top * TALL) / FRAYED : Infinity;
       for (let x = 0; x < WIDE; x++, i++) {
-        const t = (line - 0.88 * (1 - x / WIDE) - lean - (turn[i] / 255) * REACH) / edge;
-        image.data[i * 4 + 3] = (255 - paper.bare[i]) * Math.min(1, Math.max(0, t));
+        const thin = turn[i] / 255;
+        const t = (line - 0.88 * (1 - x / WIDE) - lean - thin * REACH) / edge;
+        const laid = Math.min(1, Math.max(0, t), Math.max(0, (under - thin) / 0.08));
+        image.data[i * 4 + 3] = (255 - paper.bare[i]) * laid;
       }
     }
     ctx.putImageData(image, 0, 0);
