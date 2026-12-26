@@ -23,7 +23,9 @@ html:has(.flight-table) {
   background: #f7f8f3;
   color: #272a29;
   --side: max(clamp(16px, 3vw, 44px), var(--inset-x));
-  padding: 0 var(--side) max(env(safe-area-inset-bottom), 20px);
+  /* Where the stage has its row of buttons (.pack-hud). */
+  --foot: max(20px, env(safe-area-inset-bottom));
+  padding: 0 var(--side) var(--foot);
   display: flex;
   flex-direction: column;
 }
@@ -103,7 +105,7 @@ html:has(.flight-table) {
 }
 .flight-notice {
   position: absolute;
-  top: calc(100% + 6px);
+  bottom: calc(100% + 10px);
   inset-inline: 0;
   color: #51554e;
   text-align: center;
@@ -117,10 +119,6 @@ html:has(.flight-table) {
   background: #f8f9f4;
   border-radius: 4.5% / 4.12%;
   overflow: hidden;
-  box-shadow:
-    0 0 0 1px #1a292019,
-    -1px 3px 6px -3px #1f2e2216,
-    -14px 32px 36px -18px #1f2e2237;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -140,6 +138,9 @@ html:has(.flight-table) {
   align-items: center;
   justify-content: center;
   gap: 8px;
+}
+.flight-actions .pack-pill {
+  font-size: min(0.875rem, 22px, max(14px, 4vw));
 }
 .flight-actions[data-gone] {
   position: absolute;
@@ -164,13 +165,21 @@ html:has(.flight-table) {
 .flight-actions button[data-replay="skip"] svg {
   translate: var(--skip);
 }
-.flight-actions button:last-child {
-  color: var(--ink);
-  border-color: color-mix(in srgb, var(--ink) 28%, transparent);
+/* The sheet lies in the middle of what the row leaves it, there or not yet. */
+.postcard .flight-table {
+  padding-bottom: 60px;
 }
-@media (hover: hover) and (pointer: fine) {
-  .flight-actions button:last-child:hover:not(:only-child, :disabled, [aria-disabled="true"]) {
-    border-color: color-mix(in srgb, var(--ink) 46%, transparent);
+.postcard .flight-tools {
+  position: absolute;
+  bottom: var(--foot);
+}
+@media (min-width: 600px) and (min-height: 700px) {
+  .postcard {
+    --foot: clamp(28px, 4svh, 52px);
+  }
+  .postcard .flight-notice {
+    top: calc(100% + 6px);
+    bottom: auto;
   }
 }
 @media (max-width: 599px) {
@@ -190,7 +199,7 @@ html:has(.flight-table) {
 }
 @media (max-width: 354px) {
   .flight-actions .pack-pill {
-    font-size: 0.8125rem;
+    font-size: min(0.8125rem, 14px);
   }
   .flight-actions button:not(:last-child) svg {
     display: none;
@@ -207,11 +216,14 @@ html:has(.flight-table) {
     grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
     grid-template-rows: 1fr;
     column-gap: clamp(14px, 3vw, 32px);
+    padding-bottom: 10px;
   }
   .postcard .flight-print {
     display: contents;
   }
   .postcard .flight-tools {
+    position: relative;
+    bottom: auto;
     grid-area: 1/3;
     justify-self: start;
     min-width: 0;
@@ -359,7 +371,7 @@ html:has(.flight-table) {
   transform: translateX(-50%);
   pointer-events: auto;
 }
-.flight-card :is(.flight-keys, .flight-notice) {
+.flight-card .flight-keys {
   top: auto;
   bottom: calc(100% + 10px);
 }
@@ -369,11 +381,6 @@ html:has(.flight-table) {
 .flight-card .flight-back:not(:only-child),
 .flight-list .flight-back:not(:only-child) {
   padding: 0;
-}
-.flight-card .flight-back:only-child,
-.flight-list .flight-back:only-child {
-  color: #272e2a;
-  border-color: #d8ddd6;
 }
 @media (min-width: 600px) and (min-height: 700px) {
   .flight-card .flight-tools {

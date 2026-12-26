@@ -134,7 +134,8 @@ function makeFlight() {
     }
     const ca = Math.cos(sa),
       si = Math.sin(sa);
-    const z = 10 + 22 * mixed(wind, 1, mix);
+    const lift = mixed(wind, 1, mix);
+    const z = 10 + 22 * lift;
     let px = FIGURE.hand.x,
       py = FIGURE.hand.y;
     for (let i = 1; i <= 24; i++) {
@@ -147,7 +148,8 @@ function makeFlight() {
         tx = mixed(tx, at.x, mix);
         ty = mixed(ty, at.y, mix);
       }
-      thread(px, py, tx - px, ty - py, 1 + (z - 2) * u, 1.45);
+      // Up to the sail from below: its wings fold back, and hide the line's end.
+      thread(px, py, tx - px, ty - py, 1 + (z - 2 - 9 * lift) * u, 1.45);
       px = tx;
       py = ty;
     }

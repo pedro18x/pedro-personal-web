@@ -371,14 +371,14 @@ export function Postcard({ inline }: { inline?: Inline }) {
                 </button>
               )}
               {received ? (
-                <button className="pack-pill" type="button" onClick={fresh}>
+                <button className="pack-pill pack-pill-primary" type="button" onClick={fresh}>
                   <PenLine size={15} aria-hidden />
                   Draw your own
                 </button>
               ) : (
                 <ShareLink
                   href={"/postcard#" + encodeFlight(lines)}
-                  className="pack-pill"
+                  className="pack-pill pack-pill-primary"
                   title="A flight for you"
                   onSent={(copied) => setNotice(copied ? COPIED : "")}
                 >

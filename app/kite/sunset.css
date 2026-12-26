@@ -60,14 +60,6 @@
     box-shadow var(--join);
 }
 /* Apart, each half throws its own shadow; joined, they are one sheet with one. */
-.diptych,
-.shore {
-  --shade: 1;
-  box-shadow:
-    0 1px 3px rgb(31 46 34 / calc(0.1 * var(--shade))),
-    -2px 5px 10px rgb(31 46 34 / calc(0.08 * var(--shade))),
-    -11px 22px 32px -15px rgb(31 46 34 / calc(0.27 * var(--shade)));
-}
 .bay:is([data-open="false"], [data-parting]) .diptych,
 .bay[data-open="true"]:not([data-parting]) .shore {
   --shade: 0;
@@ -81,19 +73,17 @@
     transform var(--travel),
     box-shadow var(--join);
 }
-.shore::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid #20113816;
-  border-radius: inherit;
-}
 .coast {
   background-image: url(/kite/bay-left.webp);
 }
 .beacon {
   background-image: url(/kite/bay-right.webp);
   border-radius: 0 4.8% 4.8% 0 / 0 3.44% 3.44% 0;
+}
+/* Out of the window it throws none into it. */
+.bay[data-side="left"] .beacon,
+.bay[data-side="right"] .coast {
+  --shade: min(1, 4 * var(--pull));
 }
 .bay[data-side="left"]:not([data-near]) .beacon,
 .bay[data-side="right"]:not([data-near]) .coast {
@@ -169,8 +159,12 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(20px, env(safe-area-inset-bottom));
   inset-inline: 0;
+}
+/* With the browser's text set large they still stand side by side. */
+.bay-actions .pack-pill {
+  font-size: min(0.875rem, 22px, max(14px, 6.6vw - 8.5px));
 }
 .bay-notice {
   position: absolute;
@@ -192,21 +186,33 @@
     inset: calc(100% + 6px) auto auto;
   }
 }
-/* On a phone held sideways they stand beside the sheet, under the menu's own
-   right edge: the sheet, or both halves together, moves aside for them, and a
-   little down from the menu. */
+/* On a phone held sideways they stand beside the sheet, at its foot, and a
+   little down from the menu. The sheet, or both halves together, ends at the
+   same line before them (--edge), as near the middle as either can be. */
 @media (max-height: 520px) {
+  .bay,
+  .bay-actions {
+    --single: min(48vw, 56dvh);
+    --beside: 210px;
+    --together: min(50vw - var(--bar-side) - var(--beside) / 2, 54dvh);
+    --edge: max(
+      50vw + (var(--single) + 2 * var(--together)) / 4 - var(--beside) / 2,
+      var(--bar-side) + 2 * var(--together)
+    );
+  }
   .bay {
     padding-top: 16px;
-    --single: min(48vw, 56dvh);
-    --beside: 206px;
-    --together: min(calc(50vw - var(--bar-side) - var(--beside) / 2), 54dvh);
-    --aside: calc(var(--beside) / 2);
+    --aside: calc(
+      50vw + (1 - var(--pull)) * var(--single) / 2 + var(--pull) * var(--together) - var(--edge)
+    );
   }
   .bay-actions {
-    inset: auto var(--bar-side) max(14px, env(safe-area-inset-bottom)) auto;
+    inset: auto auto calc(50dvh - 8px - var(--single) * 352 / 504) calc(var(--edge) + 28px);
     flex-direction: column;
-    align-items: flex-end;
+    align-items: flex-start;
+  }
+  .bay-actions .pack-pill {
+    font-size: min(0.875rem, 15px);
   }
 }
 /* The sheet at rest has its top and foot on whole pixels, so the string on it
