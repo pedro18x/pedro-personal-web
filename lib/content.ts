@@ -8,7 +8,8 @@ export const site = {
   name: "Pedro Ernesto",
   role: "Software engineer",
   email: "pedroernestovogado@gmail.com",
-  url: "https://pedroernesto.me/",
+  /** With www: the address without it only redirects here. */
+  url: "https://www.pedroernesto.me/",
   github: "https://github.com/pedro18x",
   githubUser: "pedro18x",
   linkedin: "https://linkedin.com/in/pedroernestovogado",
