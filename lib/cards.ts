@@ -104,9 +104,9 @@ export const cards: Card[] = [
     rarity: "common",
     collectorNumber: 1,
     frontSummary: "Software engineer\nfrom Brazil.",
-    reverseHeading: "Hi, I'm Pedro.",
+    reverseHeading: "Hi, I’m Pedro.",
     reverseBody: [
-      "I'm a software engineer from Brazil, working at Maestro. I\u00A0go wherever the problem is.",
+      "I’m a software engineer from Brazil, working at Maestro. I\u00A0go\u00A0wherever\u00A0the\u00A0problem\u00A0is.",
       "No holographic version of me exists. Yet.",
     ],
     primaryAction: { kind: "unfold", label: "Write to me", route: "/contact" },
@@ -127,7 +127,7 @@ export const cards: Card[] = [
       {
         title: "Computer Science",
         note: "2023 to 2026",
-        text: "Bachelor's at UNIPÊ. Thesis with highest honors.",
+        text: "Bachelor’s at UNIPÊ. Thesis with highest honors.",
       },
       {
         title: "Computing tutor",
@@ -192,7 +192,7 @@ export const cards: Card[] = [
       {
         title: "Maestro",
         note: "Mar 2026 to now",
-        text: "I work across Maestro Studio, our open-source CLI, and the tools that let AI agents test apps.",
+        text: "I work across Maestro Studio, our\u00A0open-source\u00A0CLI, and the tools that\u00A0let\u00A0AI\u00A0agents test apps.",
         href: "https://maestro.dev",
       },
       {

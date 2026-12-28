@@ -156,6 +156,22 @@ function creaseHeight(x: number, y: number): number {
 }
 
 /**
+ * Cuts each square of the grid along the fold that crosses it. Cut always the
+ * same way, a crease running the other way comes out as a row of teeth.
+ */
+function followFolds(g: Grid, height: (u: number, v: number) => number, z: Float32Array): void {
+  const index = g.geo.index as THREE.BufferAttribute;
+  for (let i = 0; i < index.count; i += 6) {
+    // The square as makeGrid cut it: along b to c.
+    const [a, , , b, c, d] = [0, 1, 2, 3, 4, 5].map((n) => index.getX(i + n));
+    const middle = height((g.u[a] + g.u[d]) / 2, (g.v[a] + g.v[d]) / 2);
+    const here = Math.abs((z[b] + z[c]) / 2 - middle);
+    const other = Math.abs((z[a] + z[d]) / 2 - middle);
+    if (other < here) [a, c, d, a, d, b].forEach((n, k) => index.setX(i + k, n));
+  }
+}
+
+/**
  * A seal band: two films pressed together, standing a hair off the sheet.
  * Its ribs (1 mm apart, on the print's own rib lines) are drawn per pixel
  * by the film material, finer than this grid could carry.
@@ -176,9 +192,7 @@ function sheet(front: boolean, density: number): Sheet {
   const belly = new Float32Array(n);
   const dir = front ? 1 : -1;
   const puff = front ? 1 : PACK.backInflation;
-  for (let k = 0; k < n; k++) {
-    const u = g.u[k];
-    const v = g.v[k];
+  const film = (u: number, v: number) => {
     const x = (u - 0.5) * W;
     const y = -PACK.height / 2 + v * bodyHeight;
     // A tight booster, not a pillow: the film is pulled over the card stack,
@@ -231,11 +245,17 @@ function sheet(front: boolean, density: number): Sheet {
     // The puffed body draws its sides in a little, so the flat seals stand
     // out past it at the corners, as a real pack's do.
     const side = smooth((Math.abs(x) - (W / 2 - 0.9)) / 0.9);
-    baseX[k] = x * (1 + 0.006 * along) - Math.sign(x) * 0.06 * along * side;
+    const drawn = x * (1 + 0.006 * along) - Math.sign(x) * 0.06 * along * side;
+    return { x: drawn, y, h, pillow };
+  };
+  for (let k = 0; k < n; k++) {
+    const { x, y, h, pillow } = film(g.u[k], g.v[k]);
+    baseX[k] = x;
     baseY[k] = y;
     baseZ[k] = dir * h;
     belly[k] = pillow;
   }
+  if (!front) followFolds(g, (u, v) => dir * film(u, v).h, baseZ);
   return { ...g, front, baseX, baseY, baseZ, belly };
 }
 
@@ -328,6 +348,8 @@ export interface PouchState {
   mouth: number;
   recoil: number;
   edge: number;
+  /** Radians the torn strip folds over past upright, toward the seam still closed. */
+  over?: number;
 }
 
 /* --------------------------------------------------------------- sheets */
@@ -412,8 +434,8 @@ const clamp = (x: number, lo: number, hi: number): number => (x < lo ? lo : x > 
 /**
  * The lid. Right of the tear front it lies crimped to the pouch. Left of it
  * the film is a ribbon peeled off the seam: it doubles back over the front,
- * rises toward the hand, and the length already torn bends away in one soft
- * arc, twisting a little. One frame per column; rows offset along the
+ * rises toward the hand (or folds over after it: `over`), and the length
+ * already torn bends away in one soft arc, twisting a little. One frame per column; rows offset along the
  * ribbon's height.
  */
 export function deformStrip(sp: Strip, st: PouchState): void {
@@ -432,14 +454,21 @@ export function deformStrip(sp: Strip, st: PouchState): void {
   const hz = clamp(st.hand.z - z0, 0.3, 2.2);
   vR.set(0, 0.35 + 0.8 * hy, 0.75 * hz).normalize();
   const b = Math.min(TEAR.bend, 0.5 * Ld);
-  const sArc = (b * Math.PI) / 2;
+  // A quarter turn stands the strip up; a hand on it folds it further over.
+  const over = st.over ?? 0;
+  const lean = Math.sin(over);
+  const rise = Math.cos(over);
+  const sArc = b * (Math.PI / 2 + over);
   // The straight section leaves the bend along its exact end tangent.
-  vH.copy(vR);
+  vH.copy(vR).multiplyScalar(rise);
+  vH.x += lean;
   const sStr = Math.min(0.9, Math.max(0, Ld - sArc));
-  vArcEnd.copy(vF).addScaledVector(vR, b);
-  vArcEnd.x -= b;
+  vArcEnd.copy(vF).addScaledVector(vR, b * (1 + lean));
+  vArcEnd.x -= b * rise;
   vCurl.copy(vArcEnd).addScaledVector(vH, sStr);
-  vN.crossVectors(Y, vH).normalize();
+  // The rest keeps bending the way the fold does.
+  vN.copy(vR).multiplyScalar(-lean);
+  vN.x += rise;
   const twistAmount = TEAR.twist * Math.min(1, Ld / 2.2);
 
   for (let i = 0; i <= nx; i++) {

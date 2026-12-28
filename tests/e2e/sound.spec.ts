@@ -9,10 +9,10 @@ test.describe("ui sounds", () => {
     const toggle = page.getByRole("button", { name: "Sound", exact: true });
     // An icon now (a speaker, its waves or a stroke across); the name and the pressed state carry it.
     await expect(toggle).toHaveAttribute("aria-pressed", "true");
-    await expect(toggle).toHaveAttribute("data-on", "1");
+    await expect(toggle).toHaveAttribute("aria-pressed", "true");
     await toggle.click();
     await expect(toggle).toHaveAttribute("aria-pressed", "false");
-    await expect(toggle).toHaveAttribute("data-on", "0");
+    await expect(toggle).toHaveAttribute("aria-pressed", "false");
     expect(await page.evaluate(() => localStorage.getItem("pack-sound"))).toBe("off");
     // Turning a card and putting it back with sound off must stay silent and error-free.
     await page.getByRole("button", { name: "Turn back", exact: true }).click();

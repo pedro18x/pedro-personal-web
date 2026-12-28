@@ -2,12 +2,14 @@
 
 import { FormEvent, KeyboardEvent, ReactNode, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import { Field, FieldError, FieldGroup, FieldLabel } from "@/components/ui/field";
+import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
+import { CheckDraw } from "./check-draw";
 import { useMorphedValue, useMorphingText } from "./use-morphing-text";
+import type { MessagePlane } from "@/lib/pack/message-plane";
 import { playHit } from "@/lib/pack/sound";
 import { MIX } from "@/lib/pack/sound-levels";
 import {
@@ -16,13 +18,11 @@ import {
   cleanContactField,
   normalizeContactInput,
 } from "@/lib/contact-rules";
+import { NOT_SENT, onItsWay, readAnswer, sendMessage, type Answer } from "@/lib/contact-send";
 
 type FieldName = "name" | "email" | "message";
 type Phase = "idle" | "sending" | "sent";
 type StatusLine = { text: string; failure: boolean };
-
-/** A message the contact route chose to show the visitor. */
-class ServerMessage extends Error {}
 
 const MESSAGES: Record<FieldName, string> = {
   name: "Enter your name.",
@@ -48,8 +48,9 @@ function validate(field: FieldName, raw: string): string | undefined {
   return cleanContactField(value, field) === null ? MESSAGES[field] : undefined;
 }
 
-/** Longest wait for the route before the form says it was not sent. */
-const SEND_TIMEOUT_MS = 15000;
+const SENT = "Sent. I’ll reply by email.";
+/** Longest the receipt waits for the paper plane to be folded. */
+const FOLD_TIMEOUT_MS = 1500;
 
 /**
  * The draft, per tab: it survives the page folding back into its card, the
@@ -96,26 +97,85 @@ function clearDraft() {
   } catch {}
 }
 
-/** A check drawn stroke by stroke (stroke-dashoffset); see .check-draw in globals.css. */
-function CheckDraw() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.4"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="check-draw size-4"
-      aria-hidden="true"
-    >
-      <path d="M4.5 12.5l5 5 10.5-11.5" pathLength={1} />
-    </svg>
-  );
+/**
+ * The message is as tall as its text (field-sizing in ui/textarea.tsx). An older
+ * Safari cannot do that, so there the height is set from the text here. Its
+ * row holds its own height meanwhile: the page never gets shorter in between,
+ * so it does not jump.
+ */
+function growField(field: HTMLElement) {
+  const row = field.closest<HTMLElement>(".letter-row");
+  if (!row || CSS.supports("field-sizing", "content")) return;
+  row.style.minHeight = `${row.offsetHeight}px`;
+  field.style.height = "auto";
+  field.style.height = `${field.scrollHeight}px`;
+  row.style.minHeight = "";
 }
 
-const inputClasses =
-  "field-input text-base focus-visible:ring-0 aria-invalid:ring-0 md:text-[0.9375rem]";
+/** The foot of the line being written, in the window. */
+function writtenLine(field: HTMLTextAreaElement) {
+  const { bottom } = field.getBoundingClientRect();
+  const foot = bottom - parseFloat(getComputedStyle(field).paddingBottom);
+  const at = field.selectionEnd;
+  if (at === field.value.length) return foot;
+  // Half way up the text: as much higher as what comes after it is tall.
+  const copy = field.cloneNode() as HTMLTextAreaElement;
+  copy.removeAttribute("id");
+  copy.removeAttribute("name");
+  copy.style.cssText = `position:absolute;visibility:hidden;height:0;min-height:0;width:${field.offsetWidth}px`;
+  field.after(copy);
+  const [whole, before] = [field.value, field.value.slice(0, at)].map((text) => {
+    copy.value = text;
+    return copy.scrollHeight;
+  });
+  copy.remove();
+  return foot - (whole - before);
+}
+
+/** How far that line stays clear of the keyboard (px): Safari's small address bar lies over its edge. */
+const CLEAR_OF_KEYS = 40;
+
+/**
+ * An iPhone lays its keyboard over the page and scrolls to the words before
+ * the field has grown, so the line being written ended up underneath. This
+ * brings it up, with room under the page for as long as the field is written in.
+ * (Safari has innerHeight grow with the page once it has scrolled it for the
+ * keyboard, and counts the scroll from the part that shows: neither is a
+ * measure of what is hidden.)
+ */
+function keepInSight(field: HTMLTextAreaElement, again = true) {
+  const view = window.visualViewport;
+  const keys = view ? document.documentElement.clientHeight - view.height : 0;
+  if (!view || keys < 120) return;
+  const shown = view.pageTop - window.scrollY + view.height;
+  const hidden = Math.ceil(writtenLine(field) + CLEAR_OF_KEYS - shown);
+  if (hidden <= 0) return;
+  document.body.style.paddingBottom ||= `${keys}px`;
+  window.scrollBy({ top: hidden, behavior: "instant" });
+  // The new room counts from the next frame on.
+  if (again) requestAnimationFrame(() => keepInSight(field, false));
+}
+
+/** The room goes again with the keyboard, the page first where it would end up. */
+function giveRoomBack() {
+  const { body, documentElement: page } = document;
+  const room = parseFloat(body.style.paddingBottom) || 0;
+  if (!room) return;
+  const end = page.scrollHeight - room - window.innerHeight;
+  if (window.scrollY > end) window.scrollTo({ top: Math.max(0, end) });
+  setTimeout(() => (body.style.paddingBottom = ""), 500);
+}
+
+/** The paper plane a message leaves as; it comes in once someone writes. */
+type PlaneModule = typeof import("@/lib/pack/message-plane");
+let planeModule: PlaneModule | null = null;
+const loadPlane = () =>
+  void import("@/lib/pack/message-plane").then(
+    (m) => (planeModule = m),
+    () => {},
+  );
+
+const inputClasses = "field-input text-base focus-visible:ring-0 aria-invalid:ring-0";
 
 interface ContactFieldProps {
   id: string;
@@ -126,9 +186,10 @@ interface ContactFieldProps {
 }
 
 /**
- * A shadcn-style field (Field + data-invalid/aria-invalid) in the site's
- * language: an uppercase mono label, a bottom hairline and the focus
- * underline that grows from the left (.focus-line).
+ * A shadcn-style field (Field + data-invalid/aria-invalid) as a row of the
+ * letter: an uppercase mono label, the words beside it and the row's own
+ * rule, which draws in ink from the left while the row is written on. The
+ * error has its place inside the row, so nothing moves when it shows.
  */
 function ContactField({ id, label, error, children }: ContactFieldProps) {
   // The line blurs across a change of message and fades out when it clears.
@@ -138,20 +199,18 @@ function ContactField({ id, label, error, children }: ContactFieldProps) {
   const line = shown.text || error;
   return (
     <Field
-      className="field gap-1.5 data-[invalid=true]:text-foreground"
+      className="letter-row data-[invalid=true]:text-foreground"
       data-invalid={error ? true : undefined}
     >
       {/* Red only on the field's rule and its help text; the label stays ink. */}
       <FieldLabel
         htmlFor={id}
-        className="font-mono text-[0.6875rem] font-normal uppercase tracking-[0.08em] text-faint transition-colors duration-150 [.field:focus-within_&]:text-foreground"
+        className="letter-label font-mono text-[0.75rem] font-normal uppercase tracking-[0.08em]"
       >
         {label}
       </FieldLabel>
       {children}
-      {/* `block` over .morphable's inline-block, which would set the line in
-          the page's taller line box and grow this row as it appears. */}
-      <div className="min-h-[1.1rem]">
+      <div className="letter-error">
         {line && (
           <FieldError
             id={`${id}-error`}
@@ -175,7 +234,8 @@ function ContactField({ id, label, error, children }: ContactFieldProps) {
  * a check on success, with no toasts. One press sends.
  */
 export function ContactForm() {
-  const [phase, setPhase] = useState<Phase>("idle");
+  // A message can still be on its way from before the visitor left the page.
+  const [phase, setPhase] = useState<Phase>(() => (onItsWay() ? "sending" : "idle"));
   // The status line and whether it reports a failure (set in ink, not grey:
   // a message that did not go is the one line a visitor must not miss).
   const [status, setStatus] = useState<StatusLine>({ text: "", failure: false });
@@ -184,8 +244,16 @@ export function ContactForm() {
   // Any field holds text (the draft is kept; see DRAFT_KEY).
   const [dirty, setDirty] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
-  const { text: buttonText, morphing, morph } = useMorphingText("Send message");
+  const sheetRef = useRef<HTMLDivElement>(null);
+  const {
+    text: buttonText,
+    morphing,
+    morph,
+  } = useMorphingText(phase === "sending" ? "Sending…" : "Send message");
   const statusM = useMorphedValue(status.text);
+  // The words are on their way: until the answer is there the sheet takes no
+  // others (they would go unseen, and then with the ones that were sent).
+  const away = phase === "sending" ? { readOnly: true, tabIndex: -1 } : {};
   // A press clears the last line, and the next one goes up only once the
   // hook has dropped it, however slow the page is: a fast answer never brings
   // the old line back. With nothing on screen it goes up at once.
@@ -197,29 +265,97 @@ export function ContactForm() {
   }, [nextStatus, statusM.text]);
 
   const resetTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const request = useRef<AbortController | null>(null);
-  // The message field's height held through the receipt (see handleSubmit).
-  const heldHeight = useRef<string | null>(null);
+  // Counts up as the page goes away, so a late answer finds nobody here.
+  const visit = useRef(0);
+  const plane = useRef<MessagePlane | null>(null);
+  // The message field's height is held through the receipt (see handleSubmit).
+  const heldHeight = useRef(false);
 
-  // The held height goes on the field's next input, so it follows its text
-  // again. A height the visitor dragged it to since then is theirs and stays.
-  function releaseHeight(field: HTMLTextAreaElement) {
-    if (heldHeight.current === null) return;
-    if (field.style.height === heldHeight.current) field.style.height = "";
-    heldHeight.current = null;
+  // The height goes on the field's next input, so it follows its text again.
+  function followText(field: HTMLTextAreaElement) {
+    if (heldHeight.current) field.style.height = "";
+    heldHeight.current = false;
+    growField(field);
+    keepInSight(field);
+  }
+
+  // The sheet under the one that was sent is a fresh one: with the answer read
+  // it goes back to a sheet's own height, Send and the answer with it.
+  function freshSheet(field: HTMLTextAreaElement) {
+    if (!heldHeight.current) return;
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const pad = field.closest<HTMLElement>(".letter-pad")!;
+    const tall = field.offsetHeight;
+    heldHeight.current = false;
+    // Measured with the pad held, or the page would be short for a moment and
+    // lose its place.
+    pad.style.minHeight = `${pad.offsetHeight}px`;
+    field.style.height = "";
+    growField(field);
+    const rest = field.offsetHeight;
+    pad.style.minHeight = "";
+    field.animate([{ height: `${tall}px` }, { height: `${rest}px` }], {
+      duration: 480,
+      easing: "cubic-bezier(0.45, 0, 0.15, 1)",
+    });
   }
 
   useEffect(
     () => () => {
       if (resetTimer.current) clearTimeout(resetTimer.current);
-      request.current?.abort();
+      visit.current++;
+      plane.current?.destroy();
+      // A field that goes with its page does not say it lost the focus: the
+      // room made for the keyboard goes here (giveRoomBack).
+      document.body.style.paddingBottom = "";
     },
     [],
   );
 
   // A draft from earlier in this tab comes back into the empty fields.
   useEffect(() => {
-    if (formRef.current && restoreDraft(formRef.current)) setDirty(true);
+    if (!formRef.current || !restoreDraft(formRef.current)) return;
+    setDirty(true);
+    loadPlane();
+    const message = fieldOf(formRef.current, "message");
+    if (message) growField(message);
+  }, []);
+
+  // What came of a message the visitor walked away from.
+  useEffect(() => {
+    const answer = onItsWay();
+    if (answer && formRef.current) void finish(answer, formRef.current);
+    if (answer) return;
+    const last = readAnswer();
+    if (last?.sent) setNextStatus({ text: SENT, failure: false });
+    else if (last) setNextStatus({ text: last.reason || NOT_SENT, failure: true });
+    // Only as the page opens: finish() works on refs and setters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A press on Send from before the form listened was kept (EARLY in the root
+  // layout): it counts now.
+  useEffect(() => {
+    const form = formRef.current;
+    if (!form) return;
+    form.dataset.ready = "";
+    if (form.dataset.due === undefined) return;
+    delete form.dataset.due;
+    if (form.requestSubmit) form.requestSubmit();
+    else form.querySelector<HTMLButtonElement>("[type=submit]")?.click();
+  }, []);
+
+  // Turned on its side, a phone gives the same text fewer lines.
+  useEffect(() => {
+    let width = window.innerWidth;
+    const turned = () => {
+      if (window.innerWidth === width || !formRef.current) return;
+      width = window.innerWidth;
+      const message = fieldOf(formRef.current, "message");
+      if (message?.value) growField(message);
+    };
+    window.addEventListener("resize", turned);
+    return () => window.removeEventListener("resize", turned);
   }, []);
 
   // Reward early, punish late: leaving an EMPTY field shows no error (a
@@ -251,12 +387,11 @@ export function ContactForm() {
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (phase !== "idle" || request.current) return;
+    if (phase !== "idle" || onItsWay()) return;
     // A new press clears the last line (the receipt or a failure); the next
     // one waits for that clear to finish (see nextStatus).
     setNextStatus(null);
     setStatus((line) => ({ ...line, text: "" }));
-    const showStatus = (text: string, failure = false) => setNextStatus({ text, failure });
 
     const form = event.currentTarget;
     const data = new FormData(form);
@@ -285,65 +420,75 @@ export function ContactForm() {
     setPhase("sending");
     morph("Sending…");
     playHit(MIX.send);
+    // The sheet with the words lifts off the one under it and folds while the
+    // message is on its way. Without the module (or motion) the button says it all.
+    plane.current?.destroy();
+    plane.current =
+      planeModule && sheetRef.current && !matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? planeModule.foldMessage(
+            sheetRef.current,
+            form.closest(".pack-page")?.querySelector(".paper-view img") ?? null,
+          )
+        : null;
 
-    const controller = new AbortController();
-    request.current = controller;
-    // A stalled request ends as a failure the visitor can act on, not an
-    // endless "Sending…". An abort without it is the page going away.
-    let timedOut = false;
-    const timer = setTimeout(() => {
-      timedOut = true;
-      controller.abort();
-    }, SEND_TIMEOUT_MS);
-    try {
-      const response = await fetch("/api/contact", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...values, [HONEYPOT_FIELD]: trap }),
-        signal: controller.signal,
-      });
-      if (!response.ok) {
-        const data = (await response.json().catch(() => null)) as { error?: unknown } | null;
-        throw new ServerMessage(typeof data?.error === "string" ? data.error : "");
-      }
+    const answer = sendMessage({ ...values, [HONEYPOT_FIELD]: trap });
+    // The kept draft goes with the message, whether or not this page is still open.
+    void answer.then(({ sent }) => sent && clearDraft());
+    void finish(answer, form);
+  }
 
-      setPhase("sent");
-      morph("");
-      playHit(MIX.sent);
-      showStatus("Sent. I'll reply by email.");
-      // The field grows with its text (field-sizing), so emptying a long
-      // message would shrink it in one frame and lift the Send row under the
-      // pointer as the check draws. It keeps its height until the next input.
-      // A height the visitor set by dragging the corner is left alone.
-      const message = form.elements.namedItem("message");
-      if (message instanceof HTMLTextAreaElement && !message.style.height) {
-        message.style.height = `${message.offsetHeight}px`;
-        heldHeight.current = message.style.height;
-      }
-      form.reset();
-      clearDraft();
-      setDirty(false);
-      setTouched({});
-      setErrors({});
-      // The button comes back; the receipt stays until the next press.
-      resetTimer.current = setTimeout(() => {
-        resetTimer.current = null;
-        morph("Send message");
-        setPhase("idle");
-      }, 2600);
-    } catch (err) {
-      if (controller.signal.aborted && !timedOut) return;
+  /** The answer to a message, from the press here or from before the visitor left. */
+  async function finish(answer: Promise<Answer>, form: HTMLFormElement) {
+    const mine = visit.current;
+    const { sent, reason } = await answer;
+    if (visit.current !== mine) return;
+    if (!sent) {
+      // Here to see it, so it need not wait for the next visit.
+      readAnswer();
+      // The sheet unfolds back onto the page, words and all.
+      plane.current?.unfold();
       morph("Send message");
-      // The route's own wording when it has one (not configured, rate limited);
-      // network failures get the generic line.
-      const own = err instanceof ServerMessage && err.message ? err.message : "";
       playHit(MIX.error);
-      showStatus(own || "Not sent. Try again, or email me.", true);
+      setNextStatus({ text: reason || NOT_SENT, failure: true });
       setPhase("idle");
-    } finally {
-      clearTimeout(timer);
-      request.current = null;
+      return;
     }
+    // The answer can beat the folds: the plane leaves once it is one. A tab in
+    // the background has no frames to fold in, so the wait has an end.
+    await Promise.race([
+      plane.current?.folded,
+      new Promise((done) => setTimeout(done, FOLD_TIMEOUT_MS)),
+    ]);
+    if (visit.current !== mine) return;
+    readAnswer();
+    if (plane.current) {
+      plane.current.fly();
+      playHit(MIX.rise);
+    }
+    setPhase("sent");
+    morph("");
+    playHit(MIX.sent);
+    setNextStatus({ text: SENT, failure: false });
+    // The field grows with its text (field-sizing), so emptying a long
+    // message would shrink it in one frame and lift the Send row under the
+    // pointer as the check draws. It keeps its height until that is over.
+    const message = fieldOf(form, "message");
+    if (message) {
+      message.style.height = `${message.offsetHeight}px`;
+      heldHeight.current = true;
+    }
+    form.reset();
+    clearDraft();
+    setDirty(false);
+    setTouched({});
+    setErrors({});
+    // The button comes back; the receipt stays until the next press.
+    resetTimer.current = setTimeout(() => {
+      resetTimer.current = null;
+      morph("Send message");
+      setPhase("idle");
+      if (message) freshSheet(message as HTMLTextAreaElement);
+    }, 2600);
   }
 
   return (
@@ -355,15 +500,16 @@ export function ContactForm() {
       method="post"
       onSubmit={handleSubmit}
       onInput={(e) => setDirty(saveDraft(e.currentTarget))}
+      onFocus={loadPlane}
       noValidate
+      suppressHydrationWarning
       data-dirty={dirty ? "" : undefined}
       data-busy={phase === "sending" ? "" : undefined}
-      className="flex flex-col gap-4"
+      className="flex flex-col gap-5 sm:gap-7"
     >
-      <FieldGroup className="gap-3">
-        {/* Name and email side by side when the COLUMN has room (a container
-            variant): beside a side rail, a wide viewport is not a wide column. */}
-        <div className="grid gap-3 @lg:grid-cols-2 @lg:gap-4">
+      {/* One sheet of paper, and it is what folds: another lies under it. */}
+      <div className="letter-pad">
+        <div ref={sheetRef} className="letter">
           <ContactField
             id="contact-name"
             name="name"
@@ -387,6 +533,7 @@ export function ContactForm() {
               onBlur={(e) => handleBlur("name", e.currentTarget.value)}
               onChange={(e) => handleChange("name", e.currentTarget.value)}
               onKeyDown={focusNextOnEnter("email")}
+              {...away}
             />
           </ContactField>
           <ContactField
@@ -409,32 +556,43 @@ export function ContactForm() {
               onBlur={(e) => handleBlur("email", e.currentTarget.value)}
               onChange={(e) => handleChange("email", e.currentTarget.value)}
               onKeyDown={focusNextOnEnter("message")}
+              {...away}
+            />
+          </ContactField>
+          <ContactField
+            id="contact-message"
+            name="message"
+            label="Message"
+            error={touched.message ? errors.message : undefined}
+          >
+            <Textarea
+              id="contact-message"
+              name="message"
+              required
+              aria-invalid={touched.message && errors.message ? true : undefined}
+              aria-describedby={
+                touched.message && errors.message ? "contact-message-error" : undefined
+              }
+              className={inputClasses}
+              onFocus={(e) => {
+                // A draft may be longer than what the keyboard leaves of the page.
+                const field = e.currentTarget;
+                const up = () => document.activeElement === field && keepInSight(field);
+                window.visualViewport?.addEventListener("resize", up, { once: true });
+              }}
+              onBlur={(e) => {
+                giveRoomBack();
+                handleBlur("message", e.currentTarget.value);
+              }}
+              onChange={(e) => {
+                followText(e.currentTarget);
+                handleChange("message", e.currentTarget.value);
+              }}
+              {...away}
             />
           </ContactField>
         </div>
-        <ContactField
-          id="contact-message"
-          name="message"
-          label="Message"
-          error={touched.message ? errors.message : undefined}
-        >
-          <Textarea
-            id="contact-message"
-            name="message"
-            required
-            aria-invalid={touched.message && errors.message ? true : undefined}
-            aria-describedby={
-              touched.message && errors.message ? "contact-message-error" : undefined
-            }
-            className={cn(inputClasses, "min-h-[10rem] resize-y")}
-            onBlur={(e) => handleBlur("message", e.currentTarget.value)}
-            onChange={(e) => {
-              releaseHeight(e.currentTarget);
-              handleChange("message", e.currentTarget.value);
-            }}
-          />
-        </ContactField>
-      </FieldGroup>
+      </div>
       {/* Off screen, out of the tab order and hidden from assistive tech:
           only a bot that fills every input fills this (HONEYPOT_FIELD). The
           data attributes tell password managers to leave it alone. */}
@@ -468,7 +626,7 @@ export function ContactForm() {
           aria-describedby="contact-send-help"
           // The receipt's label is a drawn check (aria-hidden): name it.
           aria-label={phase === "sent" ? "Sent" : undefined}
-          className="relative min-h-11 min-w-[9rem] rounded-full text-[0.9375rem] transition-[scale,transform,background-color] duration-[272ms] [transition-timing-function:var(--spring)] active:duration-100 active:ease-strong data-disabled:pointer-events-none"
+          className="relative min-h-11 min-w-[9rem] rounded-full shadow-[0_1px_2px_#18211717,0_5px_14px_-7px_#18211730] transition-[scale,transform,background-color,box-shadow] duration-[272ms] [transition-timing-function:var(--spring)] hover:shadow-[0_1px_2px_#18211726,0_7px_16px_-5px_#18211766] active:duration-100 active:ease-strong data-disabled:pointer-events-none"
         >
           {/* The icons follow the label, so every swap happens under its blur.
               Under reduced motion the spinner stands still; the label's blur

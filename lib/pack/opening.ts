@@ -1,8 +1,19 @@
 import { PACK, TEAR, TIMING } from "./tunables";
 
-// The automatic pull takes up tension before the strip lets go. A tear
-// already moving under a finger keeps its own speed.
-export const pullSeal = (t: number) => t * (0.5 + 0.5 * t);
+const { bite, biteBy, creep, rip, gather } = TEAR.pull;
+
+/**
+ * The automatic pull: the corner parts at once, the seal holds against the
+ * hand for a beat, then gives and rips across, faster the further it goes. A
+ * tear already moving under a finger keeps its own speed.
+ */
+export const pullSeal = (t: number) =>
+  bite * (1 - (1 - Math.min(1, t / biteBy)) ** 3) +
+  creep * t +
+  (1 - bite - creep) * Math.max(0, (t - rip) / (1 - rip)) ** gather;
+
+/** The pull's pace as it starts, in its own length per its own time. */
+const setOff = (3 * bite) / biteBy + creep;
 
 /**
  * Where a tap's pull starts: the corner already in the hand and moving at the
@@ -12,13 +23,30 @@ export const pullSeal = (t: number) => t * (0.5 + 0.5 * t);
  */
 export function sealGrip(run: number, end: number) {
   const x = -PACK.width / 2 + TEAR.bite;
-  const speed = (0.5 * (end - x)) / (run + 1 / TEAR.handFollow);
+  const speed = (setOff * (end - x)) / (run + (2 * setOff) / TEAR.handFollow);
   return { x, speed, target: x + (2 * speed) / TEAR.handFollow };
 }
 
-export function sealRelease(run: number, edge: number, auto: boolean): number {
-  const crossing = auto ? (Math.sqrt(1 + 8 * edge) - 1) / 2 : edge;
-  return Math.min(run, run * crossing + 2 / TEAR.handFollow);
+/**
+ * The rest of a tear let go part way: on at the pace the hand had it, `pace`
+ * in the pull's own length per its own time, and gathering. One held still
+ * gets a small push.
+ */
+export const pullOn = (pace: number) => {
+  const first = Math.min(1, Math.max(0.3, pace));
+  return (t: number) => first * t + (1 - first) * t * t;
+};
+
+/** When (s) a pull that crosses as `ease` comes to `edge`, the seam's end. */
+export function sealRelease(run: number, edge: number, ease: (t: number) => number): number {
+  let from = 0;
+  let to = 1;
+  for (let i = 0; i < 40; i++) {
+    const crossing = (from + to) / 2;
+    if (ease(crossing) < edge) from = crossing;
+    else to = crossing;
+  }
+  return Math.min(run, (run * (from + to)) / 2 + 2 / TEAR.handFollow);
 }
 
 // Times are seconds from stack lift. The pose parameter covers much less
@@ -44,9 +72,27 @@ export const COAST = {
   clear: 0.225 / outward,
   aligned: spread,
   hold: spread + sky * 0.35,
+  /** Where the picture stays when the hand is joined again. */
+  joined: spread + sky / 2,
   gather: spread + sky,
   riffle: spread + sky + deal - (1 - 0.735) / intoHand,
   duration: spread + sky + deal,
+};
+
+/**
+ * The opening's own time against the timeline's: the picture's slow stretch
+ * takes `longer` than it does on a later opening, everything else its usual.
+ */
+export const coastClock = (longer: number) => {
+  const { aligned, gather, duration } = COAST;
+  const slow = sky / (sky + longer);
+  return {
+    duration: duration + longer,
+    at: (t: number) =>
+      t <= aligned ? t : t < gather + longer ? aligned + (t - aligned) * slow : t - longer,
+    when: (s: number) =>
+      s <= aligned ? s : s < gather ? aligned + (s - aligned) / slow : s + longer,
+  };
 };
 
 // A slow frame can cross the whole hold window. Stop at the first
@@ -63,3 +109,7 @@ export function openingAt(seconds: number): number {
   if (seconds < COAST.gather) return 0.5 + drift * (seconds - spread);
   return 0.58 + travel(seconds - COAST.gather, intoHand);
 }
+
+/** When the cards on their way into the hand have come as far as `u`. */
+export const dealtBy = (u: number): number =>
+  u <= 0.58 ? COAST.gather : COAST.duration - (1 - u) / intoHand;

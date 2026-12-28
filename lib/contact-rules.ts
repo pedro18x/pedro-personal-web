@@ -4,7 +4,7 @@
  * (the real check: the route is reachable without the form).
  */
 
-export const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+export const EMAIL_RE = /^[^\s@<>]+@[^\s@.<>]+(\.[^\s@.<>]+)+$/;
 
 /** Characters per field. */
 export const CONTACT_LIMITS = { name: 200, email: 320, message: 5000 } as const;

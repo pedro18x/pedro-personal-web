@@ -1,7 +1,7 @@
 /**
  * UI sounds: semantic cues from uisfx, synthesized locally with Web Audio (no
- * audio files), played on state transitions and a few HTML moments, never
- * from pointer handlers. Rules: nothing before the first trusted gesture
+ * audio files), played on state transitions, on what is laid or torn as far as it
+ * goes, and on a few HTML moments. Rules: nothing before the first trusted gesture
  * (browsers refuse it anyway, so the entrance stays silent), nothing on hover,
  * focus or the calendar's days, keys sound like gestures, and a sound answers
  * what is seen when it is seen: a landing at the landing. How loud each plays
@@ -16,7 +16,7 @@ import {
 } from "uisfx";
 import { BACK_RATE, gainFor, MASTER, MIX, riffleRate, type Hit } from "./sound-levels";
 import type { PackState } from "./state";
-import { COAST, sealGrip, sealRelease } from "./opening";
+import { COAST, pullSeal, sealGrip, sealRelease } from "./opening";
 import { PACK, TEAR, TIMING } from "./tunables";
 
 export const SOUND = {
@@ -273,12 +273,52 @@ export function playHit(h: Hit, options?: PlayOptions): void {
   playSound(h.cue, { volume: gainFor(h.cue, h.lufs), playbackRate: h.rate, ...options });
 }
 
+type PageCue = "expand" | "collapse";
+const PAGE_CUE = "page-cue";
+
+/**
+ * A press that loads its page whole: the sheet comes up, or goes. The browser
+ * ends this page's sound some 50 ms after the press. Chrome lets the site's
+ * next page sound without a gesture of its own, so there the cue comes in with
+ * that page (playCarried); elsewhere it answers the press, for what there is
+ * of it.
+ */
+export function playAcross(cue: PageCue): void {
+  if ("chrome" in window)
+    try {
+      sessionStorage.setItem(PAGE_CUE, `${cue} ${Date.now()}`);
+      return;
+    } catch {
+      /* no storage: on the press then */
+    }
+  playHit(MIX[cue]);
+}
+
+/** The cue the page before left for this one: with it on screen, or not at all. */
+export function playCarried(): void {
+  let left: string | null = null;
+  try {
+    left = sessionStorage.getItem(PAGE_CUE);
+    sessionStorage.removeItem(PAGE_CUE);
+  } catch {
+    return;
+  }
+  const [cue, at] = left?.split(" ") ?? [];
+  if ((cue !== "expand" && cue !== "collapse") || Date.now() - Number(at) > 4000) return;
+  const shown = performance.getEntriesByType("paint")[0]?.startTime;
+  if (shown !== undefined && performance.now() - shown > 350) return;
+  unlockSound();
+  playHit(MIX[cue]);
+}
+
 export function soundEnabled(): boolean {
   return soundPlayer()?.isEnabled() ?? storedChoice() ?? SOUND.enabledByDefault;
 }
 
 /** The toggle: on plays its own confirmation; off lets the "off" cue finish first. */
 export function setSoundEnabled(on: boolean): void {
+  // What the speaker in the bar shows (see SOUND_OFF in app/layout.tsx).
+  document.documentElement.toggleAttribute("data-muted", !on);
   const p = soundPlayer();
   if (!p) return;
   try {
@@ -454,6 +494,28 @@ export function resetSeam(): void {
   seamStep = 0;
 }
 
+/* ------------------------------------------------------- the kite's line */
+
+/** It ticks as the seam does, once every so much of it (units of the sheet, 1008 across), higher the higher the kite. */
+const LINE = { every: 64, gapMs: 42, rateFrom: 0.86, rateTo: 1.3 } as const;
+
+let run = 0;
+let ticked = -Infinity;
+
+/** `by` more of the line is laid, with the kite `up` the sheet (0 its foot, 1 its top). */
+export function lineRuns(by: number, up: number): void {
+  run += by;
+  const now = performance.now();
+  if (run < LINE.every || now - ticked < LINE.gapMs) return;
+  run = 0;
+  ticked = now;
+  playHit(MIX.line, {
+    playbackRate: LINE.rateFrom + (LINE.rateTo - LINE.rateFrom) * up,
+    retrigger: "overlap",
+    cooldownMs: 0,
+  });
+}
+
 /* -------------------------------------------------------- the timelines */
 
 /** A minimal view of a GSAP timeline, so this module needs no GSAP import. */
@@ -491,18 +553,22 @@ const landing = (wood: Hit, click: Hit) => () => {
   playHit(click, { retrigger: "overlap" });
 };
 
+/** The opening, from the choreographer's labels: the seal gives at `free`. */
+export function scoreSeal(tl: Scorable, free: string): void {
+  tl.call(() => playHit(hitFor("seal")), undefined, free);
+}
+
 /**
- * The opening, from the choreographer's labels: the seal gives at `free`, the
- * stack rises at `rise`, the empty wrapper falls away under it at `fall`,
- * the stack lands as the fan takes it, and the cards riffle out from `fan`.
+ * Then the stack rises at `rise`, the empty wrapper falls away under it at
+ * `fall`, the stack lands as the fan takes it, and the cards riffle out from
+ * `fan`.
  */
 export function scoreOpening(
   tl: Scorable,
-  labels: { free: string; rise: string; fall: string; fan: string },
+  labels: { rise: string; fall: string; fan: string },
   fanStagger: number,
   count: number,
 ): void {
-  tl.call(() => playHit(hitFor("seal")), undefined, labels.free);
   tl.call(() => playHit(hitFor("rise")), undefined, labels.rise);
   tl.call(() => playHit(MIX.fall, { retrigger: "overlap" }), undefined, labels.fall);
   tl.call(landing(MIX.settle, MIX.settleClick), undefined, `${labels.fan}-=0.05`);
@@ -547,6 +613,18 @@ export function scorePutAway(
   tl.call(() => playHit(MIX.wholeAgain), undefined, marks.whole);
 }
 
+/** The hand joined into its picture: it gathers in a falling riffle and lies down edge to edge. */
+export function scoreJoin(tl: Scorable, at: number, laid: number, count: number): void {
+  riffle(tl, at, 0.05, count, false);
+  tl.call(landing(MIX.settle, MIX.settleClick), undefined, laid);
+}
+
+/** And dealt from it again, as at the end of the opening. */
+export function scorePart(tl: Scorable, at: number, stagger: number, count: number): void {
+  tl.call(landing(MIX.settle, MIX.settleClick), undefined, Math.max(0, at - 0.05));
+  riffle(tl, at, stagger, count, true);
+}
+
 /** A card put back sounds as it leaves and as it comes flat in the hand. */
 export function scorePutBack(tl: Scorable, landAt: number): void {
   tl.call(() => playHit(MIX.leave), undefined, 0);
@@ -564,7 +642,7 @@ export function previewOpening(putAway: Parameters<typeof scorePutAway>[1]): voi
   const passes = (p: number) => {
     const x = -PACK.width / 2 + TEAR.bite + (PACK.width - TEAR.bite) * p;
     const k = Math.max(0, (x - from) / (TEAR.handEnd.x - from));
-    return sealRelease(TIMING.autoTear, k, true);
+    return sealRelease(TIMING.autoTear, k, pullSeal);
   };
   const run = passes(1) * 1000;
   for (let i = 1; i < SEAM.steps; i++) {
@@ -593,6 +671,11 @@ export const currentSoundPack = (): PackName => devPack() ?? SOUND.pack;
 const toward = (h: Hit, from: number, to: number): Hit =>
   to < from ? { ...h, rate: BACK_RATE } : h;
 
+/** A card passing the front of a phone's hand as it runs on through. */
+export function playPass(from: number, to: number): void {
+  playHit(toward(MIX.browse, from, to), { retrigger: "overlap", cooldownMs: 0 });
+}
+
 /**
  * The hit a transition earns, if any. Reading the state machine keeps every
  * sound in one place and out of the gesture code.
@@ -601,6 +684,10 @@ export function hitForTransition(prev: PackState, next: PackState): Hit | null {
   if (prev === next) return null;
   // The tear, the opening and a put back are scored on the choreographer's timeline.
   if (next.phase === "tearing") return prev.phase === "sealed" ? hitFor("grip") : null;
+  // A page opened from the top bar closes onto whatever is under it,
+  // or brings its card back to the others.
+  if (prev.phase === "unfolded" && prev.over && next.phase !== "unfolded")
+    return next.phase === "fallback" ? null : MIX.collapse;
   if (next.phase === "opening") return null;
   if (next.phase === "inspecting") {
     if (prev.phase === "hand") return MIX.pick;
@@ -619,7 +706,10 @@ export function hitForTransition(prev: PackState, next: PackState): Hit | null {
   }
   // Page to page (Write to me from /work) is the same cue, quieter: the paper
   // stays up and only its page changes.
-  if (next.phase === "unfolded") return prev.phase === "unfolded" ? MIX.pageSwap : MIX.expand;
+  if (next.phase === "unfolded") {
+    if (prev.phase !== "unfolded") return MIX.expand;
+    return prev.route === next.route ? null : MIX.pageSwap;
+  }
   if (next.phase === "sealed" && prev.phase === "tearing") return hitFor("release");
   // A put-away is scored on its timeline (the riffle back, then the seal).
   return null;

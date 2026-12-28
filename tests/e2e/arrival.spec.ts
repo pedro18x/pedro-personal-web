@@ -15,7 +15,7 @@ test.describe("arrival", () => {
       new MutationObserver(() => {
         const shown = document.querySelector<HTMLElement>(".pack-poster")?.dataset.shown;
         if (shown && seen.at(-1) !== shown) seen.push(shown);
-        if (shown === "1" && document.querySelector('button[aria-label="Open the pack"]'))
+        if (shown === "1" && document.querySelector('button[aria-label^="Open the pack"]'))
           openWhileStill = true;
       }).observe(document, { subtree: true, childList: true, attributes: true });
     });

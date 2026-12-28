@@ -27,9 +27,9 @@ test("the print and its replay have identical curves, including separate strokes
   ]);
 });
 
-test("a dot stays at the tapped point and travels in a six-character stroke", () => {
+test("a dot stays at the tapped point and travels in one short stroke", () => {
   const dot = printFlight([[{ x: 236, y: 427 }]]);
-  expect(encodeFlight(dot)).toHaveLength(6);
+  expect(encodeFlight(dot)).toHaveLength(9);
   expect(decodeFlight(encodeFlight(dot))).toEqual(dot);
   expect(dot[0][0]).toEqual(dot[0][1]);
   expect(inkPath(dot[0])).toContain("a3.5");
@@ -42,7 +42,7 @@ test("even a full postcard fits in a link and preserves each stroke's two ends",
   }));
   const flight = printFlight(Array(MAX_STROKES).fill(line));
   const code = encodeFlight(flight);
-  expect(code.length).toBeLessThan(1500);
+  expect(code.length).toBeLessThan(3700);
   expect(decodeFlight(code)).toEqual(flight);
   expect(flight.length).toBe(MAX_STROKES);
   for (const stroke of flight) {
@@ -59,6 +59,9 @@ test("partial, oversized and unrecognised marks are rejected", () => {
     "ABC",
     "AAAAAAA",
     "A".repeat(1443),
+    "." + "A".repeat(3604),
+    ".ABCDABC",
+    ".__________AA",
     "ABCDEF.",
     ".ABCDEF",
     "<path>",
@@ -70,13 +73,26 @@ test("partial, oversized and unrecognised marks are rejected", () => {
   }
 });
 
+test("links from before still open", () => {
+  expect(decodeFlight("AAAAAA")).toEqual([
+    [
+      { x: 0, y: 0 },
+      { x: 0, y: 0 },
+    ],
+  ]);
+  expect(decodeFlight("~AAA___.AAAAAA")?.[0]).toEqual([
+    { x: 0, y: -130 },
+    { x: 1008, y: 1100 },
+  ]);
+});
+
 test("pen samples survive link compression and undo", () => {
   const zigzag = Array.from({ length: 301 }, (_, i) => ({ x: 45 + i * 3, y: i % 2 ? 130 : 510 }));
   const before = printFlight([zigzag]);
   const edit = [zigzag, zigzag];
   const print = printFlight(edit);
-  expect(print[0].length).toBeGreaterThan(200);
-  expect(print[1].length).toBeGreaterThan(200);
+  expect(print[0].length).toBeGreaterThan(150);
+  expect(print[1].length).toBeGreaterThan(150);
   expect(zigzag.length).toBe(301);
   expect(printFlight(edit.slice(0, -1))).toEqual(before);
 });

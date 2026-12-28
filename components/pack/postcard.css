@@ -1,26 +1,37 @@
+/* The inks as the lit card shows them (inksUnderLight in lib/pack/page-picture.ts),
+   so the kite is one print wherever it is flown. The "-lit" pictures and gulls
+   are the same drawings put through it. */
+/* A stroke begun above the sheet must not pull the page into a refresh: the
+   drawing would be lost. */
+html:has(.flight-table) {
+  overscroll-behavior-y: none;
+}
+.flight-table {
+  --ink: #5f1262;
+  --bow: #5b105b;
+  --yellow: #f9d855;
+  /* The sheet's height for 1008 across, and with the card's paper above it (RISE). */
+  --high: 1100;
+}
+.flight-table:has([data-tall]),
+[data-sent="tall"] .flight-table {
+  --high: 1230;
+}
 .postcard {
+  position: relative;
   min-height: 100dvh;
   background: #f7f8f3;
   color: #272a29;
-  padding: max(env(safe-area-inset-top), 12px) clamp(16px, 3vw, 44px)
-    max(env(safe-area-inset-bottom), 20px);
+  --side: max(clamp(16px, 3vw, 44px), var(--inset-x));
+  /* Where the stage has its row of buttons (.pack-hud). */
+  --foot: max(20px, env(safe-area-inset-bottom));
+  padding: 0 var(--side) var(--foot);
   display: flex;
   flex-direction: column;
 }
 
-.postcard header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.postcard header a {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 44px;
-  font-size: 14px;
-  font-weight: 500;
+.postcard .page-bar {
+  margin-inline: calc(-1 * var(--side));
 }
 
 .flight-table {
@@ -33,7 +44,7 @@
   padding-block: 10px;
 }
 .flight-print {
-  width: min(100%, max(230px, (100dvh - 210px) * 1008/1100), 680px);
+  width: min(100%, max(230px, (100dvh - 210px) * 1008 / var(--high)), 680px);
   position: relative;
 }
 .flight-invitation {
@@ -41,14 +52,15 @@
   top: 25%;
   left: 30%;
   transform: translate(-50%, -50%);
-  color: #613b5b;
-  font-size: clamp(14px, 1.9vmin, 17px);
+  color: #6e3266;
+  font-size: clamp(0.875rem, 1.9vmin, 1.0625rem);
   letter-spacing: -0.015em;
   pointer-events: none;
   user-select: none;
 }
-.flight-paper:focus-visible + .flight-invitation,
-.flight-paper[data-drawing] + .flight-invitation {
+.flight-paper:focus-visible:not([data-quiet-focus]) + .flight-invitation,
+.flight-paper[data-drawing] + .flight-invitation,
+[data-sent] .flight-invitation {
   visibility: hidden;
 }
 .flight-tools {
@@ -61,47 +73,52 @@
   inset: 0;
   align-items: center;
   justify-content: center;
-  color: #613b5b;
-  font-size: 14px;
+  color: #6e3266;
+  font-size: 0.875rem;
 }
-.flight-paper:focus:not(:focus-visible) {
+.flight-paper:focus {
   outline: none;
 }
-.flight-paper:focus-visible {
+.flight-paper:focus-visible:not([data-quiet-focus]) {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
+}
+/* A printed picture keeps its inks and its paper in forced colours. */
+@media (forced-colors: active) {
+  .flight-print,
+  .flight-invitation {
+    forced-color-adjust: none;
+    --ring: Highlight;
+  }
 }
 .flight-paper [data-cursor] {
   display: none;
 }
-.flight-paper:focus-visible [data-cursor] {
+.flight-paper:focus-visible:not([data-quiet-focus]) [data-cursor] {
   display: block;
 }
 .flight-paper[data-drawing="keyboard"] [data-cursor] circle:last-child {
   r: 15px;
 }
-.flight-table:has(.flight-paper:focus-visible) .flight-keys {
+.flight-table:has(.flight-paper:focus-visible:not([data-quiet-focus])) .flight-keys {
   display: flex;
 }
 .flight-notice {
   position: absolute;
-  top: calc(100% + 6px);
+  bottom: calc(100% + 10px);
   inset-inline: 0;
   color: #51554e;
   text-align: center;
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
 .flight-paper {
   display: block;
   width: 100%;
-  aspect-ratio: 1008/1100;
-  background: #f9faf3;
+  aspect-ratio: 1008 / var(--high);
+  /* The paper of the shore's own picture, which begins part way down. */
+  background: #f8f9f4;
   border-radius: 4.5% / 4.12%;
   overflow: hidden;
-  box-shadow:
-    0 0 0 1px #1a292019,
-    0 3px 6px -3px #2d112416,
-    0 32px 36px -18px #2d112437;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -112,7 +129,8 @@
   cursor: crosshair;
 }
 .flight-paper [data-sail] image {
-  filter: drop-shadow(-5px 11px 7px #39143629);
+  /* The light stands up and to the right, as over the cards. The sail lies turned. */
+  filter: drop-shadow(1px 13px 8px #3914362e);
 }
 .flight-actions {
   min-height: 44px;
@@ -121,12 +139,48 @@
   justify-content: center;
   gap: 8px;
 }
+.flight-actions .pack-pill {
+  font-size: min(0.875rem, 22px, max(14px, 4vw));
+}
+.flight-actions[data-gone] {
+  position: absolute;
+  bottom: 0;
+  left: 50%;
+  translate: -50%;
+  pointer-events: none;
+}
+.flight-actions[data-gone] .flight-back {
+  visibility: hidden;
+}
+/* The pill keeps the width of its longer word. Skip and its arrow stand in the
+   middle of it together, half of what the word is shorter by from either side. */
 .flight-actions button[data-replay] {
   min-width: 96px;
+  --skip: 0.54em;
 }
-.flight-actions button:last-child {
-  color: #51254f;
-  border-color: #51254f47;
+.flight-actions button[data-replay] .pack-swap > :last-child {
+  justify-self: start;
+  translate: var(--skip);
+}
+.flight-actions button[data-replay="skip"] svg {
+  translate: var(--skip);
+}
+/* The sheet lies in the middle of what the row leaves it, there or not yet. */
+.postcard .flight-table {
+  padding-bottom: 60px;
+}
+.postcard .flight-tools {
+  position: absolute;
+  bottom: var(--foot);
+}
+@media (min-width: 600px) and (min-height: 700px) {
+  .postcard {
+    --foot: clamp(28px, 4svh, 52px);
+  }
+  .postcard .flight-notice {
+    top: calc(100% + 6px);
+    bottom: auto;
+  }
 }
 @media (max-width: 599px) {
   .flight-table {
@@ -145,7 +199,7 @@
 }
 @media (max-width: 354px) {
   .flight-actions .pack-pill {
-    font-size: 13px;
+    font-size: min(0.8125rem, 14px);
   }
   .flight-actions button:not(:last-child) svg {
     display: none;
@@ -154,36 +208,46 @@
     min-width: 68px;
   }
 }
+/* Held sideways the sheet stands in the middle and stays there: the buttons
+   that come after the first stroke stand one above the other beside it. */
 @media (max-height: 550px) and (min-width: 580px) {
   .postcard .flight-table {
     display: grid;
-    grid-template-columns: max-content minmax(0, 350px);
+    grid-template-columns: minmax(0, 1fr) max-content minmax(0, 1fr);
     grid-template-rows: 1fr;
-    column-gap: 16px;
-    row-gap: 16px;
-    justify-items: center;
+    column-gap: clamp(14px, 3vw, 32px);
+    padding-bottom: 10px;
   }
   .postcard .flight-print {
     display: contents;
   }
-  .postcard .flight-invitation,
   .postcard .flight-tools {
-    grid-area: 1/2;
+    position: relative;
+    bottom: auto;
+    grid-area: 1/3;
+    justify-self: start;
+    min-width: 0;
   }
+  .postcard .flight-keys {
+    position: static;
+    text-wrap: balance;
+  }
+  /* On the sheet, in the sky beside the kite. */
   .postcard .flight-invitation {
     position: static;
+    grid-area: 1/2;
+    place-self: start;
+    margin: 22% 0 0 14%;
     transform: none;
   }
   .postcard .flight-paper {
-    grid-area: 1/1;
-    width: min(40vw, (100dvh - 100px) * 1008/1100);
+    grid-area: 1/2;
+    width: min(40vw, (100dvh - 100px) * 1008 / var(--high));
   }
 
   .postcard .flight-actions {
-    flex-wrap: wrap;
-  }
-  .postcard .flight-actions .pack-pill {
-    padding: 0 9px;
+    flex-direction: column;
+    align-items: stretch;
   }
 }
 
@@ -206,21 +270,73 @@
 .flight-card .flight-print[data-ready] {
   visibility: visible;
 }
+/* Clean paper over the reverse. It always covers the card's own picture, and
+   rises over the words with the sky (--open). */
 .flight-card .flight-print::before {
   content: "";
   position: absolute;
-  inset: 14% -0.5px 0;
-  background: linear-gradient(#f7f8f3 0%, #f9faf3 39%);
+  inset: 11.5% 0 0;
+  background: linear-gradient(#f7f8f3 0%, #f8f8f3 39%);
+  border-radius: 0 0 4.76% 4.76% / 0 0 3.89% 3.89%;
+}
+.flight-card .flight-print::before,
+.flight-card .flight-print::after {
+  --edge: calc(43% + var(--open, 0) * 58%);
+  /* The card's own edge runs into it with no step, between its head and its words. */
+  --top: linear-gradient(transparent, #000 2.8%);
+}
+.flight-card .flight-print::before {
+  mask-image:
+    var(--top), linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
+  mask-composite: intersect;
+}
+/* The card's print, cut to the card. Up close it lies on its own place there. */
+.flight-shore {
+  position: absolute;
+  inset: 14% 0 0;
+  overflow: hidden;
   border-radius: 0 0 4.76% 4.76% / 0 0 4% 4%;
 }
-/* Reprint the hairline only where the new sky reaches the edge. */
+.flight-shore canvas {
+  position: absolute;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: auto;
+  transform: scale(var(--close-x, 1), var(--close-y, 1));
+  transform-origin: 0 100%;
+}
+/* Reprint the hairline only where the new sky reaches the edge: as wide as the
+   card's own (2 of its 504 units) and as light. */
 .flight-card .flight-print::after {
   content: "";
   position: absolute;
   pointer-events: none;
-  inset: 14% 0 0;
-  border-inline: 1px solid #1a292015;
-  mask-image: linear-gradient(black, black 55%, transparent 79%);
+  inset: 11.5% 0 0;
+  border-inline: max(1px, 0.43cqw) solid #1a29200f;
+  mask-image:
+    var(--top), linear-gradient(black, black 55%, transparent 79%),
+    linear-gradient(to top, #000 var(--edge), transparent calc(var(--edge) + 15%));
+  mask-composite: intersect;
+}
+/* The keyboard's ring goes round the card, not round the part of it drawn on. */
+.flight-card .flight-paper:focus-visible:not([data-quiet-focus]) {
+  outline: none;
+}
+.flight-card
+  .flight-print:has(.flight-paper:focus-visible:not([data-quiet-focus])):not(
+    [data-closing],
+    [data-closing] *
+  ) {
+  outline: 2px solid var(--ring);
+  outline-offset: 4px;
+  border-radius: 4.76% / 3.41%;
+}
+/* The card's own words above the paper: a stroke may begin there and come down. */
+.flight-above {
+  position: absolute;
+  inset: 0 0 calc(var(--high) / 1408 * 100%);
+  touch-action: none;
 }
 .flight-card .flight-paper {
   position: absolute;
@@ -228,10 +344,18 @@
   width: 100%;
   background: transparent;
   box-shadow: none;
-  border-radius: 0 0 4.76% 4.76% / 0 0 4.36% 4.36%;
 }
-.flight-card .flight-paper[data-lifting] {
+/*
+ * On its way between the card and the sky the kite can be past the paper's
+ * edge. The sheet rounds its own corners: Safari cuts a picture to those of its
+ * box, whatever the overflow is.
+ */
+:is(.flight-card, .flight-list) .flight-paper {
   overflow: visible;
+  border-radius: 0;
+}
+.flight-paper[data-lifting] [data-aloft] {
+  clip-path: none;
 }
 .flight-card .flight-invitation {
   position: absolute;
@@ -247,7 +371,7 @@
   transform: translateX(-50%);
   pointer-events: auto;
 }
-.flight-card :is(.flight-keys, .flight-notice) {
+.flight-card .flight-keys {
   top: auto;
   bottom: calc(100% + 10px);
 }
@@ -257,11 +381,6 @@
 .flight-card .flight-back:not(:only-child),
 .flight-list .flight-back:not(:only-child) {
   padding: 0;
-}
-.flight-card .flight-back:only-child,
-.flight-list .flight-back:only-child {
-  color: #272e2a;
-  border-color: #d8ddd6;
 }
 @media (min-width: 600px) and (min-height: 700px) {
   .flight-card .flight-tools {
@@ -273,45 +392,68 @@
     bottom: max(8px, env(safe-area-inset-bottom));
   }
 }
-@media (max-height: 480px) and (min-width: 548px) {
+/* WORDS_BESIDE_QUERY in lib/pack/tunables.ts: the card stands on the left, a
+   quarter in, and 14 px from the window's top and foot (inspectPose). The
+   buttons stand at its foot and grow away from it, so the first keeps its place. */
+@media (min-width: 548px) and (max-height: 480px),
+  (min-width: 480px) and (max-height: 700px) and (min-aspect-ratio: 3/2) {
   .flight-card .flight-tools {
-    left: 74%;
-    bottom: 50%;
-    transform: translate(-50%, 50%);
+    left: calc(25vw + min((100dvh - 28px) * 0.358, 25vw - 16px) + 28px);
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    width: auto;
+    transform: none;
   }
   .flight-card .flight-actions {
     gap: 5px;
+    flex-wrap: wrap-reverse;
+    justify-content: flex-start;
+  }
+  .flight-card .flight-actions[data-gone] {
+    left: 0;
+    translate: none;
+  }
+  .flight-card :is(.flight-keys, .flight-notice) {
+    left: 0;
+    transform: none;
   }
   .flight-card .flight-invitation {
     font-size: clamp(10px, 6cqw, 13px);
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .flight-card .flight-print[data-ready]::before,
-  .flight-card .flight-print[data-ready]::after {
-    animation: clear-copy 195ms ease-out backwards;
+  .flight-actions:not([data-gone]) > :not(.flight-back) {
+    animation: clear-copy 160ms ease-out;
   }
-  .flight-card .flight-print[data-ready] .flight-invitation {
-    animation: clear-copy 220ms 270ms ease-out backwards;
+  .flight-actions[data-late] > .flight-back {
+    animation: clear-copy 140ms 100ms ease-out backwards;
+  }
+  .flight-invitation[data-late] {
+    animation: clear-copy 200ms 220ms ease-out backwards;
+  }
+  .flight-card .flight-print[data-ready] .flight-invitation,
+  .flight-list .flight-invitation {
+    animation: clear-copy 220ms 380ms ease-out backwards;
   }
   .flight-card .flight-tools {
     animation: clear-copy 145ms 65ms ease-out backwards;
   }
-  .flight-card [data-closing]::before,
-  .flight-card [data-closing]::after,
-  .flight-card [data-closing] [clip-path] {
-    opacity: 0;
-    transition: opacity 155ms 152ms ease-in;
+  .flight-list .flight-tools {
+    animation: clear-copy 200ms 200ms ease-out backwards;
   }
-  .flight-card [data-closing] .flight-invitation,
-  .flight-card:has([data-closing]) .flight-tools {
+  :is(.flight-card, .flight-list) [data-closing] .flight-invitation,
+  :is(.flight-card, .flight-list):has([data-closing]) .flight-tools {
     opacity: 0;
     transition: opacity 110ms ease;
+  }
+  /* Closed before it had come up, it does not come up any more. */
+  :is(.flight-card, .flight-list) .flight-print[data-closing] .flight-invitation {
+    animation: none;
   }
 }
 @keyframes clear-copy {
   from {
-    opacity: 0;
+    opacity: 0.001;
   }
 }
 
@@ -322,6 +464,31 @@
 }
 .flight-list .flight-print {
   width: min(100%, 440px, 60svh);
+}
+/* The sheet lies apart from its drawing, so it can come up under the kite
+   that flies out of the list's link (kite-row.ts sets --sheet on the way). */
+.flight-list {
+  position: relative;
+}
+.flight-list .flight-print::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f8f9f4;
+  border-radius: 4.5% / 4.12%;
+  box-shadow:
+    0 0 0 1px #1a292019,
+    -1px 3px 6px -3px #1f2e2216,
+    -14px 32px 36px -18px #1f2e2237;
+}
+.flight-list .flight-paper {
+  position: relative;
+  background: none;
+  box-shadow: none;
+}
+.flight-list .flight-print::before,
+.flight-list .flight-paper > :not([data-aloft]) {
+  opacity: var(--sheet, 1);
 }
 .flight-list .flight-invitation {
   white-space: nowrap;
@@ -344,6 +511,7 @@
   :is(.flight-card, .flight-list) .flight-actions button:not(:last-child) {
     min-width: 44px;
     padding: 0;
+    --skip: 0;
   }
 }
 .flight-card [data-shore] {
@@ -352,7 +520,33 @@
 .flight-card [data-closing] .flight-paper {
   pointer-events: none;
 }
-.flight-card [data-closing] :is(use, [data-lead], [data-cursor]) {
+.flight-card :is(use, [data-lead]) {
+  transition: opacity 160ms ease-out;
+}
+.flight-card [data-closing] :is(use, [data-lead], [data-cursor], [data-gone]) {
   opacity: 0;
   transition: opacity 120ms ease-out;
+}
+/* A drawing left on the paper comes up once the view has pulled back to it. */
+.flight-card [data-bare] :is(use, [data-lead]) {
+  opacity: 0;
+  transition: none;
+}
+:is(.flight-card, .flight-list) [data-closing] .flight-paper {
+  outline: none;
+}
+.flight-list [data-cursor] {
+  transition: opacity 120ms ease-out;
+}
+.flight-list [data-closing] [data-cursor] {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flight-card .flight-print[data-ready] {
+    animation: clear-copy 180ms ease-out;
+  }
+  .flight-card:has([data-closing]) .flight-tools {
+    opacity: 0;
+    transition: opacity 180ms ease;
+  }
 }

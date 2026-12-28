@@ -1,3 +1,4 @@
+import { idle, stripRows, unpacked } from "./idle";
 import type { DetailRoute } from "./routes";
 
 /**
@@ -17,23 +18,79 @@ export interface PagePicture {
    * is a touch taller for its width than the header's, so the two axes are
    * kept apart.
    */
-  print: { x: number; y: number; w: number; h: number };
+  print: PrintPlace;
+  /** The same for the card's front, which is that drawing too, and what of it shows between its plates. */
+  front: PrintPlace & { window: { left: number; top: number; right: number; bottom: number } };
+  /** Its card is on the reverse's own desk as well, and a hand takes it off there (heldOnDesk). */
+  desk?: true;
+}
+
+interface PrintPlace {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
 }
 
 export const PAGE_PICTURE: Record<DetailRoute, PagePicture> = {
   "/work": {
-    src: "/art/city.webp",
+    src: "/art/window.webp",
     width: 608,
     height: 281,
     print: { x: 284.62, y: 33.32, w: 313.97, h: 196.78 },
+    front: {
+      x: 277.14,
+      y: -71.07,
+      w: 349.08,
+      h: 489.28,
+      window: { left: 0.032, top: 0.12, right: 0.968, bottom: 0.708 },
+    },
+    desk: true,
   },
   "/contact": {
-    src: "/art/sea.webp",
+    src: "/art/shore.webp",
     width: 608,
     height: 281,
     print: { x: 266.12, y: 104.37, w: 349.41, h: 251.05 },
+    front: {
+      x: 216.22,
+      y: -10.24,
+      w: 431.11,
+      h: 610.52,
+      window: { left: 0.074, top: 0.124, right: 0.926, bottom: 0.688 },
+    },
   },
 };
+
+/**
+ * The Work reverse's desk, in its picture's own units, which are the card's
+ * width too: the drawing fills the foot of the card, down to its edge.
+ */
+export const DESK = { width: 630, height: 394 };
+
+const ramp = (v: number, from: number, to: number) => {
+  const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
+  return t * t * (3 - 2 * t);
+};
+
+/** Where in its reach (rig.reach) the hand has the card and starts to take it. */
+export const HAND_ON = 0.22;
+
+/**
+ * The Work card on the desk's monitor and in the hand that takes it off, for
+ * how far the hand has come (rig.reach). The page's picture leaves from here
+ * and comes back here.
+ */
+export function heldOnDesk(reach: number, raised: boolean) {
+  const pull = ramp(reach, HAND_ON, 0.71);
+  return {
+    x: 493 + 6 * pull,
+    y: 219 - 40 * pull - (raised ? 10 * (1 - pull) : 0),
+    w: 28 + 58 * pull,
+    turn: 0.31 - 0.14 * pull,
+    pull,
+  };
+}
 
 /** The picture's trip, owned by the choreographer; the scene draws it. */
 export interface PictureTrip {
@@ -44,8 +101,19 @@ export interface PictureTrip {
   at: { v: number };
   /** 0..1 how much the travelling picture covers the print it left. */
   cover: { v: number };
+  /** 0..1 how far the title a card and its page share is on its way there (page-title.ts). */
+  title: { v: number };
+  /** The title is on its way: the card is without it. */
+  word: boolean;
   /** Where it is headed: a trip that cannot be drawn is over at once. */
   to: 0 | 1;
+  /**
+   * What travels: the reverse's own print, the small card on the desk's
+   * monitor ("held"), or the card itself, front up, from among the others.
+   */
+  as: "print" | "held" | "front";
+  /** The held card is on its way: the desk is without it. */
+  out: boolean;
   /**
    * What the card's own print does meanwhile: "ink" follows the writing
    * (no trip), "shown" stays under the picture as it lifts off or lands,
@@ -59,7 +127,11 @@ export const pictureTrip = (): PictureTrip => ({
   route: "/work",
   at: { v: 0 },
   cover: { v: 0 },
+  title: { v: 0 },
+  word: false,
   to: 0,
+  as: "print",
+  out: false,
   print: "ink",
 });
 
@@ -106,17 +178,18 @@ const CARD_LIGHT = 1.64;
  * The print as it looks on the lit card, for a copy drawn outside the scene:
  * the same light and the same tone curve (three's NeutralToneMapping), so the
  * inks do not change where one hands over to the other. Fitted to the card's
- * own pixels.
+ * own pixels. It is made a strip a frame, in the background.
  */
-export function inksUnderLight(scene: HTMLImageElement): HTMLCanvasElement {
+export async function inksUnderLight(scene: HTMLImageElement): Promise<HTMLCanvasElement> {
   const canvas = document.createElement("canvas");
   canvas.width = Math.min(945, scene.naturalWidth);
   canvas.height = Math.round((canvas.width * scene.naturalHeight) / scene.naturalWidth);
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) return canvas;
-  ctx.drawImage(scene, 0, 0, canvas.width, canvas.height);
-  const image = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const px = image.data;
+  const whole = await unpacked(scene);
+  await idle();
+  ctx.drawImage(whole, 0, 0, canvas.width, canvas.height);
+  if (whole !== scene) (whole as ImageBitmap).close();
   const lit = Float32Array.from({ length: 256 }, (_, i) => {
     const v = i / 255;
     return CARD_LIGHT * (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
@@ -128,28 +201,37 @@ export function inksUnderLight(scene: HTMLImageElement): HTMLCanvasElement {
   });
   const knee = 0.76;
   const d = 1 - knee;
-  for (let i = 0; i < px.length; i += 4) {
-    let r = lit[px[i]];
-    let g = lit[px[i + 1]];
-    let b = lit[px[i + 2]];
-    const low = Math.min(r, g, b);
-    const offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
-    r -= offset;
-    g -= offset;
-    b -= offset;
-    const peak = Math.max(r, g, b);
-    if (peak >= knee) {
-      const top = 1 - (d * d) / (peak + d - knee);
-      const k = top / peak;
-      const white = 1 - 1 / (0.15 * (peak - top) + 1);
-      r = r * k * (1 - white) + top * white;
-      g = g * k * (1 - white) + top * white;
-      b = b * k * (1 - white) + top * white;
+  const light = (px: Uint8ClampedArray) => {
+    for (let i = 0; i < px.length; i += 4) {
+      let r = lit[px[i]];
+      let g = lit[px[i + 1]];
+      let b = lit[px[i + 2]];
+      const low = Math.min(r, g, b);
+      const offset = low < 0.08 ? low - 6.25 * low * low : 0.04;
+      r -= offset;
+      g -= offset;
+      b -= offset;
+      const peak = Math.max(r, g, b);
+      if (peak >= knee) {
+        const top = 1 - (d * d) / (peak + d - knee);
+        const k = top / peak;
+        const white = 1 - 1 / (0.15 * (peak - top) + 1);
+        r = r * k * (1 - white) + top * white;
+        g = g * k * (1 - white) + top * white;
+        b = b * k * (1 - white) + top * white;
+      }
+      px[i] = shown[(r * steps) | 0];
+      px[i + 1] = shown[(g * steps) | 0];
+      px[i + 2] = shown[(b * steps) | 0];
     }
-    px[i] = shown[(r * steps) | 0];
-    px[i + 1] = shown[(g * steps) | 0];
-    px[i + 2] = shown[(b * steps) | 0];
+  };
+  const { width, height } = canvas;
+  const tall = stripRows(width, height);
+  for (let top = 0; top < height; top += tall) {
+    await idle();
+    const strip = ctx.getImageData(0, top, width, Math.min(tall, height - top));
+    light(strip.data);
+    ctx.putImageData(strip, 0, top);
   }
-  ctx.putImageData(image, 0, 0);
   return canvas;
 }

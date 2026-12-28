@@ -13,7 +13,7 @@ export const site = {
   githubUser: "pedro18x",
   linkedin: "https://linkedin.com/in/pedroernestovogado",
   description:
-    "I'm Pedro, a software engineer from Brazil. My work, my GitHub, and how to write to me.",
+    "I’m Pedro, a software engineer from Brazil. My work, my GitHub, and how to write to me.",
 };
 
 const THESIS_URL = "https://github.com/pedro18x/contradicoes-judiciais/tree/main";
@@ -37,7 +37,7 @@ export const workEntries: TimelineEntry[] = [
     paragraphs: [
       "I work full stack across Maestro Studio and the open-source CLI. I also build device infrastructure for Android and iOS.",
       "I revamped our MCP server, which lets AI agents write, run and debug UI tests. It went from barely used to a highlight of our product demos.",
-      "I led Maestro to SOC 2 compliance and prepared our Google Cloud (GCP) infrastructure for the audit.",
+      "I led Maestro to SOC 2 compliance and prepared our Google\u00A0Cloud\u00A0(GCP) infrastructure for the audit.",
     ],
   },
   {
@@ -75,7 +75,7 @@ export const collegeEntries: TimelineEntry[] = [
     title: "Software Engineer",
     org: "Software Factory (UBTech Office, UNIPÊ)",
     paragraphs: [
-      "On my first software team, I built web apps and REST APIs with Django REST Framework.",
+      "On my first software team, I built web apps and REST APIs with Django\u00A0REST\u00A0Framework.",
     ],
   },
 ];
@@ -107,7 +107,7 @@ export const projects: ProjectItem[] = [
   },
   {
     name: "pedroernesto.me",
-    url: "https://github.com/pedro18x/Portfolio-PedroDev",
+    url: "https://github.com/pedro18x/pedro-personal-web",
     description: "You’re on it.",
     art: "pack",
     tags: ["Next.js", "Three.js", "GSAP"],

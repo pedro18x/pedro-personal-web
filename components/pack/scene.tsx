@@ -2,6 +2,7 @@
 
 import {
   addAfterEffect,
+  advance,
   Canvas,
   flushSync,
   useFrame,
@@ -32,9 +33,12 @@ import {
   type CardBody,
 } from "@/lib/pack/card-geometry";
 import { cardLight } from "@/lib/pack/card-light";
-import { castOnStage, castUniforms } from "@/lib/pack/cast";
+import { gustOn, kiteAt, printUniforms } from "@/lib/pack/print-wind";
+import { cardsCast, cardsOver, castOnStage } from "@/lib/pack/cast";
 import { linksSettled, precompileWithFades, whenDrawn } from "@/lib/pack/compile";
+import { takeOver } from "@/lib/pack/dealt";
 import { createDensity, type Density } from "@/lib/pack/density";
+import { askPace, whenPaced } from "@/lib/pack/pace";
 import {
   beginGesture,
   ClickSuppressor,
@@ -42,8 +46,10 @@ import {
   moveGesture,
   type Gesture,
 } from "@/lib/pack/gesture";
-import { entranceZoom } from "@/lib/pack/entrance";
+import { drawAsStill, entranceRise, entranceZoom } from "@/lib/pack/entrance";
 import { buildStudioEnvironment } from "@/lib/pack/environment";
+import { afterOpenReverse, afterReverses } from "@/lib/pack/first-images";
+import { floatedFor } from "@/lib/pack/preroll";
 import {
   bendOf,
   flexGain,
@@ -56,30 +62,35 @@ import {
 } from "@/lib/pack/flex";
 import { onDetail, type PrintDetail } from "@/lib/pack/illustrations";
 import { handOwner } from "@/lib/pack/hand-owner";
-import { deviceQuat, limitHeld, restHold, stepHold, turnHold } from "@/lib/pack/hold";
+import { deviceQuat, limitHeld, restHold, stepHold, stillHold, turnHold } from "@/lib/pack/hold";
 import {
   handParting,
   handPose,
-  handStepPx,
-  isMobile,
+  oneCardHand,
   liftAlong,
   lowPowerDevice,
   packPose,
-  pose,
-  worldPerPx,
+  recededPose,
+  worldHeight,
   type Pose,
 } from "@/lib/pack/layout";
+import { pulledPoses, putsBack, pxAt, setsOffDown } from "@/lib/pack/pull-down";
+import { fanFrom, fanSpeed, placeFan, takeFan, turnFan } from "@/lib/pack/fan-turn";
+import { releaseEase } from "@/lib/pack/release";
 import { applyPose, tearY, type Rig, type Tilt, type Vec3 } from "@/lib/pack/rig";
-import { ensureSpin, packFacing, spinBy } from "@/lib/pack/spin";
-import type { PackEvent, PackState } from "@/lib/pack/state";
+import { ensureSpin, packFacing, spinBy, stepSpin, stillSpin } from "@/lib/pack/spin";
+import { alongSeam, tearReach } from "@/lib/pack/tear-motion";
+import { dropTug, pullTug, stepTug } from "@/lib/pack/tug";
+import { pickSide, type PackEvent, type PackState } from "@/lib/pack/state";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
-import { loopKite, onSail, skyAt } from "@/lib/pack/kite";
+import { CARD_H, CARD_W, SAIL_OFF, loopKite, onSail, skyAt } from "@/lib/pack/kite";
 import {
   actionPlates,
   calendarCellAt,
   calendarCellCentre,
   calendarLayouts,
   rowLinkAt,
+  rowLinks,
 } from "@/lib/pack/textures";
 import {
   CAMERA,
@@ -94,23 +105,33 @@ import {
   HOLD,
   IDLE,
   PACK,
+  PAGE_TRIP,
+  PRINT_WIND,
   PUT_AWAY,
   SPIN,
   TEAR,
   TILT,
   TIMING,
+  TUG,
+  WALL,
 } from "@/lib/pack/tunables";
 import type { EntranceBeat } from "@/lib/pack/entrance";
 import { CardMesh } from "./card-mesh";
-import { Choreographer } from "./choreographer";
+import { Choreographer, heldCard } from "./choreographer";
+import { CarriedPrint } from "./carried-print";
 import { PagePictureFlight } from "./page-picture";
 import { Pouch } from "./pouch";
+import { usePrintedAnswer } from "./printed-answer";
+import { useEarlyPick } from "./use-early-pick";
+import type { ArtLoop } from "./art-loop";
 import { usePackTextures } from "./textures-hook";
 
 /** How long a kite called over by a finger stays there. */
 const KITE_HOLD_MS = 4000;
 /** How long the art plays on once its fronts are turning or going away. */
 const ART_REST_MS = 900;
+/** Between two draws of the garden alone, swaying on its reverse: as often as the art's own frames. */
+const WIND_DRAW_MS = 1000 / 30;
 
 /** A day on the printed calendar and who chose it. */
 export interface CalendarCell {
@@ -129,21 +150,36 @@ export interface SceneProps {
   artPaused: boolean;
   /** The text collection covers the scene without changing its phase. */
   covered: boolean;
+  /** The list is still handing the cards back: the hand takes no pointer yet. */
+  shut: boolean;
+  /** A page lies over the scene, and has settled there: nothing under it moves. */
+  underPage: boolean;
+  /** A page is open over the scene, from its first frame on. */
+  pageUp: boolean;
   /** The calendar day currently shown (owned by the HTML layer). Weeks are columns of the shown range. */
   calendar: CalendarCell | null;
   /** Which half year the On GitHub reverse prints (owned by the HTML layer). */
   calendarRange: 0 | 1;
   onCalendar: (cell: CalendarCell | null, source: "pointer" | "keyboard") => void;
+  /**
+   * Filled by the scene: takes the state it was last given now, not in a later
+   * task. Given a `move`, takes the state that sets, and is drawn in it at once.
+   */
+  takeState: MutableRefObject<((move?: () => void) => void) | null>;
   /** The kite on the Interests reverse went into a loop. */
-  /** Filled by the scene: draws the state it was last given now, not in a later task. */
-  takeState: MutableRefObject<(() => void) | null>;
   onLoop: () => void;
   onDetailPress: (u?: number) => void;
+  /** A finger pulled the open card down: it goes back to the hand, or to its row. */
+  onPutDown: () => void;
   printDetail: PrintDetail | null;
   /** The tooltip element the scene keeps anchored to the day's cell. */
   tooltipRef: RefObject<HTMLDivElement>;
   /** Which hand card owns hover right now (null when none), for the HTML layer and tests. */
   onHover?: (index: number | null) => void;
+  /** The keyboard's focus is on the hand's current card. */
+  keyFocused?: boolean;
+  /** What is printed on the open card that the keyboard's focus is on: its button, or a row's address. */
+  printFocused?: string | null;
   /** Whether the opening scene will play once the scene is ready (decided before the first frame). */
   willArrive: boolean;
   /** A beat of the opening scene began (the HTML layer shows the affordance on "invite"). */
@@ -440,6 +476,8 @@ const SPIN_CAP = 9;
  * SPIN.decay's 2.6 lets it coast for about 2.3 s).
  */
 const REDUCED_SPIN_DECAY = Math.log(SPIN_CAP / SPIN.rest) / TIMING.reducedMotion;
+/** And its way round to a face takes about as long. */
+const REDUCED_SPIN_PACE = 5;
 /**
  * Milliseconds the text collection takes to hide the stage once it opens:
  * its 200 ms fade in, plus the 40 ms a phone's row hand-over may hold it.
@@ -451,28 +489,6 @@ const FRAME_GAP = 0.1;
 /** The same for two readings of the device's orientation (ms), and the most one step may turn (radians). */
 const DEVICE_GAP_MS = 250;
 const DEVICE_CUT = 0.5;
-/**
- * The landing of a drag-to-turn release: a cubic Hermite ease that leaves
- * at the hand's own speed and arrives with none. `m0` is that speed as a
- * multiple of the move's average (velocity × duration / distance). Above 3
- * the card would pass its face and come back; below -1.28 a card still
- * moving away from its face would carry on past where it was let go by
- * more than about 8% of the way back. A negative m0 is right: the card
- * carries on the way the hand moved, then comes back.
- *
- * A hand that is still, or slower than RELEASE_START toward the face, leaves
- * at RELEASE_START: m0 = 0 alone would be smoothstep, which starts from rest
- * (an ease-in). 1 is the landing's average speed: a still release lands like
- * a gentle moving one. It stays under a normal drag's own m0 (about 1.16),
- * so a moving release keeps its hand's speed; 1.5 would be a strict
- * ease-out but would kick that drag 29% past its hand.
- */
-const RELEASE_START = 1;
-const releaseEase = (m0: number) => {
-  const m = clampN(m0 < 0 ? m0 : Math.max(m0, RELEASE_START), -1.28, 3);
-  return (p: number) => m * (p * p * p - 2 * p * p + p) + p * p * (3 - 2 * p);
-};
-
 const camTarget = new THREE.Vector3();
 /** What the hand's own motion adds to the open card's tilt this frame (lib/pack/hold.ts). */
 const heldTilt = { x: 0, y: 0 };
@@ -483,12 +499,15 @@ function FrameDriver({
   bodies,
   reducedMotion,
   covered,
+  paused,
 }: {
   rig: Rig;
   /** Each card's body: its bend is written here (lib/pack/flex.ts). */
   bodies: CardBody[];
   reducedMotion: boolean;
   covered: boolean;
+  /** Paused by the visitor: the open card stops swaying too. */
+  paused: boolean;
 }) {
   const invalidate = useThree((s) => s.invalidate);
   const camera = useThree((s) => s.camera);
@@ -498,7 +517,34 @@ function FrameDriver({
   );
   /** The resting sway's own clock, and how free the pack is of a hand (1 = untouched). */
   const idleClock = useRef(0);
+  /** Where that clock stood when the pack took over a float already under way (rig.floating). */
+  const floatedAt = useRef(0);
+  /** The last frame was drawn the way the opening still is (drawAsStill). */
+  const asStill = useRef(false);
   const idleFree = useRef(1);
+  /** The resting pack's lean toward the mouse: where it is wanted, where it is, how fast it goes. */
+  const toward = useRef({ tx: 0, ty: 0, x: 0, y: 0, vx: 0, vy: 0 });
+  useEffect(() => {
+    if (reducedMotion) return;
+    const t = toward.current;
+    const move = (e: PointerEvent) => {
+      if (e.pointerType !== "mouse") return;
+      // Quick over the pack, ever slower away from it.
+      const reach = (v: number) => Math.sin((Math.PI / 2) * clampN(v / IDLE.toward.reach, -1, 1));
+      t.ty = deg(IDLE.toward.turn) * reach((2 * e.clientX) / window.innerWidth - 1);
+      t.tx = deg(IDLE.toward.nod) * reach((2 * e.clientY) / window.innerHeight - 1);
+    };
+    const leave = () => {
+      t.tx = 0;
+      t.ty = 0;
+    };
+    window.addEventListener("pointermove", move, { passive: true });
+    document.documentElement.addEventListener("mouseleave", leave);
+    return () => {
+      window.removeEventListener("pointermove", move);
+      document.documentElement.removeEventListener("mouseleave", leave);
+    };
+  }, [reducedMotion]);
   /** When the text collection began to cover the stage; null while it does not. */
   const coveredAt = useRef<number | null>(null);
   // Behind the list the sway stops drawing (below); it is moving again on the
@@ -507,6 +553,7 @@ function FrameDriver({
     coveredAt.current = covered ? performance.now() : null;
     invalidate();
   }, [covered, invalidate]);
+  useEffect(() => invalidate(), [paused, invalidate]);
   useFrame(({ size }, delta) => {
     const dt = Math.min(delta, 0.05);
     // The camera: wherever the rig says (the opening scene moves it; every
@@ -515,13 +562,19 @@ function FrameDriver({
     camera.position.set(c.x, c.y, c.z);
     camTarget.set(c.tx, c.ty, c.tz);
     camera.lookAt(camTarget);
-    // The lens: 1 except while the opening shot carries the still's push-in,
+    // The lens: 1 except while the opening shot carries the still's move,
     // read at this frame's time so the cut from the still changes no pixel.
-    const zoom = entranceZoom(rig);
+    const zoom = entranceZoom(rig, size);
     if ((camera as THREE.PerspectiveCamera).zoom !== zoom) {
       (camera as THREE.PerspectiveCamera).zoom = zoom;
       camera.updateProjectionMatrix();
     }
+    // And how far below its place the still had the pack.
+    const rise = entranceRise(rig);
+    const lens = camera as THREE.PerspectiveCamera;
+    if (rise > 0)
+      lens.setViewOffset(size.width, size.height, 0, -rise * size.height, size.width, size.height);
+    else if (lens.view?.enabled) lens.clearViewOffset();
     // The grazing light goes where the rig placed it and fades with its gain.
     const graze = rig.objects.grazeLight;
     if (graze) {
@@ -548,17 +601,8 @@ function FrameDriver({
       }
       moving = true;
     } else if (!rig.packGrabbed) {
-      const speed = Math.hypot(rig.packVel.x, rig.packVel.y);
-      if (speed > SPIN.rest) {
-        spinBy(rig, rig.packVel.x * dt, rig.packVel.y * dt);
-        const decay = Math.exp(-(reducedMotion ? REDUCED_SPIN_DECAY : SPIN.decay) * dt);
-        rig.packVel.x *= decay;
-        rig.packVel.y *= decay;
-        moving = true;
-      } else if (speed > 0) {
-        rig.packVel.x = 0;
-        rig.packVel.y = 0;
-      }
+      const decay = reducedMotion ? REDUCED_SPIN_DECAY : SPIN.decay;
+      if (stepSpin(rig, dt, decay, reducedMotion ? REDUCED_SPIN_PACE : 1)) moving = true;
     }
 
     // Shadow softness follows what is lifted: tight near the wall, wide for a
@@ -581,7 +625,7 @@ function FrameDriver({
     const handled =
       rig.packGrabbed ||
       rig.packReturn !== null ||
-      Math.hypot(rig.packVel.x, rig.packVel.y) > SPIN.rest ||
+      Math.hypot(rig.packVel.x, rig.packVel.y, rig.packVel.z) > SPIN.rest ||
       t.holding ||
       t.progress > 0;
     const rate = handled ? IDLE.yieldRate : IDLE.returnRate;
@@ -600,8 +644,10 @@ function FrameDriver({
     if (hold.on && !reducedMotion && !rig.kite.paper) {
       if (!rig.cardsInPack) for (const p of rig.cards) up = Math.max(up, flexGain(p.z));
       if (up > 0 || sway > 0.0005) {
-        stepHold(hold, now, dt, heldTilt);
-        if (up > 0 && !hidden) moving = true;
+        let swaying = true;
+        if (paused) swaying = stillHold(hold, now, dt, heldTilt);
+        else stepHold(hold, now, dt, heldTilt);
+        if (up > 0 && swaying && !hidden) moving = true;
       } else restHold(hold);
     }
     let swayY = 0;
@@ -609,16 +655,28 @@ function FrameDriver({
     let swayYaw = 0;
     let swayZ = 0;
     if (sway > 0.0005) {
-      idleClock.current += dt;
-      const wave = (period: number) => Math.sin((2 * Math.PI * idleClock.current) / period);
+      // The still that waited for a slow load floats on these waves already:
+      // while it fades the pack keeps its time, to the frame.
+      const floated = rig.floating ? floatedFor() : null;
+      if (rig.floating && idleClock.current === 0) floatedAt.current = floated ?? 0;
+      rig.floating = floated !== null;
+      idleClock.current = floated ?? idleClock.current + dt;
+      const wave = (period: number, from = 0) =>
+        Math.sin((2 * Math.PI * (idleClock.current - from)) / period);
       const P = IDLE.periods;
-      swayYaw = sway * (deg(IDLE.turn) * wave(P.turn) + HOLD.pack * hold.y);
-      swayX = sway * (deg(IDLE.nod) * wave(P.nod) + HOLD.pack * hold.x);
-      swayZ = sway * deg(IDLE.lean) * wave(P.lean);
+      const near = toward.current;
+      const { spring, damping } = IDLE.toward;
+      near.vx += ((near.tx - near.x) * spring * spring - 2 * damping * spring * near.vx) * dt;
+      near.vy += ((near.ty - near.y) * spring * spring - 2 * damping * spring * near.vy) * dt;
+      near.x += near.vx * dt;
+      near.y += near.vy * dt;
+      swayYaw = sway * (deg(IDLE.turn) * wave(P.turn) + HOLD.pack * hold.y + near.y);
+      swayX = sway * (deg(IDLE.nod) * wave(P.nod, floatedAt.current) + HOLD.pack * hold.x + near.x);
+      swayZ = sway * deg(IDLE.lean) * wave(P.lean, floatedAt.current);
       swayY = -sway * IDLE.float * PACK.height * rig.pack.s * wave(P.float);
       if (!hidden) moving = true;
     } else if (rig.idle.v === 0) {
-      idleClock.current = 0;
+      idleClock.current = floatedAt.current = 0;
     }
     // The pack gives under the stack landing back inside it (a put-away): it
     // sinks a little and nods, the stack with it, and comes back.
@@ -627,6 +685,20 @@ function FrameDriver({
       swayY -= give * PUT_AWAY.give.sink * PACK.height * rig.pack.s;
       swayX -= give * deg(PUT_AWAY.give.nod);
     }
+    // A pull that comes from a tap has no hand to show its weight: the pack
+    // leans after it while the seal holds, and kicks back as it lets go.
+    if (t.lean !== 0) {
+      swayY += t.lean * TEAR.lean.up * PACK.height * rig.pack.s;
+      swayYaw += t.lean * deg(TEAR.lean.turn);
+      swayZ -= t.lean * deg(TEAR.lean.roll);
+    }
+    // Its seal pulled some other way than it tears: the whole pack gives
+    // after the hand, and springs back out of it.
+    const pull = rig.tug;
+    if (stepTug(pull, dt, t.holding, reducedMotion)) moving = true;
+    swayY += pull.y;
+    swayYaw += pull.x * TUG.turn;
+    swayZ += (pull.at.x * pull.y - pull.at.y * pull.x) * TUG.roll;
     baseEuler.set(rig.pack.rx, rig.pack.ry, rig.pack.rz);
     plainQuat.setFromEuler(baseEuler);
     baseEuler.set(
@@ -638,10 +710,13 @@ function FrameDriver({
     // The stack inside rides with everything the pouch does: spin and handling.
     extraQuat.copy(rig.packSpin).multiply(baseQuat).multiply(plainQuat.invert());
     if (pack) {
-      pack.position.set(rig.pack.x, rig.pack.y + swayY, rig.pack.z);
+      pack.position.set(rig.pack.x + pull.x, rig.pack.y + swayY, rig.pack.z);
       pack.scale.setScalar(rig.pack.s);
       pack.quaternion.copy(rig.packSpin).multiply(baseQuat);
     }
+    if (asStill.current) (camera as THREE.PerspectiveCamera).updateProjectionMatrix();
+    camera.projectionMatrix.toArray(cardsCast.uLens.value);
+    asStill.current = pack !== null && drawAsStill(rig, size, pack, camera);
     const flight = rig.listFlight;
     const deal = flight?.progress() ?? 0;
     const scroll = flight?.scrollY() ?? 0;
@@ -658,6 +733,7 @@ function FrameDriver({
         const up = liftAlong(p.rz, rig.lift[i].v);
         g.position.x += up.x;
         g.position.y += up.y;
+        if (i === rig.picture.index) g.position.y -= rig.fallen.v;
         if (flight?.single) {
           // A single print lifts from its measured row, independent of where
           // the hidden hand is settling. On return the normal flip still
@@ -710,13 +786,14 @@ function FrameDriver({
           const tuck = slide + arc * 0.19;
           g.scale.setScalar(p.s * ratio * (1 - tuck) + print.s * depth * tuck * (1 + lift * 0.045));
         }
+        flight?.follow(i, g.position, g.scale.x, g.rotation.z);
         if (rig.cardsInPack) {
           // The stack rides inside the pouch: rotate about the pack's centre.
           offset
             .set(p.x - rig.pack.x, p.y - rig.pack.y, p.z - rig.pack.z)
             .applyQuaternion(extraQuat);
           g.position.set(
-            rig.pack.x + offset.x,
+            rig.pack.x + offset.x + pull.x,
             rig.pack.y + offset.y + swayY,
             rig.pack.z + offset.z,
           );
@@ -801,13 +878,40 @@ function FrameDriver({
       back.localToWorld(corner.set(CARD.width / 2, -CARD.height / 2, 0)).project(camera);
       surface.style.left = x + "px";
       surface.style.top = y + "px";
-      surface.style.width = ((1 + corner.x) * width) / 2 - x + "px";
-      if (!surface.dataset.ready) {
+      const wide = ((1 + corner.x) * width) / 2 - x;
+      surface.style.width = wide + "px";
+      // Where the sail is seen, off the paper as it is, in the paper's units.
+      const k = rig.kite.flight;
+      if (k) {
+        const unit = 1008 / wide;
+        const seen = (across: number) =>
+          back
+            .localToWorld(
+              corner.set(
+                (k.x / CARD_W - 0.5) * CARD.width + across,
+                (0.5 - k.y / CARD_H) * CARD.height,
+                SAIL_OFF + 0.05 * k.full,
+              ),
+            )
+            .project(camera);
+        const right = seen(1).x;
+        const middle = seen(0);
+        paper.seat = {
+          x: (((1 + middle.x) * width) / 2 - x) * unit,
+          y: (((1 - middle.y) * height) / 2 - y) * unit - 308,
+          near: (((right - middle.x) * width) / 2) * (CARD.width / wide),
+        };
+      }
+      const { print, hasScene } = ((back as THREE.Mesh).material as THREE.MeshStandardMaterial).map!
+        .userData as { print?: HTMLCanvasElement; hasScene?: boolean };
+      if (!surface.dataset.ready && (print || !hasScene)) {
         surface.dataset.ready = "true";
-        paper.reveal();
+        paper.reveal(print);
       }
     }
-    if (moving) invalidate();
+    // A card held under a page still turns with the phone, and bends as it
+    // turns: neither may keep a stage drawing that nobody can see.
+    if (moving && (!hidden || flight)) invalidate();
   });
   return null;
 }
@@ -918,12 +1022,12 @@ function Wall({ rig }: { rig: Rig }) {
   const size = useThree((s) => s.size);
   const invalidate = useThree((s) => s.invalidate);
   const s = packPose({ width: size.width, height: size.height }).s;
-  const uniforms = useMemo(() => castUniforms(cards.length), []);
+  const uniforms = cardsCast;
   const material = useMemo(() => {
     const m = new THREE.ShadowMaterial({
       transparent: true,
-      opacity: 0.13,
-      color: "#2b332a",
+      opacity: WALL.shade,
+      color: WALL.ink,
       depthWrite: false,
     });
     m.onBeforeCompile = (shader) => castOnStage(shader, uniforms, cards.length);
@@ -957,14 +1061,78 @@ function Wall({ rig }: { rig: Rig }) {
       // Behind the whole pack the map takes over at once: nothing of the cards shows.
       ease(uniforms.uCastMix, rig.pouchOpacity > 0 ? 0 : 1);
       ease(uniforms.uCastAbut, rig.transfer > 0 && rig.transfer < 1 ? 1 : 0);
+      // The picture is one print: its pieces shade each other as they land in the hand.
+      cardsOver.value = rig.transfer > 0 ? THREE.MathUtils.smoothstep(rig.transfer, 0.8, 1) : 1;
       if (moving) invalidate();
     };
   }, [rig, uniforms, invalidate]);
   return (
-    <mesh receiveShadow position={[0, 0, -1.05 * s]} material={material} onBeforeRender={cast}>
+    <mesh
+      receiveShadow
+      position={[0, 0, -WALL.behind * s]}
+      material={material}
+      onBeforeRender={cast}
+    >
       <planeGeometry args={[120, 90]} />
     </mesh>
   );
+}
+
+/**
+ * Moves the wind on, for the wrapper's picture (lib/pack/print-wind.ts) and
+ * the garden on GitHub's reverse. It wakes nothing by itself: the resting
+ * pack's sway and, over that reverse, a clock draw the frames it rides on.
+ */
+function PrintWind({
+  on,
+  phase,
+  still,
+  paused,
+  rig,
+}: {
+  on: boolean;
+  phase: PackState["phase"];
+  still: boolean;
+  /** The visitor has stopped the art: the wind waits with it. */
+  paused: boolean;
+  rig: Rig;
+}) {
+  const wind = useRef(0);
+  const gust = useRef({ x: 0, v: 0, from: 0 });
+  const pointer = useThree((s) => s.pointer);
+  const size = useThree((s) => s.size);
+  useEffect(
+    () => () => {
+      printUniforms.uPrintWind.value = wind.current = 0;
+    },
+    [on],
+  );
+  useFrame((_, delta) => {
+    if (!on || still || paused) return;
+    const dt = Math.min(delta, 0.05);
+    printUniforms.uPrintTime.value += dt;
+    // It drops as the pack opens: the picture is as printed when the cards
+    // take it over.
+    const blows = phase === "sealed" || phase === "tearing" ? 1 : 0;
+    const w = printUniforms.uPrintWind;
+    const most = dt / (blows > w.value ? PRINT_WIND.rise : PRINT_WIND.drop);
+    const eased = Math.min(1, Math.max(0, wind.current + Math.sign(blows - wind.current) * most));
+    wind.current = eased;
+    w.value = eased * eased * (3 - 2 * eased);
+    // A hand that passes over the pack pushes the kite; one that turns the
+    // pack leaves the kite behind.
+    const g = gust.current;
+    const half = ((worldHeight() / 2) * size.width) / size.height;
+    const away = Math.abs(pointer.x * half - rig.pack.x) / (PACK.width * rig.pack.s);
+    const passed = THREE.MathUtils.clamp(pointer.x - g.from, -0.08, 0.08);
+    g.from = pointer.x;
+    const { pass, turn } = PRINT_WIND.gust;
+    const push =
+      (rig.packGrabbed ? -pass : pass) * passed * (1 - THREE.MathUtils.smoothstep(away, 0.5, 1));
+    gustOn(g, push - turn * rig.packVel.y * dt, dt);
+    kiteAt(printUniforms.uPrintTime.value, g, printUniforms.uPrintKite.value);
+  });
+  return null;
 }
 
 function SceneContent({
@@ -973,6 +1141,9 @@ function SceneContent({
   rig,
   reducedMotion,
   covered,
+  shut,
+  underPage,
+  pageUp,
   artPaused,
   github,
   calendar,
@@ -980,9 +1151,12 @@ function SceneContent({
   onCalendar,
   onLoop,
   onDetailPress,
+  onPutDown,
   printDetail,
   tooltipRef,
   onHover,
+  keyFocused,
+  printFocused = null,
   willArrive,
   onBeat,
   onResealed,
@@ -995,14 +1169,19 @@ function SceneContent({
   ensureSpin(rig);
   const size = useThree((s) => s.size);
   // The GPU budget follows the device, not the window's width (lowPowerDevice).
-  const lowPower = lowPowerDevice();
+  // Asked once: a screen that changes size (a folding phone) keeps the map it has.
+  const [lowPower] = useState(lowPowerDevice);
   const shadowMap = lowPower ? 768 : 1024;
   const invalidate = useThree((s) => s.invalidate);
   const gl = useThree((s) => s.gl);
+  const [under] = useState(state.phase === "unfolded" ? state.index : null);
   const textures = usePackTextures(
     github,
     !willArrive || (state.phase !== "loading" && state.phase !== "arriving"),
     rig.souvenir,
+    under,
+    state.phase === "joined",
+    state.phase === "inspecting" ? state.index : -1,
   );
   useLayoutEffect(() => {
     rig.coastReady = !!textures.coast;
@@ -1010,6 +1189,12 @@ function SceneContent({
       rig.coastReady = false;
     };
   }, [rig, textures.coast]);
+  useLayoutEffect(() => {
+    rig.cardsReady = !!textures.cards;
+    return () => {
+      rig.cardsReady = false;
+    };
+  }, [rig, textures.cards]);
   const [afterReady, setAfterReady] = useState(false);
   const studios = useStudios(afterReady, generation);
   const scene = useThree((s) => s.scene);
@@ -1086,6 +1271,21 @@ function SceneContent({
         onReady();
         setAfterReady(true);
       });
+    });
+  });
+  // On a visit that starts on the cards, their pictures hold their places
+  // until the cards themselves are drawn there (data-pack-due in globals.css).
+  // The last frame before it still has the pack in it. From the kite's page
+  // it is the deck on its way home that is waited for.
+  const dealt = useRef(false);
+  useFrame(() => {
+    if (dealt.current) return;
+    const out = state.phase === "hand" || state.phase === "inspecting";
+    const shown = out && rig.pouchOpacity === 0 && !rig.cardsInPack;
+    if (!shown && !(rig.souvenir && rig.drawn)) return;
+    dealt.current = true;
+    requestAnimationFrame(() => {
+      whenDrawn(gl, () => takeOver(rig));
     });
   });
   useEffect(() => {
@@ -1176,7 +1376,18 @@ function SceneContent({
   // between them without a skip. Nothing plays behind the sealed pouch, while
   // reading a reverse or under the list.
   const face = state.phase === "inspecting" && state.side === "front" ? state.index : -1;
-  const showArt = face >= 0 || ["tearing", "opening", "hand"].includes(state.phase);
+  const showArt = face >= 0 || ["tearing", "opening", "hand", "joined"].includes(state.phase);
+  const page = state.phase === "unfolded" ? state.index : -1;
+  const garden =
+    state.phase === "inspecting" && state.side === "back" && cards[state.index].id === "github";
+  // A page swapped in from another (Write to me, from /work) picks its card too.
+  const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
+  const inHand = state.phase === "inspecting";
+  // Before anything below asks for more: an open card's reverse goes first.
+  useEffect(() => {
+    if (picked >= 0) textures.cards?.illustrate(picked, inHand);
+  }, [picked, inHand, textures.cards]);
+
   useEffect(() => {
     const art = textures.cards;
     if (!art) return;
@@ -1204,30 +1415,79 @@ function SceneContent({
     }
     if (!showArt) {
       // The front is still in sight for the first half of a turn: the art
-      // goes on until it is not.
-      const turned = setTimeout(rest, ART_REST_MS);
-      return () => clearTimeout(turned);
+      // goes on until it is not. Then the wind in GitHub's garden is all that
+      // moves, and nothing else draws it while the reverse is read.
+      let wind = 0;
+      const first: ArtLoop[] = page < 0 ? [] : [fan, videos[page]];
+      const shown = () => {
+        for (const loop of first) if (loop.live) loop.stop();
+        clock.hold();
+      };
+      const turned = window.setTimeout(() => {
+        rest();
+        // Under a page the art goes back to its first frame, the one the page's
+        // own picture shows: on the way back that turns into the same drawing.
+        if (first.length) clock.rewind();
+        for (const loop of first) {
+          if (!loop.ready) continue;
+          loop.events.addEventListener("live", shown, { once: true });
+          loop.start(invalidate);
+        }
+        if (garden) wind = window.setInterval(invalidate, WIND_DRAW_MS);
+      }, ART_REST_MS);
+      return () => {
+        clearTimeout(turned);
+        clearInterval(wind);
+        for (const loop of first) {
+          loop.events.removeEventListener("live", shown);
+          loop.stop();
+        }
+      };
     }
     // One draw for each new frame of the art: the open card's, or the strip's.
+    let gone = false;
     const play = () => {
       if (document.hidden) return rest();
       for (const loop of videos) if (loop !== own) loop.stop();
-      own?.start(invalidate);
-      fan.start(() => {
-        if (!own?.live) invalidate();
-      });
+      // The loops are large and only for show: on a slow line they come behind
+      // the five reverses, or a card turned over would wait for them.
+      const go = () => {
+        if (gone || document.hidden) return;
+        // The strip first: it is half as large, and moves on an open card too
+        // until the card's own is here.
+        fan.start(() => {
+          if (!own?.live) invalidate();
+        });
+        own?.start(invalidate);
+      };
+      if (fan.ready && (!own || own.ready)) go();
+      else void art.expectRest().then(afterReverses).then(go);
       invalidate();
     };
-    play();
     document.addEventListener("visibilitychange", play);
-    return () => document.removeEventListener("visibilitychange", play);
-  }, [textures.cards, face, showArt, reducedMotion, covered, artPaused, invalidate]);
-
-  // A page swapped in from another (Write to me, from /work) picks its card too.
-  const picked = state.phase === "inspecting" || state.phase === "unfolded" ? state.index : -1;
-  useEffect(() => {
-    if (picked >= 0) textures.cards?.illustrate(picked);
-  }, [picked, textures.cards]);
+    // A picture on its way back from a page is the frame the art stopped on:
+    // the art goes on once that is its card again.
+    const { as, at } = rig.picture;
+    const { back, land } = PAGE_TRIP.front;
+    const home = as === "front" && at.v > 0 ? (back + land) * 1000 : 0;
+    const id = home ? window.setTimeout(play, home) : play();
+    return () => {
+      gone = true;
+      if (id) clearTimeout(id);
+      document.removeEventListener("visibilitychange", play);
+    };
+  }, [
+    textures.cards,
+    face,
+    showArt,
+    page,
+    garden,
+    reducedMotion,
+    covered,
+    artPaused,
+    invalidate,
+    rig,
+  ]);
 
   // Seen large without a playing loop (reduced motion, autoplay blocked
   // or a slow connection), sharpen only this card's small poster.
@@ -1239,9 +1499,11 @@ function SceneContent({
     const moving = () => loop.ready || (!reducedMotion && textures.cards!.fan.ready);
     if (!t || (t.image as HTMLImageElement).width > 420 || moving()) return;
     const img = new Image();
+    let gone = false;
     const timer = setTimeout(
-      () => {
-        if (moving()) return;
+      async () => {
+        await afterOpenReverse();
+        if (gone || moving()) return;
         img.onload = () => {
           if (moving()) return;
           t.dispose();
@@ -1255,6 +1517,7 @@ function SceneContent({
       reducedMotion || (!loop.video && typeof VideoDecoder === "undefined") ? 0 : 600,
     );
     return () => {
+      gone = true;
       clearTimeout(timer);
       img.onload = null;
     };
@@ -1322,10 +1585,25 @@ function SceneContent({
     index: number;
     /** Pressed on a hand proxy: the proxies own it, never the visual cards. */
     hand?: boolean;
+    /** Pressed on a calendar day: a tap there, or a slide across the days. */
     calendar?: boolean;
     preview?: boolean;
+    /** The slide across the days has begun: it keeps to them. */
+    days?: boolean;
+    /** When the ray last met the card itself (see onCardMove). */
+    met?: number;
+    /** The second press of a double: the card goes on turning under it, unless it is dragged. */
+    again?: boolean;
+    /** How far out of the hand the card was when the finger began to pull it up (rig.lift). */
+    raised?: number;
     downUv?: THREE.Vector2;
   } | null>(null);
+  /** When the open card last changed, or turned: a press right after it is the same press twice. */
+  const changedAt = useRef(-Infinity);
+  const openSide = state.phase === "inspecting" ? `${state.index}${state.side}` : "";
+  useLayoutEffect(() => {
+    if (openSide) changedAt.current = performance.now();
+  }, [openSide]);
   const suppressor = useRef(new ClickSuppressor()).current;
 
   /** Ends a capture on release, so fiber has nothing left to flush afterwards. */
@@ -1344,12 +1622,22 @@ function SceneContent({
     rig.cardTilt[i].tx = -deg(by) * y;
   };
 
+  /** The open card's reverse faces the visitor: nothing printed on it answers before that. */
+  const reads = (i: number) => {
+    const s = stateRef.current;
+    return (
+      s.phase === "inspecting" &&
+      s.index === i &&
+      s.side === "back" &&
+      Math.cos(rig.flip[i].v * Math.PI) * Math.cos(rig.grab[i].v) < -0.9
+    );
+  };
+
   /* ---------- The printed action on the reverse is a real link ---------- */
   // The action's paper plate in texture UV (see drawBackScene), with a little
   // slack around it.
   const overReverseAction = (i: number, e: ThreeEvent<PointerEvent>): boolean => {
-    const s = stateRef.current;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back" || !e.uv) return false;
+    if (!reads(i) || !e.uv) return false;
     if (!cards[i].primaryAction) return false;
     const u = e.uv.x;
     const v = e.uv.y;
@@ -1368,20 +1656,38 @@ function SceneContent({
     );
   };
   const activateAction = useCallback(
-    (i: number) => {
+    (i: number, aside: boolean) => {
       const action = cards[i].primaryAction;
       if (!action) return;
-      if (action.kind === "unfold") dispatch({ type: "UNFOLD", route: action.route });
-      else window.open(action.href, "_blank", "noopener,noreferrer");
+      if (action.kind === "external" || aside)
+        window.open(
+          action.kind === "external" ? action.href : action.route,
+          "_blank",
+          "noopener,noreferrer",
+        );
+      else dispatch({ type: "UNFOLD", route: action.route });
     },
     [dispatch],
   );
-  /** Where a row of the reverse leads, under the pointer; a finger gets more slack. */
-  const rowHref = (i: number, e: ThreeEvent<PointerEvent>): string | null => {
-    const s = stateRef.current;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back" || !e.uv) return null;
-    const slack = e.pointerType === "touch" ? 0.02 : 0.012;
-    return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, slack)?.href ?? null;
+  /** The linked row of the reverse under the pointer; a finger gets more slack. */
+  const rowUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
+    if (!reads(i) || !e.uv) return null;
+    return rowLinkAt(cards[i].id, e.uv.x, e.uv.y, e.pointerType === "touch");
+  };
+  const { answer, focus: ringPrint } = usePrintedAnswer(
+    useCallback(
+      (i) => [textures.cards?.backs[i] ?? null, textures.cards?.backsEarlier[i] ?? null],
+      [textures.cards],
+    ),
+    reducedMotion,
+  );
+  /** What a release here follows, in the order it is asked for (see onCardUp). */
+  const printUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
+    if (calendarAt(i, e) || skyUnder(i, e) || detailUnder(i, e) || !e.uv) return null;
+    // A finger's tap only puts away the day that is shown.
+    if (e.pointerType === "touch" && lastPointerCell.current) return null;
+    if (overReverseAction(i, e)) return actionPlates.get(cards[i].id) ?? null;
+    return rowUnder(i, e);
   };
   const setCursor = useCallback(
     (c: string) => {
@@ -1392,9 +1698,7 @@ function SceneContent({
 
   /* ---------- The printed calendar: a day under the pointer ---------- */
   const calendarAt = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
-    if (i !== GITHUB_INDEX || !github || !e.uv) return null;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back") return null;
+    if (i !== GITHUB_INDEX || !github || !e.uv || !reads(i)) return null;
     const layout = calendarLayouts.get(`github:${calendarRangeRef.current}`);
     return layout ? calendarCellAt(layout, e.uv.x, e.uv.y) : null;
   };
@@ -1402,19 +1706,15 @@ function SceneContent({
   useEffect(() => () => clearTimeout(kiteTimer.current), []);
   /** The kite's sky under a point of the Interests reverse; null over its text and with reduced motion. */
   const skyUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
     if (i !== INTERESTS_INDEX || reducedMotion || !rig.kite.flight || !e.uv) return null;
-    if (s.phase !== "inspecting" || s.index !== i || s.side !== "back") return null;
+    if (!reads(i)) return null;
     return skyAt(e.uv.x, e.uv.y);
   };
   const detailUnder = (i: number, e: ThreeEvent<PointerEvent>) => {
-    const s = stateRef.current;
     return (
       !reducedMotion &&
       textures.cards?.backs[i].userData.hasScene &&
-      s.phase === "inspecting" &&
-      s.side === "back" &&
-      s.index === i &&
+      reads(i) &&
       e.uv &&
       onDetail(cards[i].id, e.uv.x, e.uv.y)
     );
@@ -1464,13 +1764,33 @@ function SceneContent({
 
   /** Pointers held down right now, as the window sees them. */
   const held = useRef(new Set<number>());
+  /** Two fingers are zooming the page: neither moves anything until both are up. */
+  const pinching = useRef(false);
+  /** Ends what one pointer was doing, as if it had been taken away. */
+  const letGo = useRef<(id: number) => void>(() => {});
   useEffect(() => {
-    const press = (e: PointerEvent) => held.current.add(e.pointerId);
+    let since = 0;
+    const press = (e: PointerEvent) => {
+      if (held.current.size === 0) since = e.timeStamp;
+      // A second finger beside one that has only just landed: a pinch. One
+      // that comes later is a palm, and leaves the drag alone.
+      else if (
+        e.pointerType === "touch" &&
+        e.target === gl.domElement &&
+        e.timeStamp - since < GESTURE.pinchMs
+      ) {
+        pinching.current = true;
+        held.current.forEach((id) => letGo.current(id));
+      }
+      held.current.add(e.pointerId);
+    };
     const lift = (e: PointerEvent) => {
       held.current.delete(e.pointerId);
+      if (held.current.size > 0) return;
+      pinching.current = false;
       // With no pointer down, no finger is on the open card either (a press
       // whose end the card's own handlers never saw).
-      if (held.current.size === 0) rig.hold.touched = false;
+      rig.hold.touched = false;
     };
     window.addEventListener("pointerdown", press, true);
     window.addEventListener("pointerup", lift, true);
@@ -1480,7 +1800,19 @@ function SceneContent({
       window.removeEventListener("pointerup", lift, true);
       window.removeEventListener("pointercancel", lift, true);
     };
-  }, [rig]);
+  }, [rig, gl]);
+  // Zoomed in, a finger moves the page and not the card.
+  useEffect(() => {
+    const view = window.visualViewport;
+    if (!view) return;
+    const zoomed = () => document.documentElement.toggleAttribute("data-zoomed", view.scale > 1.01);
+    zoomed();
+    view.addEventListener("resize", zoomed);
+    return () => {
+      view.removeEventListener("resize", zoomed);
+      document.documentElement.removeAttribute("data-zoomed");
+    };
+  }, []);
   /**
    * Another pointer still holds a gesture (a seal pull, a spin, a swipe or a
    * turn): a second finger or a palm never takes it over. A gesture whose
@@ -1488,6 +1820,7 @@ function SceneContent({
    * so a stale one never hides a live one.
    */
   const heldByOther = (e: ThreeEvent<PointerEvent>): boolean =>
+    pinching.current ||
     [tear.current?.id, spin.current?.id, cardGesture.current?.g.pointerId].some(
       (id) => id !== undefined && id !== e.pointerId && held.current.has(id),
     );
@@ -1515,7 +1848,8 @@ function SceneContent({
       if (!g || !handPoint(e, hit)) return rig.tear.progress;
       const rest = g.origin;
       const target = rig.tear.handTarget;
-      target.x = rest.x + (hit.x - g.start.x);
+      const along = alongSeam(g.start.x, hit.x - g.start.x, hit.y - g.start.y);
+      target.x = tearReach(g.start.x, g.start.x + along, rest.x);
       target.y = clampN(rest.y + (hit.y - g.start.y), tearY - 0.8, tearY + 3);
       target.z = TEAR.handZ;
       if (measure) {
@@ -1523,10 +1857,12 @@ function SceneContent({
         g.vx = g.vx * 0.5 + ((target.x - g.lastX) / dt) * 0.5;
         g.lastX = target.x;
         g.lastT = e.timeStamp;
+        const cm = worldHeight() / size.height;
+        pullTug(rig.tug, (e.clientX - g.x) * cm, (g.y - e.clientY) * cm, rig.tear.progress);
       }
       return Math.max(0, Math.min(1, (target.x + W / 2 - TEAR.bite) / (W - TEAR.bite)));
     },
-    [rig, handPoint],
+    [rig, handPoint, size.height],
   );
 
   const onStripDown = useCallback(
@@ -1542,7 +1878,10 @@ function SceneContent({
       // tear started here would stop the put-away halfway.
       if (rig.withdraw > 0.001 || rig.resealing) return;
       // A rotated pack can't be torn; grabbing the lid area spins it instead.
-      if (packFacing(rig) < SPIN.frontFacing) {
+      // On its way round to the front it can: it comes the rest of the way in
+      // the hand that pulls the seal.
+      const near = rig.packFace === "front" ? SPIN.comingRound : SPIN.frontFacing;
+      if (packFacing(rig) < near) {
         onBodyDownRef.current?.(e);
         return;
       }
@@ -1550,13 +1889,13 @@ function SceneContent({
       if (!handPoint(e, start)) return;
       e.stopPropagation();
       capture(e);
-      rig.packVel.x = 0;
-      rig.packVel.y = 0;
+      stillSpin(rig);
       gsap.killTweensOf(rig.tear);
       gsap.killTweensOf(rig.tear.handTarget);
       const rest = { ...rig.tear.hand };
       rig.tear.handTarget = { ...rest };
       rig.tear.holding = true;
+      rig.tug.at = { x: start.x * rig.pack.s, y: start.y * rig.pack.s };
       tear.current = {
         id: e.pointerId,
         start,
@@ -1607,6 +1946,7 @@ function SceneContent({
       if (p >= TEAR.finish) {
         tear.current = null;
         rig.tear.holding = false;
+        dropTug(rig.tug);
         if (e.pointerType !== "touch") setCursor("");
         dispatch({ type: "OPEN" });
       }
@@ -1622,6 +1962,7 @@ function SceneContent({
       if (e) release(e);
       tear.current = null;
       rig.tear.holding = false;
+      dropTug(rig.tug);
       setCursor("");
       const phase = stateRef.current.phase;
       if (phase !== "tearing" && phase !== "sealed") return;
@@ -1699,8 +2040,7 @@ function SceneContent({
       rig.packGrabbed = true;
       if (e.pointerType !== "touch") setCursor("grabbing");
       invalidate();
-      rig.packVel.x = 0;
-      rig.packVel.y = 0;
+      stillSpin(rig);
       rig.packReturn = null;
       spin.current = {
         id: e.pointerId,
@@ -1803,9 +2143,9 @@ function SceneContent({
   /* ---------- Cards ---------- */
   /* ---------- Hover: lift out of the fan; the hand opens around it ---------- */
   const hovered = useRef<number | null>(null);
-  /** `cap` bounds each move's end in seconds (keys keep their own pace); the pointer has none. */
+  /** `cap` bounds each move's end in seconds (keys keep their own pace); the pointer has none. `slow`: nobody is pointing. */
   const applyHover = useCallback(
-    (h: number | null, cap = Infinity) => {
+    (h: number | null, cap = Infinity, slow?: { duration: number; ease: string }) => {
       const s = stateRef.current;
       if (s.phase !== "hand") return;
       hovered.current = h;
@@ -1815,6 +2155,7 @@ function SceneContent({
           x: handPose(vp.current, i, s.focus).x + parting[i],
           duration: Math.min(TIMING.hover + 0.04, cap),
           ease: EASE.hover,
+          ...slow,
           overwrite: "auto",
           onUpdate: invalidate,
         });
@@ -1826,6 +2167,7 @@ function SceneContent({
           v: rising ? HAND.hoverLift : 0,
           duration: Math.min(sinking ? TIMING.hoverOut : TIMING.hover, cap),
           ease: EASE.hover,
+          ...slow,
           overwrite: true,
           onUpdate: invalidate,
         });
@@ -1844,8 +2186,6 @@ function SceneContent({
     from: number;
     /** Where the finger has it now. */
     at: number;
-    /** What each card was off that fan by, eased out so the grab is never a jump. */
-    off: Pose[];
     t0: number;
     vx: number;
     lastX: number;
@@ -1855,38 +2195,120 @@ function SceneContent({
   const settleHand = useCallback(() => {
     const s = stateRef.current;
     if (s.phase !== "hand") return;
-    rig.cards.forEach((c, k) => {
-      gsap.to(c, {
-        ...handPose(vp.current, k, s.focus),
-        // Reduced motion shortens the settle, never cuts it.
-        duration: reducedMotion ? TIMING.reducedMotion : TIMING.gestureSettle,
-        ease: "power3.out",
-        overwrite: "auto",
-        onUpdate: invalidate,
-      });
+    turnFan(rig, () => vp.current, s.focus, {
+      // Reduced motion shortens the settle, never cuts it.
+      duration: reducedMotion ? TIMING.reducedMotion : TIMING.gestureSettle,
+      direct: reducedMotion,
+      onUpdate: invalidate,
     });
+    invalidate();
   }, [rig, reducedMotion, invalidate]);
+  /**
+   * The card likely picked next gets its reverse's picture, on the graphics
+   * card too, while nothing moves: at the press that work held the card in
+   * the hand for a moment, a fifth of a second on an iPhone.
+   */
+  const likely = useRef(0);
+  const prepare = useCallback(
+    (index: number, rest: number) => {
+      window.clearTimeout(likely.current);
+      const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } };
+      if (!textures.cards || !cards[index] || connection?.saveData) return;
+      const lay = () => {
+        if (cardGesture.current?.g.dragging) likely.current = window.setTimeout(lay, rest);
+        else textures.cards?.illustrate(index);
+      };
+      likely.current = window.setTimeout(lay, rest);
+    },
+    [textures.cards],
+  );
+  useEffect(() => {
+    // The hand's front card on a phone, and the next one while a card is read.
+    if (state.phase === "hand" && oneCardHand(vp.current)) prepare(state.focus, 1000);
+    else if (state.phase === "inspecting") {
+      textures.cards?.expect(state.index + 1);
+      prepare(state.index + 1, 800);
+    }
+    return () => window.clearTimeout(likely.current);
+  }, [state, prepare, textures.cards]);
+  // The pages in the top bar are a press away from here, and so is every
+  // card: on a slow line one turned over had half a reverse for a second.
+  const resting = state.phase === "hand";
+  useEffect(() => {
+    const ready = textures.cards;
+    if (!resting || !ready) return;
+    const pages = window.setTimeout(ready.readyPages, 700);
+    const reverses = window.setTimeout(ready.expectRest, 1600);
+    return () => {
+      window.clearTimeout(pages);
+      window.clearTimeout(reverses);
+    };
+  }, [resting, textures.cards]);
+  /** The first card is up by itself, just out of the pack (HAND.first). */
+  const showsFirst = useRef(false);
   const hoverOwner = useCallback(
     (i: number | null, cap?: number) => {
+      // Whoever points at a card has the hand from here.
+      showsFirst.current = false;
       if (hovered.current === i) return;
       applyHover(i, cap);
       onHover?.(i);
+      if (i !== null) prepare(i, 160);
     },
-    [applyHover, onHover],
+    [applyHover, onHover, prepare],
   );
   // On a desktop the fan never moves with focus, so keys show it the way a
   // pointer does: the focused card takes the hover, at the keys' pace.
+  // The card already current when the focus reaches it (the hand after Enter
+  // on the pack) changes no state: keyFocused says so.
+  const wasFocused = useRef(false);
   useEffect(() => {
-    if (state.phase !== "hand" || state.via !== "keyboard" || isMobile(vp.current)) return;
+    const left = wasFocused.current && !keyFocused;
+    wasFocused.current = !!keyFocused;
+    if (state.phase !== "hand" || oneCardHand(vp.current)) return;
+    if (state.via !== "keyboard" && !keyFocused && !left) return;
+    const pace = reducedMotion ? TIMING.reducedMotion : TIMING.keyboard;
+    if (left) {
+      // It comes down as the focus goes, unless a press on a card took it.
+      if (hovered.current === state.focus && !cardGesture.current) hoverOwner(null, pace);
+      return;
+    }
     // The hand's timeline has just reset every lift, the hovered card's too.
     hovered.current = null;
-    hoverOwner(state.focus, reducedMotion ? TIMING.reducedMotion : TIMING.keyboard);
-  }, [state, hoverOwner, reducedMotion]);
+    hoverOwner(state.focus, pace);
+  }, [state, keyFocused, hoverOwner, reducedMotion]);
+  // Once, at the first opening, and never over a key's own highlight.
+  const cameFrom = useRef(state.phase);
+  const hasShown = useRef(false);
+  useEffect(() => {
+    const opened = cameFrom.current === "opening" && state.phase === "hand";
+    cameFrom.current = state.phase;
+    if (!opened || hasShown.current || reducedMotion || oneCardHand(vp.current)) return;
+    hasShown.current = true;
+    const { after, rise, hold, sink, ease } = HAND.first;
+    const up = window.setTimeout(() => {
+      if (hovered.current !== null) return;
+      showsFirst.current = true;
+      applyHover(0, undefined, { duration: rise, ease });
+    }, after * 1000);
+    const down = window.setTimeout(
+      () => {
+        if (showsFirst.current) applyHover(null, undefined, { duration: sink, ease });
+        showsFirst.current = false;
+      },
+      (after + rise + hold) * 1000,
+    );
+    return () => {
+      window.clearTimeout(up);
+      window.clearTimeout(down);
+      showsFirst.current = false;
+    };
+  }, [state.phase, reducedMotion, applyHover]);
   const onHandEnter = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand") return;
       if (e.pointerType !== "touch") setCursor("pointer");
-      if (e.pointerType === "touch" || reducedMotion || isMobile(vp.current)) return;
+      if (e.pointerType === "touch" || reducedMotion || oneCardHand(vp.current)) return;
       hoverOwner(i);
     },
     [hoverOwner, reducedMotion, setCursor],
@@ -1900,13 +2322,59 @@ function SceneContent({
         // leaving dropped on the entrance timing.
         const next = handOwner(e, i);
         const takes =
-          next !== null && e.pointerType !== "touch" && !reducedMotion && !isMobile(vp.current);
+          next !== null && e.pointerType !== "touch" && !reducedMotion && !oneCardHand(vp.current);
         hoverOwner(takes ? next : null);
       }
       if (!cardGesture.current) setCursor("");
     },
     [hoverOwner, setCursor, reducedMotion],
   );
+  /** A card pulled up in the hand is let go: it sinks back into its place, or to where a pointer has it. */
+  const lower = useCallback(
+    (i: number) => {
+      gsap.to(rig.lift[i], {
+        v: hovered.current === i ? HAND.hoverLift : 0,
+        duration: reducedMotion ? TIMING.reducedMotion : TIMING.gestureSettle,
+        ease: EASE.out,
+        overwrite: true,
+        onUpdate: invalidate,
+      });
+    },
+    [rig, reducedMotion, invalidate],
+  );
+  /** Or it is picked: it goes on from where the pull has it. */
+  const pickRaised = useCallback(
+    (i: number) => {
+      gsap.killTweensOf(rig.lift[i]);
+      const card = rig.cards[i];
+      const { x, y } = liftAlong(card.rz, rig.lift[i].v);
+      card.x += x;
+      card.y += y;
+      rig.lift[i].v = 0;
+    },
+    [rig],
+  );
+  useEarlyPick(rig, state, shut, pageUp, {
+    raise: (i) => {
+      gsap.to(rig.lift[i], {
+        v: HAND.hoverLift,
+        duration: reducedMotion ? 0 : TIMING.hover,
+        ease: EASE.hover,
+        overwrite: true,
+        onUpdate: invalidate,
+      });
+    },
+    lower,
+    pick: (i) => {
+      pickRaised(i);
+      dispatch({ type: "PICK", index: i, side: pickSide(oneCardHand(vp.current)) });
+    },
+    point: (i) => {
+      if (reducedMotion || oneCardHand(vp.current)) return;
+      setCursor("pointer");
+      hoverOwner(i);
+    },
+  });
   const onHandDown = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
       if (stateRef.current.phase !== "hand" || heldByOther(e)) return;
@@ -1915,6 +2383,7 @@ function SceneContent({
         g: beginGesture(e.pointerId, e.clientX, e.clientY, e.timeStamp),
         index: i,
         hand: true,
+        downUv: e.uv,
       };
       // Keys can move the highlight off the card a resting pointer is on; the
       // press hands it back, so the lifted card is the card the click picks.
@@ -1923,11 +2392,11 @@ function SceneContent({
       // itself, until the finger swipes or lets go. (The wide hand's cards
       // lie almost in one plane: a lean there would cut through a neighbour.)
       if (e.pointerType === "touch") {
-        if (isMobile(vp.current)) {
+        if (oneCardHand(vp.current)) {
           setTiltFromUv(i, e, HAND.touchLean);
           invalidate();
         }
-      } else if (!reducedMotion && !isMobile(vp.current)) hoverOwner(i);
+      } else if (!reducedMotion && !oneCardHand(vp.current)) hoverOwner(i);
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [hoverOwner, reducedMotion, rig, invalidate],
@@ -1945,32 +2414,42 @@ function SceneContent({
           rig.cardTilt[i].ty = 0;
           invalidate();
         }
-        if (cg.g.dragging && s.phase === "hand" && isMobile(vp.current)) {
+        // Pulled up, a card comes out of the hand there and then.
+        const { dx, dy } = gestureDelta(cg.g);
+        const one = oneCardHand(vp.current);
+        const up = Math.min(GESTURE.pullGive, -dy - Math.abs(dx) * (one ? 1.2 : 0.6));
+        if (s.phase === "hand" && -dy > GESTURE.pullUp && up > 0) {
+          cardGesture.current = null;
+          swipe.current = null;
+          suppressor.suppress(e.timeStamp);
+          release(e);
+          if (cg.raised !== undefined) pickRaised(i);
+          dispatch({ type: "PICK", index: i, side: pickSide(one) });
+          return;
+        }
+        // On the way there it comes with the finger.
+        if (s.phase === "hand" && (up > 0 || cg.raised !== undefined)) {
+          if (cg.raised === undefined) {
+            gsap.killTweensOf(rig.lift[i]);
+            cg.raised = rig.lift[i].v;
+          }
+          const given = Math.max(0, up) * (1 - Math.max(0, up) / (2 * GESTURE.pullGive));
+          rig.lift[i].v = cg.raised + given * pxAt(vp.current, rig.cards[i].z);
+          invalidate();
+        }
+        if (cg.g.dragging && s.phase === "hand" && one) {
           // The whole fan follows the finger: the card under it stays under
           // it, and the leans, sizes and depths turn with it. Past either end
           // it still moves, but less the further it is pulled: a spring, not
           // a wall.
-          const stepPx = handStepPx(vp.current);
           if (!wasDragging) {
             // The finger takes the fan from wherever it is now (a step may
-            // still be landing): the fan's place is read off the focused
-            // card, and what is left over eases out under the finger.
-            rig.cards.forEach((c) => gsap.killTweensOf(c, "x,y,z,rz,s"));
-            const dxNow = rig.cards[s.focus].x / worldPerPx(vp.current);
-            const from = s.focus - Math.max(-1, Math.min(1, dxNow / stepPx));
+            // still be landing): what is left of that move eases out under it.
+            const from = rig.fan.at;
+            takeFan(rig, vp.current, from);
             swipe.current = {
               from,
               at: from,
-              off: rig.cards.map((c, k) => {
-                const p = handPose(vp.current, k, from);
-                return pose({
-                  x: c.x - p.x,
-                  y: c.y - p.y,
-                  z: c.z - p.z,
-                  rz: c.rz - p.rz,
-                  s: c.s - p.s,
-                });
-              }),
               t0: e.timeStamp,
               vx: 0,
               lastX: e.clientX,
@@ -1986,34 +2465,32 @@ function SceneContent({
             sw.lastT = e.timeStamp;
           }
           const last = rig.cards.length - 1;
-          let at = sw.from - gestureDelta(cg.g).dx / stepPx;
+          // The front card goes with the finger, then the next one comes in
+          // with it; the ones after take more of a pull.
+          const went = fanFrom(vp.current, sw.from, -dx) - sw.from;
+          const extra = Math.max(0, Math.abs(went) - 1) * (1 - HAND.farther);
+          let at = went + sw.from - Math.sign(went) * extra;
           const past = at < 0 ? -at : at > last ? at - last : 0;
           if (past > 0) {
             const give = HAND.overdrag * (1 - Math.exp(-past / HAND.overdrag));
             at = at < 0 ? -give : last + give;
           }
           sw.at = at;
-          const left = Math.exp(-(e.timeStamp - sw.t0) / HAND.grabEase);
-          rig.cards.forEach((c, k) => {
-            const p = handPose(vp.current, k, at);
-            const o = sw.off[k];
-            c.x = p.x + o.x * left;
-            c.y = p.y + o.y * left;
-            c.z = p.z + o.z * left;
-            c.rz = p.rz + o.rz * left;
-            c.s = p.s + o.s * left;
-          });
+          rig.fan.at = at;
+          rig.fan.left = Math.exp(-(e.timeStamp - sw.t0) / HAND.grabEase);
+          placeFan(rig, vp.current);
           invalidate();
         }
       }
       if (stateRef.current.phase !== "hand" || cg) return;
       if (e.pointerType !== "touch") setCursor("pointer");
-      if (e.pointerType === "touch" || reducedMotion || isMobile(vp.current)) return;
+      if (e.pointerType === "touch" || reducedMotion || oneCardHand(vp.current)) return;
       // Every move re-arbitrates from the nearest proxy: crossing back over a
       // neighbour the ray never stopped hitting still hands hover to it.
       hoverOwner(i);
     },
-    [rig, invalidate, hoverOwner, reducedMotion, setCursor],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rig, invalidate, hoverOwner, reducedMotion, setCursor, dispatch, suppressor, pickRaised],
   );
   const onHandUp = useCallback(
     (i: number, e: ThreeEvent<PointerEvent>) => {
@@ -2027,13 +2504,18 @@ function SceneContent({
       rig.cardTilt[i].ty = 0;
       invalidate();
       if (stateRef.current.phase !== "hand") return;
+      const pick = (side: "front" | "back") => {
+        if (cg.raised !== undefined) pickRaised(i);
+        dispatch({ type: "PICK", index: i, side });
+      };
+      if (cg.raised !== undefined) lower(i);
       const g = moveGesture(cg.g, e.clientX, e.clientY, e.timeStamp);
       const { dx, dy } = gestureDelta(g);
       if (g.dragging) {
         suppressor.suppress(e.timeStamp);
         const sw = swipe.current;
         swipe.current = null;
-        if (isMobile(vp.current)) {
+        if (oneCardHand(vp.current)) {
           // A swipe commits on distance or on speed: a short flick is enough.
           // A long one lands on the card the finger brought to the middle,
           // however many it passed. Otherwise, or at either end, the fan
@@ -2047,22 +2529,31 @@ function SceneContent({
           const brought = sw ? Math.round(sw.at) : s.focus;
           const stepped = (brought - s.focus) * delta > 0 ? brought : s.focus + delta;
           const target = Math.max(0, Math.min(last, stepped));
+          // The hand carries on at the speed the finger let go of it.
+          rig.fan.v = sw && !stale ? fanSpeed(vp.current, sw.at, -sw.vx * 1000) : 0;
           if ((far || flick) && Math.abs(dx) > Math.abs(dy) && target !== s.focus)
             dispatch({ type: "FOCUS", index: target, via: "gesture" });
           else settleHand();
+          return;
         }
+        // The wide hand has no swipe: a press that slid but was let go on its
+        // own card is still a press on it. (While captured, the press's own hit
+        // is among the hits too: it says nothing of where the pointer is now.)
+        const now = { intersections: e.intersections.filter((h) => h.uv !== cg.downUv) };
+        if (handOwner(now, hovered.current) === i) pick(pickSide(false));
         return;
       }
       // The card that is highlighted is the card a tap picks: same owner, same
       // index (handOwner). Released over another card, the tap picks nothing.
       if (handOwner(e, hovered.current) !== i) return;
-      dispatch({ type: "PICK", index: i });
+      pick(pickSide(oneCardHand(vp.current)));
     },
-    [dispatch, suppressor, rig, settleHand, invalidate],
+    [dispatch, suppressor, rig, settleHand, invalidate, lower, pickRaised],
   );
   const onHandCancel = useCallback(
     (i: number) => {
       if (cardGesture.current?.index !== i) return;
+      if (cardGesture.current.raised !== undefined) lower(i);
       cardGesture.current = null;
       rig.cardTilt[i].tx = 0;
       rig.cardTilt[i].ty = 0;
@@ -2072,7 +2563,7 @@ function SceneContent({
         settleHand();
       }
     },
-    [settleHand, rig, invalidate],
+    [settleHand, rig, invalidate, lower],
   );
 
   const preview = useRef<number | null>(null);
@@ -2096,6 +2587,17 @@ function SceneContent({
     },
     [rig, invalidate, reducedMotion],
   );
+  // A card that turns or leaves takes no answer with it.
+  useEffect(() => answer(0, null), [state, answer]);
+  // The keyboard's ring goes round the print itself, and off it as the card turns.
+  useEffect(() => {
+    const id = state.phase === "inspecting" && state.side === "back" ? cards[state.index].id : null;
+    const on =
+      id && printFocused === "action"
+        ? actionPlates.get(id)
+        : id && rowLinks.get(id)?.find((row) => row.href === printFocused);
+    ringPrint(state.phase === "inspecting" ? state.index : 0, on || null);
+  }, [state, printFocused, ringPrint]);
   useLayoutEffect(() => {
     // The pickup timeline already owns lift now. Stop only our previews.
     peekTweens.current.forEach((tween) => tween.kill());
@@ -2114,14 +2616,16 @@ function SceneContent({
       const self = rig.objects.cards[i];
       if (self && e.intersections.some((h) => h.eventObject === self)) return;
       if (preview.current === i) peek(null);
+      answer(i, null);
       rig.cardTilt[i].tx = 0;
       rig.cardTilt[i].ty = 0;
       if (!cardGesture.current) setCursor("");
       rig.kite.lead = null;
-      if (i === GITHUB_INDEX) pointCalendar(null);
+      // A finger that lifts leaves the day it stopped on, as a tap does.
+      if (i === GITHUB_INDEX && e.pointerType !== "touch") pointCalendar(null);
       invalidate();
     },
-    [rig, invalidate, setCursor, pointCalendar, peek],
+    [rig, invalidate, setCursor, pointCalendar, peek, answer],
   );
 
   // Leaving the hand phase clears any hover offsets so the choreographer owns the poses.
@@ -2204,7 +2708,14 @@ function SceneContent({
     lastX: number;
     lastY: number;
     lastT: number;
+    /** A finger that set off down the card carries it instead: where from, on the screen and in the scene. */
+    pull?: { y: number; from: Pose };
+    /** Settled by the drag's first move: this one turns the card. */
+    turns?: boolean;
   } | null>(null);
+  /** A card let go too early, on its way back up. */
+  const pullHome = useRef<gsap.core.Timeline | null>(null);
+  useEffect(() => () => void pullHome.current?.kill(), [state]);
 
   /**
    * Let go: the card comes to rest flat and upright, on whichever face is
@@ -2212,14 +2723,19 @@ function SceneContent({
    * turn settles to a whole number of full turns (so the print is never
    * upside down); the vertical turn settles to the nearest face of the
    * right parity, so a card tipped over past its edge lands on its back.
+   * `on`: the card was only caught as it turned, and goes on to where it was going.
    */
   const settleCard = useCallback(
-    (i: number, velocity: number, velocityX: number) => {
+    (i: number, velocity: number, velocityX: number, on = false) => {
       const f = rig.flip[i];
       const g = rig.grab[i];
       const projF = f.v + velocity * HAND.flipMomentum;
       const projX = g.v + velocityX * HAND.flipMomentum;
-      const front = Math.cos(projX) * Math.cos(projF * Math.PI) > 0;
+      const s = stateRef.current;
+      const front =
+        on && s.phase === "inspecting" && s.index === i
+          ? s.side === "front"
+          : Math.cos(projX) * Math.cos(projF * Math.PI) > 0;
       const targetX = Math.round(projX / (2 * Math.PI)) * 2 * Math.PI;
       let targetF = Math.round(projF);
       const isOdd = (n: number) => ((n % 2) + 2) % 2 === 1;
@@ -2265,6 +2781,73 @@ function SceneContent({
         dispatch({ type: "FLIP", via: "gesture" });
     },
     [rig, reducedMotion, invalidate, dispatch],
+  );
+
+  /** The line of words under the open card steps aside while the card is over it. */
+  const wordsBack = useRef<ReturnType<typeof setTimeout>>();
+  const stepAside = useCallback(
+    (over: boolean, after = 0) => {
+      const stage = gl.domElement.closest(".pack-stage");
+      clearTimeout(wordsBack.current);
+      if (after) wordsBack.current = setTimeout(() => stage?.removeAttribute("data-pulled"), after);
+      else stage?.toggleAttribute("data-pulled", over);
+    },
+    [gl],
+  );
+  /** So do they while a hand turns the card (radians off the side it lay on): its corners swing over them. */
+  const edgeLeft = useRef<ReturnType<typeof setTimeout>>();
+  const onEdge = useCallback(
+    (lean: number) => {
+      const stage = gl.domElement.closest(".pack-stage");
+      clearTimeout(edgeLeft.current);
+      if (lean > 0.45) stage?.setAttribute("data-edge", "");
+      else if (lean < 0.28) stage?.removeAttribute("data-edge");
+    },
+    [gl],
+  );
+  useEffect(
+    () => () => {
+      clearTimeout(wordsBack.current);
+      clearTimeout(edgeLeft.current);
+    },
+    [],
+  );
+  /** Lets the pulled card go: back to the hand, or up to where it was held. */
+  const endPull = useCallback(
+    (i: number, dy: number, speed: number) => {
+      const s = stateRef.current;
+      if (s.phase !== "inspecting" || s.index !== i) return;
+      const c = rig.cards[i];
+      // World units a second, up the scene.
+      const v = -speed * pxAt(vp.current, c.z);
+      if (putsBack(vp.current, dy, speed)) {
+        rig.pulled = { v };
+        // The words are on their way out: they stay out.
+        stepAside(true, 300);
+        onPutDown();
+        return;
+      }
+      stepAside(false);
+      const held = heldCard(vp.current, s);
+      const duration = reducedMotion ? TIMING.reducedMotion : 0.34;
+      const { y, ...rest } = held;
+      const way = y - c.y;
+      const home = gsap.timeline({ onUpdate: invalidate });
+      home.to(c, { ...rest, duration, ease: EASE.out }, 0);
+      home.to(
+        c,
+        { y, duration, ease: releaseEase(Math.abs(way) < 1e-3 ? 0 : (v * duration) / way) },
+        0,
+      );
+      if (oneCardHand(vp.current))
+        rig.cards.forEach((other, j) => {
+          if (j === i) return;
+          home.to(other, { ...recededPose(vp.current, j, i), duration, ease: EASE.out }, 0);
+          home.set(rig.opacity[j], { v: 0 }, duration);
+        });
+      pullHome.current = home;
+    },
+    [rig, reducedMotion, invalidate, onPutDown, stepAside],
   );
 
   const startFlipDrag = useCallback(
@@ -2318,18 +2901,22 @@ function SceneContent({
       e.stopPropagation();
       if (heldByOther(e)) return;
       capture(e);
-      // A press on a calendar day belongs to the calendar: no turn can start from it.
+      // A press on a calendar day belongs to the calendar until it sets off.
       const onCalendar = !!calendarAt(i, e);
+      const again = e.timeStamp - changedAt.current < GESTURE.againMs;
       cardGesture.current = {
         g: beginGesture(e.pointerId, e.clientX, e.clientY, e.timeStamp),
         index: i,
         calendar: onCalendar,
+        again,
         downUv: e.uv,
       };
+      if (again) return;
       if (stateRef.current.phase === "inspecting" && !onCalendar) {
         startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
         if (e.pointerType !== "touch") setCursor("grabbing");
       }
+      answer(i, printUnder(i, e), e.pointerType !== "touch", true);
       if (e.pointerType === "touch") {
         // A finger has no hover: the card leans to it from the touch itself,
         // and holds still under it on the calendar, as it does for a pointer.
@@ -2339,7 +2926,7 @@ function SceneContent({
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [startFlipDrag, setCursor, rig, reducedMotion, invalidate],
+    [startFlipDrag, setCursor, rig, reducedMotion, invalidate, answer, textures.cards],
   );
 
   const onCardMove = useCallback(
@@ -2355,12 +2942,37 @@ function SceneContent({
       if (cg && !cg.hand && cg.index === i && cg.g.pointerId === e.pointerId) {
         cg.g = moveGesture(cg.g, e.clientX, e.clientY, e.timeStamp);
         if (cg.preview) return;
-        if (cg.calendar) {
-          // Sliding over the calendar inspects days; the card stays put. Off
-          // the card the ray misses and the press's uv comes back: no day.
-          pointCalendar(e.uv !== cg.downUv ? calendarAt(i, e) : null);
-          return;
+        if (cg.again) {
+          if (!cg.g.dragging) return;
+          cg.again = false;
+          startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
+          if (e.pointerType !== "touch") setCursor("grabbing");
         }
+        if (cg.calendar) {
+          // A swipe that starts on the calendar moves the card, as anywhere
+          // else on it. A finger that rests there first reads the days as it
+          // slides, and the card stays put. (A mouse reads them by hovering.)
+          // While captured, fiber delivers each move twice: where the ray meets
+          // the card, then the press's own hit. Only the first tells the day.
+          if (e.uv !== cg.downUv) cg.met = e.timeStamp;
+          else if (cg.met === e.timeStamp) return;
+          const rested =
+            cg.days || (e.pointerType === "touch" && gestureDelta(cg.g).dt >= GESTURE.daysAfterMs);
+          if (!cg.g.dragging || rested) {
+            cg.days = rested && cg.g.dragging;
+            // Off the card the ray misses and the press's uv comes back: no day.
+            if (rested || e.pointerType !== "touch")
+              pointCalendar(e.uv !== cg.downUv ? calendarAt(i, e) : null);
+            return;
+          }
+          cg.calendar = false;
+          pointCalendar(null);
+          startFlipDrag(i, e.clientX, e.clientY, e.timeStamp);
+          if (e.pointerType !== "touch") setCursor("grabbing");
+        }
+        // Held only while a release would follow it: not once it is a drag, or slid off.
+        if (cg.g.dragging) answer(i, null);
+        else if (e.uv !== cg.downUv) answer(i, printUnder(i, e), e.pointerType !== "touch", true);
         const fd = flipDrag.current;
         // Until it becomes a turn, a finger moving on the card leans it there.
         if (e.pointerType === "touch" && !cg.g.dragging && interactive(i)) {
@@ -2370,10 +2982,35 @@ function SceneContent({
         if (s.phase === "inspecting" && fd && cg.g.dragging) {
           rig.kite.lead = null;
           const { dx, dy } = gestureDelta(cg.g);
-          // The card follows the hand on both axes: sideways turns it over,
-          // up and down tips it; the same travel makes a half turn either way.
-          rig.flip[i].v = fd.start + dx / HAND.flipDragPx;
-          rig.grab[i].v = fd.startX + (dy / HAND.flipDragPx) * Math.PI;
+          const finger = e.pointerType === "touch";
+          if (finger && !fd.pull && !fd.turns) {
+            if (setsOffDown(dx, dy)) {
+              pullHome.current?.kill();
+              // Caught as it rose or turned: it finishes the turn in the hand.
+              if (Math.abs(fd.start - Math.round(fd.start)) > 0.01) settleCard(i, 0, 0, true);
+              rig.cards.forEach((c) => gsap.killTweensOf(c));
+              fd.pull = { y: dy, from: { ...rig.cards[i] } };
+            } else fd.turns = true;
+          }
+          if (fd.pull) {
+            stepAside(dy - fd.pull.y > 6);
+            pulledPoses(vp.current, cards.length, i, fd.pull.from, dy - fd.pull.y).forEach(
+              (pose, j) => {
+                if (!pose) return;
+                Object.assign(rig.cards[j], pose);
+                rig.opacity[j].v = 1;
+              },
+            );
+          } else {
+            // The card follows the hand on both axes: sideways turns it over,
+            // up and down tips it; the same travel makes a half turn either
+            // way. A finger only leans it: down is where the hand is.
+            rig.flip[i].v = fd.start + dx / HAND.flipDragPx;
+            const tip = (dy / HAND.flipDragPx) * Math.PI;
+            rig.grab[i].v = fd.startX + (finger ? 0.5 * Math.tanh(tip * 0.6) : tip);
+            const facing = Math.cos(rig.flip[i].v * Math.PI) * Math.cos(rig.grab[i].v);
+            onEdge(Math.acos(s.side === "front" ? facing : -facing));
+          }
           // Fiber calls this once per mesh under the pointer: measure each move once.
           if (e.timeStamp !== fd.lastT) {
             const dt = Math.max(1, e.timeStamp - fd.lastT) / 1000;
@@ -2399,15 +3036,30 @@ function SceneContent({
         rig.cardTilt[i].ty = 0;
       } else setTiltFromUv(i, e);
       const sky = skyUnder(i, e);
-      rig.kite.lead = sky;
+      // Paused, it answers a press, not a mouse passing over it.
+      rig.kite.lead = artPaused ? null : sky;
       pointCalendar(day);
-      const press =
-        day || sky || detailUnder(i, e) || overReverseAction(i, e) || rowHref(i, e) !== null;
-      setCursor(press ? "pointer" : "grab");
+      const print = printUnder(i, e);
+      answer(i, print, true);
+      setCursor(day || sky || detailUnder(i, e) || print ? "pointer" : "grab");
       invalidate();
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rig, invalidate, reducedMotion, setCursor, pointCalendar, peek, textures.cards],
+    [
+      rig,
+      invalidate,
+      reducedMotion,
+      setCursor,
+      pointCalendar,
+      peek,
+      textures.cards,
+      settleCard,
+      stepAside,
+      onEdge,
+      startFlipDrag,
+      answer,
+      artPaused,
+    ],
   );
 
   const onCardUp = useCallback(
@@ -2425,8 +3077,14 @@ function SceneContent({
           dispatch({ type: "PICK", index: i, side: s.side });
         return;
       }
+      // The second press of a double asks for nothing: the first one is being answered.
+      if (cg.again && !g.dragging) return;
       const fd = flipDrag.current;
       flipDrag.current = null;
+      // After the turn is known: a line that goes with it does not come back to go.
+      clearTimeout(edgeLeft.current);
+      edgeLeft.current = setTimeout(onEdge, 60, 0);
+      answer(i, e.pointerType === "touch" || g.dragging ? null : printUnder(i, e), true);
       if (s.phase === "inspecting" && e.pointerType !== "touch") setCursor("grab");
       if (e.pointerType === "touch") {
         // The finger is gone, and its lean with it: no pointer stays behind.
@@ -2447,11 +3105,25 @@ function SceneContent({
           rig.cardTilt[i].tx = 0;
           rig.cardTilt[i].ty = 0;
           const stale = e.timeStamp - (fd?.lastT ?? 0) > 80;
-          settleCard(i, stale ? 0 : (fd?.v ?? 0), stale ? 0 : (fd?.vx ?? 0));
+          if (fd?.pull)
+            endPull(
+              i,
+              gestureDelta(g).dy - fd.pull.y,
+              stale ? 0 : (fd.vx / Math.PI) * HAND.flipDragPx,
+            );
+          else
+            settleCard(
+              i,
+              stale ? 0 : (fd?.v ?? 0),
+              stale || e.pointerType === "touch" ? 0 : (fd?.vx ?? 0),
+            );
         }
         return;
       }
       if (s.phase === "inspecting" && s.index === i) {
+        // Caught as it turned and let go where it was: it goes on turning.
+        if (Math.sin(rig.flip[i].v * Math.PI) ** 2 + Math.sin(rig.grab[i].v) ** 2 > 1e-6)
+          settleCard(i, 0, 0, true);
         // A tap on a calendar day shows that day; a touch tap elsewhere while a
         // day is shown only dismisses it; the printed action follows its link;
         // anywhere else turns the card.
@@ -2471,9 +3143,9 @@ function SceneContent({
           invalidate();
         } else if (e.pointerType === "touch" && lastPointerCell.current) pointCalendar(null);
         else if (detailUnder(i, e)) onDetailPress(e.uv?.x);
-        else if (overReverseAction(i, e)) activateAction(i);
+        else if (overReverseAction(i, e)) activateAction(i, e.metaKey || e.ctrlKey || e.shiftKey);
         else {
-          const href = rowHref(i, e);
+          const href = rowUnder(i, e)?.href;
           if (href) window.open(href, "_blank", "noopener,noreferrer");
           else dispatch({ type: "FLIP" });
         }
@@ -2485,6 +3157,7 @@ function SceneContent({
       rig,
       suppressor,
       settleCard,
+      endPull,
       activateAction,
       setCursor,
       pointCalendar,
@@ -2492,22 +3165,28 @@ function SceneContent({
       onDetailPress,
       textures.cards,
       reducedMotion,
+      answer,
     ],
   );
 
   const onCardCancel = useCallback(
     (i: number) => {
       if (cardGesture.current?.index === i) cardGesture.current = null;
-      if (flipDrag.current) {
+      answer(i, null);
+      clearTimeout(edgeLeft.current);
+      edgeLeft.current = setTimeout(onEdge, 60, 0);
+      const fd = flipDrag.current;
+      if (fd) {
         flipDrag.current = null;
-        settleCard(i, 0, 0);
+        if (fd.pull) endPull(i, 0, 0);
+        else settleCard(i, 0, 0);
       }
       rig.hold.touched = false;
       rig.cardTilt[i].tx = 0;
       rig.cardTilt[i].ty = 0;
       invalidate();
     },
-    [rig, invalidate, settleCard],
+    [rig, invalidate, settleCard, endPull, answer, onEdge],
   );
 
   // A cancelled touch (a system gesture took it) ends what that pointer was
@@ -2517,20 +3196,21 @@ function SceneContent({
   // lost-capture check above can't tell a cancel from a release.
   useEffect(() => {
     const el = gl.domElement;
-    const cancel = (e: PointerEvent) => {
+    letGo.current = (id) => {
       const cg = cardGesture.current;
-      if (tear.current?.id === e.pointerId) finishTear(null, true);
-      if (cg && cg.g.pointerId === e.pointerId) {
+      if (tear.current?.id === id) finishTear(null, true);
+      if (cg && cg.g.pointerId === id) {
         if (stateRef.current.phase === "hand") onHandCancel(cg.index);
         else onCardCancel(cg.index);
       }
-      if (spin.current?.id === e.pointerId) {
+      if (spin.current?.id === id) {
         spin.current = null;
         // The resting sway comes back on the next frames.
         rig.packGrabbed = false;
       }
       invalidate();
     };
+    const cancel = (e: PointerEvent) => letGo.current(e.pointerId);
     el.addEventListener("pointercancel", cancel);
     return () => el.removeEventListener("pointercancel", cancel);
   }, [gl, finishTear, rig, onHandCancel, onCardCancel, invalidate]);
@@ -2544,21 +3224,39 @@ function SceneContent({
           studios' key panel and is the only shadow caster: every shadow in the
           scene, on the wall, on the pack, between cards, comes from it. */}
       <ambientLight intensity={3.5} />
-      <KeyLight rig={rig} mapSize={shadowMap} blurSamples={lowPower ? 8 : 12} />
+      {/* Enough samples for the soft shadow of the arrival: with fewer, its
+          edge comes apart into upright stripes on a sharp screen. */}
+      <KeyLight rig={rig} mapSize={shadowMap} blurSamples={lowPower ? 16 : 20} />
       <directionalLight position={[-8, 3, 6]} intensity={0.3} />
       <GrazeLight rig={rig} />
       <Wall rig={rig} />
+      <PrintWind
+        on={afterReady}
+        phase={state.phase}
+        still={reducedMotion}
+        paused={artPaused}
+        rig={rig}
+      />
       <Choreographer
         state={state}
         dispatch={dispatch}
         rig={rig}
         reducedMotion={reducedMotion}
+        paused={artPaused || covered}
         willArrive={willArrive}
         onBeat={onBeat}
+        onLoop={onLoop}
         onResealed={onResealed}
       />
-      <FrameDriver rig={rig} bodies={bodies} reducedMotion={reducedMotion} covered={covered} />
+      <FrameDriver
+        rig={rig}
+        bodies={bodies}
+        reducedMotion={reducedMotion}
+        covered={covered || underPage}
+        paused={artPaused}
+      />
       <CalendarDriver rig={rig} cell={calendar} range={calendarRange} tooltip={tooltipRef} />
+      <CarriedPrint rig={rig} />
       <Pouch
         rig={rig}
         textures={textures.pouch}
@@ -2587,7 +3285,8 @@ function SceneContent({
             detail={state.phase === "inspecting" && state.index === i ? printDetail : null}
             backRange={card.id === "github" ? calendarRange : 0}
             reducedMotion={reducedMotion}
-            covered={covered || artPaused}
+            covered={covered || underPage}
+            paused={artPaused}
             env={card.rarity === "special" ? (studios.special ?? studios.pouch) : null}
             body={bodies[i]}
             flat={flatFace}
@@ -2600,6 +3299,7 @@ function SceneContent({
             onTop={
               (state.phase === "inspecting" || state.phase === "unfolded") && state.index === i
             }
+            focused={!!keyFocused && state.phase === "hand" && state.focus === i}
           />
         ))}
       </group>
@@ -2629,6 +3329,16 @@ function SceneContent({
 function DensityDriver({ density }: { density: Density }) {
   const store = useStore();
   const running = useRef(false);
+  /** Stops asking the screen for its own pace. */
+  const asking = useRef<(() => void) | null>(null);
+  useEffect(() => () => asking.current?.(), []);
+  useEffect(
+    () =>
+      whenPaced((pace) => {
+        if (density.pace(pace)) store.getState().setDpr(density.value);
+      }),
+    [density, store],
+  );
   useEffect(
     () =>
       addAfterEffect(() => {
@@ -2638,7 +3348,17 @@ function DensityDriver({ density }: { density: Density }) {
   );
   // First in the frame, so a new size is drawn before it is ever shown.
   useFrame((state, delta) => {
-    if (running.current && density.sample(delta * 1000)) state.setDpr(density.value);
+    if (!running.current || !density.sample(delta * 1000)) return;
+    // Coarser: a battery saver may have been switched on since. That is the
+    // screen showing half its frames, and nothing the scene could make good.
+    if (density.value < state.viewport.dpr)
+      asking.current ??= askPace(
+        () => running.current,
+        (pace) => {
+          if (density.pace(pace)) state.setDpr(density.value);
+        },
+      );
+    state.setDpr(density.value);
   });
   return null;
 }
@@ -2650,7 +3370,10 @@ function DensityDriver({ density }: { density: Density }) {
 export const Scene = memo(function Scene(props: SceneProps) {
   const { onFailed, takeState } = props;
   useLayoutEffect(() => {
-    takeState.current = () => flushSync(() => {});
+    takeState.current = (move) => {
+      flushSync(move ?? (() => {}));
+      if (move) advance(performance.now());
+    };
     return () => {
       takeState.current = null;
     };
@@ -2673,10 +3396,12 @@ export const Scene = memo(function Scene(props: SceneProps) {
         toneMappingExposure: 1.0,
       }}
       // Inherit the stage gate even on the R3F wrapper, which normally forces auto.
-      style={{ touchAction: "none", pointerEvents: "inherit" }}
+      // One finger is the scene's, two are the browser's zoom.
+      style={{ touchAction: "var(--stage-touch, pinch-zoom)", pointerEvents: "inherit" }}
       // Size from the ResizeObserver at once: the default 50 ms scroll
-      // debounce delayed the first frame by that much.
-      resize={{ scroll: false, debounce: 0 }}
+      // debounce delayed the first frame by that much. And from its place in the
+      // layout: a pack pressed while it loads is rocking just then, box and all.
+      resize={{ scroll: false, debounce: 0, offsetSize: true }}
     >
       <ContextGuard onFailed={onFailed} onRestored={onRestored} />
       <DensityDriver density={density} />

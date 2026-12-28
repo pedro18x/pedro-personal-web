@@ -15,6 +15,7 @@ import {
 } from "@/lib/pack/pouch-geometry";
 import { linksSettled } from "@/lib/pack/compile";
 import { lowPowerDevice } from "@/lib/pack/layout";
+import { printShader, printUniforms } from "@/lib/pack/print-wind";
 import { tearY, type Rig } from "@/lib/pack/rig";
 import { PACK, TEAR } from "@/lib/pack/tunables";
 import { tearProgress } from "@/lib/pack/sound";
@@ -351,6 +352,25 @@ filmGlint += filmFoil * filmHue * uSheen * pow( 1.0 - saturate( dot( normal, geo
     );
 }
 
+/** Light that has died away before the edges of the plane it is drawn on. */
+function softSpot(): THREE.DataTexture {
+  const w = 64;
+  const h = 16;
+  const data = new Uint8Array(w * h * 4).fill(255);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const u = ((x + 0.5) / w) * 2 - 1;
+      const v = ((y + 0.5) / h) * 2 - 1;
+      const d = Math.max(0, 1 - u * u - v * v);
+      data[(y * w + x) * 4 + 3] = Math.round(255 * d * d);
+    }
+  }
+  const spot = new THREE.DataTexture(data, w, h);
+  spot.magFilter = spot.minFilter = THREE.LinearFilter;
+  spot.needsUpdate = true;
+  return spot;
+}
+
 /**
  * The foil pouch: two printed sheets with a matte-silver inside, the lid, the
  * torn edges and a small glow at the tear front. The foil casts and receives
@@ -382,6 +402,8 @@ export function Pouch({
 
   // Decided once: the grids are built for the device this scene opened on.
   const density = useRef(lowPowerDevice() ? 1.5 : 2).current;
+  // A finger may land beside the pack: about 14 px on a phone.
+  const slack = useRef(window.matchMedia("(pointer: coarse)").matches ? 0.7 : 0).current;
   const geo = useMemo(() => createPouchGeometry(density), [density]);
   useEffect(() => () => geo.dispose(), [geo]);
 
@@ -468,7 +490,7 @@ export function Pouch({
         side: THREE.DoubleSide,
       }),
       glow: new THREE.MeshBasicMaterial({
-        color: "#ffffff",
+        map: softSpot(),
         transparent: true,
         opacity: 0,
         depthWrite: false,
@@ -477,13 +499,55 @@ export function Pouch({
       }),
     };
   }, []);
-  useEffect(() => () => Object.values(mats).forEach((m) => m.dispose()), [mats]);
+  /**
+   * The shadow of the lid in flight. It lies to the left of it and lower, so
+   * it was still on the paper when the lid had left the window, and went out
+   * with it in one frame. It thins out on the way instead: ever more of its
+   * pixels are left out, and the shadow's own blur makes that one even grey.
+   */
+  const shade = useMemo(() => {
+    const left = { value: 1 };
+    const film = () => {
+      const m = new THREE.MeshDepthMaterial();
+      m.onBeforeCompile = (shader) => {
+        shader.uniforms.uShade = left;
+        shader.fragmentShader = shader.fragmentShader
+          .replace("#include <common>", "#include <common>\nuniform float uShade;")
+          .replace(
+            "#include <logdepthbuf_fragment>",
+            `if (fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))) >= uShade) discard;
+#include <logdepthbuf_fragment>`,
+          );
+      };
+      m.customProgramCacheKey = () => "lid-shade";
+      return m;
+    };
+    return { left, films: [film(), film(), film()] };
+  }, []);
+  useEffect(
+    () => () => {
+      mats.glow.map?.dispose();
+      Object.values(mats).forEach((m) => m.dispose());
+      shade.films.forEach((m) => m.dispose());
+    },
+    [mats, shade],
+  );
 
   const sealSweep = useRef({ value: 0 });
 
   useEffect(() => {
-    mats.front.onBeforeCompile = (shader) => filmPatch(shader, false);
-    mats.front.customProgramCacheKey = () => "pouch-front-film";
+    mats.front.onBeforeCompile = (shader) => {
+      filmPatch(shader, false);
+      // The wind in the picture: the lid's own sheet has only sky on it.
+      Object.assign(shader.uniforms, printUniforms);
+      shader.fragmentShader = shader.fragmentShader
+        .replace("#include <common>", `#include <common>\n${printShader()}`)
+        .replace(
+          "#include <map_fragment>",
+          THREE.ShaderChunk.map_fragment.replace("vMapUv", "printAt( vMapUv )"),
+        );
+    };
+    mats.front.customProgramCacheKey = () => "pouch-front-film-wind";
     mats.front.needsUpdate = true;
     mats.back.onBeforeCompile = (shader) => filmPatch(shader, true);
     mats.back.customProgramCacheKey = () => "pouch-back-film";
@@ -537,6 +601,7 @@ export function Pouch({
     }
     mats.inner.alphaMap = textures.alpha;
     mats.inner.needsUpdate = true;
+    for (const m of shade.films) m.needsUpdate = true;
     // The lid is one sheet; its far side samples the back print mirrored, as
     // the back sheet does (its grid runs u the other way). The cut outline is
     // the sheet's own, so the alpha map stays as it is.
@@ -560,7 +625,7 @@ export function Pouch({
     mats.stripBack.needsUpdate = true;
     invalidate();
     return () => mirrored.forEach((t) => t.dispose());
-  }, [textures, mats, invalidate]);
+  }, [textures, mats, shade, invalidate]);
 
   useEffect(() => {
     for (const m of [mats.front, mats.back, mats.strip, mats.stripBack, mats.inner]) {
@@ -662,7 +727,9 @@ export function Pouch({
   }, [rig]);
 
   // Everything the shape depended on last frame, to skip recomputing when idle.
-  const last = useRef({ p: -1, hx: 0, hy: 0, hz: 0, mouth: -1, recoil: -1, edge: -1 });
+  const last = useRef({ p: -1, hx: 0, hy: 0, hz: 0, mouth: -1, recoil: -1, edge: -1, over: 0 });
+  /** The strip in a dragging hand (`TEAR.held`): how much it is held, and its free end's x behind the hand. */
+  const free = useRef({ held: 0, x: 0, v: 0 });
   const baked = useRef(false);
   const flightStart = useRef(0);
   const centroid = useRef(new THREE.Vector3()).current;
@@ -692,12 +759,33 @@ export function Pouch({
     }
     const edgeLevel = Math.max(t.edge, 0.5 * tension);
 
+    // A strip pulled by hand folds over after it, its free end a moment behind.
+    // A tear that runs by itself keeps it standing.
+    const f = free.current;
+    const { over: fold, by, spring, damping, trail, most } = TEAR.held;
+    const goesOn = (t.autoRun || p > 0.9) && f.held > 0.1;
+    const grip = t.holding ? smooth(p / by) : goesOn ? 1 : 0;
+    if (baked.current || (grip === 0 && f.held < 0.001)) {
+      f.held = f.v = 0;
+      f.x = t.hand.x;
+    } else {
+      f.held += (grip - f.held) * (1 - Math.exp(-12 * dt));
+      f.v += ((t.hand.x - f.x) * spring * spring - 2 * damping * spring * f.v) * dt;
+      f.x += f.v * dt;
+      if (Math.abs(t.hand.x - f.x) > 1e-3 || Math.abs(f.v) > 1e-2) moving = true;
+      else f.x = t.hand.x;
+      if (Math.abs(grip - f.held) > 1e-3) moving = true;
+    }
+    const behind = ((f.x - t.hand.x) / Math.max(1.5, p * W)) * trail;
+    const over = f.held * (fold + Math.max(-most, Math.min(most, behind)));
+
     const st: PouchState = {
       progress: p,
       hand: t.hand,
       mouth: t.mouth,
       recoil: t.recoil,
       edge: edgeLevel,
+      over,
     };
     const l = last.current;
     // A put-away asks for the lid as it let go (see TearRig.relid).
@@ -709,6 +797,7 @@ export function Pouch({
       l.mouth !== t.mouth ||
       l.recoil !== t.recoil ||
       l.edge !== edgeLevel ||
+      (tearing && l.over !== over) ||
       (tearing && (l.hx !== t.hand.x || l.hy !== t.hand.y || l.hz !== t.hand.z));
     if (changed) {
       const t0 = profile ? performance.now() : 0;
@@ -748,6 +837,7 @@ export function Pouch({
         mouth: t.mouth,
         recoil: t.recoil,
         edge: edgeLevel,
+        over,
       });
     }
 
@@ -761,8 +851,10 @@ export function Pouch({
         sg.position.copy(centroid).add(flightOffset);
         sg.rotation.copy(flightRot);
         sg.visible = t.flight < 1;
+        shade.left.value = 1 - smooth((flight - 0.3) / 0.5);
       } else {
         sg.visible = true;
+        shade.left.value = 1;
       }
     }
 
@@ -836,7 +928,7 @@ export function Pouch({
             onPointerUp={onBodyUp}
             onPointerCancel={onBodyCancel}
           >
-            <boxGeometry args={[W, H, 0.6]} />
+            <boxGeometry args={[W + slack, H + slack, 0.6]} />
           </mesh>
           <mesh geometry={geo.front.geo} material={mats.front} castShadow receiveShadow />
           <mesh geometry={geo.front.geo} material={mats.inner} receiveShadow />
@@ -846,9 +938,16 @@ export function Pouch({
           <mesh geometry={geo.backEdge.geo} material={mats.edge} renderOrder={2} />
         </group>
         <group ref={stripGroup}>
-          <mesh geometry={geo.strip.geo} material={mats.strip} castShadow receiveShadow />
-          <mesh geometry={geo.strip.geo} material={mats.inner} receiveShadow />
-          <mesh geometry={geo.strip.geo} material={mats.stripBack} receiveShadow />
+          {[mats.strip, mats.inner, mats.stripBack].map((film, i) => (
+            <mesh
+              key={film.uuid}
+              geometry={geo.strip.geo}
+              material={film}
+              customDepthMaterial={shade.films[i]}
+              castShadow={i === 0}
+              receiveShadow
+            />
+          ))}
           <mesh geometry={geo.stripEdge.geo} material={mats.edge} renderOrder={2} />
         </group>
         {/* Generous invisible hit target over the lid. */}

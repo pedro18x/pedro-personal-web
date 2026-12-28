@@ -12,6 +12,8 @@ import {
   type Card,
   type ReverseRow,
 } from "../cards";
+import type { Fonts } from "./fonts";
+import { lowPowerDevice } from "./layout";
 import { CARD, PACK } from "./tunables";
 import { drawMark } from "./mark";
 import {
@@ -22,11 +24,6 @@ import {
   type GithubSnapshot,
 } from "./github-card";
 
-export interface Fonts {
-  sans: string;
-  mono: string;
-}
-
 const INK = "#272a29";
 /**
  * The cards' small labels (subject, rarity, number, the calendar's): the
@@ -34,33 +31,10 @@ const INK = "#272a29";
  * was about 5:1). Sized for the smallest the hand gets: a card about 200 css px
  * wide on a 1x screen is 0.4 px a unit, so a 12 unit label came out about 5 px
  * tall and pale (Pedro, 2026-11-13: "you cant barely read some of the text";
- * at 14 to 15 units, "text still looks iffy"). The front's labels are 17 to 19.
+ * at 14 to 15 units, "text still looks iffy"). The front's labels are 17 to 19,
+ * the reverse's 16 and its calendar's 15: a phone shows a reverse at 0.66 px a unit.
  */
 const LABEL = "#4c5648";
-
-/** Resolve the site's real font families and wait until they are usable. */
-export async function loadFonts(): Promise<Fonts> {
-  const root = getComputedStyle(document.documentElement);
-  const sans =
-    root.getPropertyValue("--font-geist-sans").trim() ||
-    getComputedStyle(document.body).fontFamily ||
-    "system-ui, sans-serif";
-  const mono =
-    root.getPropertyValue("--font-geist-mono").trim() ||
-    'ui-monospace, "SF Mono", Menlo, Consolas, monospace';
-  try {
-    await Promise.all([
-      document.fonts.load(`500 32px ${sans}`),
-      document.fonts.load(`600 32px ${sans}`),
-      document.fonts.load(`400 32px ${mono}`),
-      document.fonts.load(`500 32px ${mono}`),
-    ]);
-    await document.fonts.ready;
-  } catch {
-    /* fall through: system fallback fonts still draw */
-  }
-  return { sans, mono };
-}
 
 function canvas(w: number, h: number): [HTMLCanvasElement, CanvasRenderingContext2D] {
   const c = document.createElement("canvas");
@@ -96,7 +70,7 @@ function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): st
 const DW = 504;
 const DH = 704;
 const DR = 24;
-const PAPER = "#f7f8f3";
+export const PAPER = "#f7f8f3";
 /** The front summary's size (design px); two lines close to the foot. */
 const FRONT_SIZE = 25;
 /** The text plate on the extended and full-art fronts. */
@@ -152,10 +126,27 @@ export function artWindow(card: Card): { x: number; y: number; w: number; h: num
 interface TextStyle {
   font: string;
   color: string;
-  align?: CanvasTextAlign;
-  baseline?: CanvasTextBaseline;
+  align?: "left" | "center" | "right";
+  baseline?: keyof typeof RISE;
   spacing?: number; // px in design units
   upper?: boolean;
+}
+
+/**
+ * How far a line's baseline is under its "top" and its "middle", in sizes.
+ * Canvas leaves both to the browser, and Safari's lie a few pixels lower than
+ * Chrome's, so every line is drawn from the baseline. The same in both faces.
+ */
+const RISE = { top: 0.7731, middle: 0.2731, alphabetic: 0 };
+
+/** Safari on phones in use today has no `letterSpacing` on a canvas. */
+const SPACES =
+  typeof CanvasRenderingContext2D !== "undefined" &&
+  "letterSpacing" in CanvasRenderingContext2D.prototype;
+
+/** A line's width in the current font, its last letter's spacing too. */
+function widthOf(ctx: CanvasRenderingContext2D, str: string, spacing: number): number {
+  return ctx.measureText(str).width + spacing * str.length;
 }
 
 function text(
@@ -168,19 +159,33 @@ function text(
   ctx.font = st.font;
   ctx.fillStyle = st.color;
   ctx.textAlign = st.align ?? "left";
-  ctx.textBaseline = st.baseline ?? "alphabetic";
-  ctx.letterSpacing = `${st.spacing ?? 0}px`;
+  ctx.textBaseline = "alphabetic";
+  const size = parseFloat(st.font.split(" ")[1]);
+  const line = y + size * RISE[st.baseline ?? "alphabetic"];
+  const spacing = st.spacing ?? 0;
   const out = st.upper ? str.toUpperCase() : str;
-  ctx.fillText(out, x, y);
-  const w = ctx.measureText(out).width;
-  ctx.letterSpacing = "0px";
+  const w = widthOf(ctx, out, spacing);
+  if (!spacing) ctx.fillText(out, x, line);
+  else if (SPACES) {
+    ctx.letterSpacing = `${spacing}px`;
+    ctx.fillText(out, x, line);
+    ctx.letterSpacing = "0px";
+  } else {
+    // Letter by letter, each where the ones before it (and their kerning) put it.
+    const from = x - { left: 0, center: w / 2, right: w }[st.align ?? "left"];
+    ctx.textAlign = "left";
+    for (let i = 0; i < out.length; i++) {
+      const before = ctx.measureText(out.slice(0, i + 1)).width - ctx.measureText(out[i]).width;
+      ctx.fillText(out[i], from + before + i * spacing, line);
+    }
+  }
   return w;
 }
 
 const mono = (fonts: Fonts, size: number, weight = 400) => `${weight} ${size}px ${fonts.mono}`;
 const sans = (fonts: Fonts, size: number, weight = 400) => `${weight} ${size}px ${fonts.sans}`;
 
-function rrect(
+export function rrect(
   ctx: CanvasRenderingContext2D,
   x: number,
   y: number,
@@ -309,34 +314,16 @@ function cutout(ctx: CanvasRenderingContext2D, a: ArtRect) {
   ctx.restore();
 }
 
-/** Repeating stripes inside a rect (etch lines), drawn with low alpha. */
-function stripes(
-  ctx: CanvasRenderingContext2D,
-  a: ArtRect,
-  angleDeg: number,
-  period: number,
-  width: number,
-  color: string,
-) {
-  ctx.save();
-  rrect(ctx, a.x, a.y, a.w, a.h, a.r);
-  ctx.clip();
-  ctx.translate(a.x + a.w / 2, a.y + a.h / 2);
-  ctx.rotate((angleDeg * Math.PI) / 180);
-  const span = Math.hypot(a.w, a.h);
-  ctx.fillStyle = color;
-  for (let t = -span; t < span; t += period) ctx.fillRect(-span, t, span * 2, width);
-  ctx.restore();
-}
-
-/** Card front. Texture size follows CARD.texturePxPerCm × dpr. */
+/**
+ * Card front. Texture size follows CARD.texturePxPerCm × dpr. The print fills
+ * the canvas and the card's shape cuts its corners: cut here too, the empty
+ * pixels past a corner showed at its rim as dark specks.
+ */
 export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElement {
   const w = CARD.width * CARD.texturePxPerCm * dpr;
   const h = CARD.height * CARD.texturePxPerCm * dpr;
   const [c, ctx] = canvas(w, h);
   ctx.scale(w / DW, h / DH);
-  rrect(ctx, 0, 0, DW, DH, DR);
-  ctx.clip();
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, DW, DH);
   const layout = layoutOf(card);
@@ -387,9 +374,7 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
     cutout(ctx, a);
     // Subject in a tagged box.
     ctx.font = mono(fonts, 17, 500);
-    ctx.letterSpacing = "0.7px";
-    const tw = ctx.measureText(card.subject.toUpperCase()).width;
-    ctx.letterSpacing = "0px";
+    const tw = widthOf(ctx, card.subject.toUpperCase(), 0.7);
     ctx.strokeStyle = SAGE_RULE;
     ctx.lineWidth = 1;
     rrect(ctx, 36.5, 511.5, tw + 20, 31, 3);
@@ -407,12 +392,11 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
 
   if (layout === "rare") {
     cutout(ctx, a);
-    stripes(ctx, a, 135, 9, 2, "rgba(255,255,255,0.11)");
     // Floating title plate over the art.
     rrect(ctx, 24, 24, 456, 54, 8);
-    ctx.fillStyle = "rgba(247,248,243,0.94)";
+    ctx.fillStyle = PAPER;
     ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.6)";
+    ctx.strokeStyle = "rgba(39,42,41,0.06)";
     ctx.lineWidth = 1;
     ctx.stroke();
     headerRow(ctx, fonts, card, 40, 38, 464);
@@ -464,16 +448,13 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
       ctx.stroke();
       rrect(ctx, 14.5, 14.5, DW - 29, DH - 29, 11.5);
       ctx.stroke();
-    } else {
-      stripes(ctx, a, 0, 4, 1, "rgba(255,255,255,0.12)");
     }
     const pad = full ? 28 : 24;
-    // The Special Rare's plates are solid paper: the type never sits under foil.
-    const plate = full ? PAPER : "rgba(247,248,243,0.96)";
+    // The plates are solid paper: no line of the picture shows through the type.
     const edge = full ? CHAMP : "rgba(39,42,41,0.06)";
     // Header plate
     rrect(ctx, pad, pad, DW - pad * 2, 54, 8);
-    ctx.fillStyle = full ? PAPER : "rgba(247,248,243,0.94)";
+    ctx.fillStyle = PAPER;
     ctx.fill();
     ctx.strokeStyle = edge;
     ctx.lineWidth = 1;
@@ -498,7 +479,7 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
     const ph = PLATE_H;
     const py = DH - pad - ph;
     rrect(ctx, pad, py, DW - pad * 2, ph, 8);
-    ctx.fillStyle = plate;
+    ctx.fillStyle = PAPER;
     ctx.fill();
     ctx.strokeStyle = edge;
     rrect(ctx, pad + 0.5, py + 0.5, DW - pad * 2 - 1, ph - 1, 8);
@@ -509,21 +490,22 @@ export function drawCardFront(card: Card, fonts: Fonts, dpr = 1): HTMLCanvasElem
       ctx.stroke();
     }
     const tx = pad + 20;
-    text(ctx, card.subject, tx, py + 14, {
+    // As much paper over the first line as under the last.
+    text(ctx, card.subject, tx, py + 19, {
       font: mono(fonts, 19, 500),
       color: LABEL,
       baseline: "top",
       spacing: 0.7,
       upper: true,
     });
-    frontLines(ctx, fonts, card, tx, py + 44, FRONT_SIZE);
+    frontLines(ctx, fonts, card, tx, py + 49, FRONT_SIZE);
     footRow(
       ctx,
       fonts,
       card,
       tx,
       DW - pad - 20,
-      py + 123,
+      py + 128,
       full ? CHAMP : HAIR,
       full ? CHAMP_INK : INK,
     );
@@ -555,6 +537,10 @@ export interface CalendarLayout {
   gapY: number;
   cols: number;
   rows: number;
+  /** Where the month names over the days begin. */
+  top: number;
+  /** The line with the first and the last day. */
+  dates: { y: number; w: number; h: number };
 }
 /** Filled in by drawCardBack for cards that print a calendar, keyed "<card>:<range>". */
 export const calendarLayouts = new Map<string, CalendarLayout>();
@@ -584,36 +570,119 @@ export function calendarCellCentre(layout: CalendarLayout, week: number, day: nu
   return { u, v };
 }
 
-/** Word-wrap in the current font to `maxWidth`, returning the lines. */
+/**
+ * Word-wrap in the current font to `maxWidth`, returning the lines. A last line
+ * left with a word on its own gets company: the lines above are set a little
+ * narrower, never more of them.
+ */
 function wrapLines(ctx: CanvasRenderingContext2D, str: string, maxWidth: number): string[] {
-  return wrap(ctx, str, maxWidth);
+  const lines = wrap(ctx, str, maxWidth);
+  const width = (line: string) => ctx.measureText(line).width / maxWidth;
+  const last = (set: string[]) => width(set[set.length - 1]);
+  if (lines.length < 2 || last(lines) > 0.36) return lines;
+  for (let w = maxWidth - 8; w > maxWidth * 0.5; w -= 8) {
+    const set = wrap(ctx, str, w);
+    // The last line itself may still take the whole width.
+    if (set.length > lines.length) set.push(set.splice(-2).join(" "));
+    if (set.length > lines.length || last(set) > 1) break;
+    if (last(set) > 0.5) return set;
+  }
+  return lines;
 }
 
-/** Where a reverse's printed action lies, as fractions of the card (x right, y down from the top-left). */
-export const actionPlates = new Map<string, { x: number; y: number; w: number; h: number }>();
-
-/** A row that is a link: where it lies, as fractions of the card, and where it goes. */
-export interface RowLink {
+/** Something printed on a reverse that is pressed: where it lies, as fractions of the card (x right, y down from the top-left). */
+export interface PrintedAction {
   x: number;
   y: number;
   w: number;
   h: number;
+  /** All that its answer reaches: x, y, w, h in design px. */
+  patch: [number, number, number, number];
+  /** Prints the answer over the print at rest: the arrow gone `slide` design px, ink and paper changed over while `held`. */
+  answer: (ctx: CanvasRenderingContext2D, slide: number, held: boolean) => void;
+  /** What the keyboard's ring goes round, in design px, and how round its corners are. */
+  outline: [x: number, y: number, w: number, h: number, r: number];
+}
+/** Each reverse's printed action, by card. */
+export const actionPlates = new Map<string, PrintedAction>();
+/** Design px across the card. */
+export const PRINT_WIDTH = DW;
+/** An arrow's place `slide` px along the way it points. */
+const along = (arrow: string, slide: number): [number, number] =>
+  arrow === "↗" ? [slide * Math.SQRT1_2, -slide * Math.SQRT1_2] : [slide, 0];
+
+/**
+ * Each reverse's title, by card: where its baseline starts (design px) and how
+ * it is set (`spacing` in em). Only where it is a single line. Filled in by drawCardBack.
+ */
+export const headings = new Map<
+  number,
+  { x: number; y: number; size: number; spacing: number; weight: number }
+>();
+
+/** A row that is a link, and where it goes. */
+export interface RowLink extends PrintedAction {
   href: string;
 }
 /** Filled in by drawCardBack, by card. */
 export const rowLinks = new Map<string, RowLink[]>();
 
-/** The row link under a texture UV (v up), with a little slack around it; null off every one. */
-export function rowLinkAt(cardId: string, u: number, v: number, slack = 0.012): RowLink | null {
+/**
+ * The row link under a texture UV (v up), with a little slack around it; null
+ * off every one. A finger's is taller, most of it above the name: the line
+ * under it is not the link, and a tap there turns the card.
+ */
+export function rowLinkAt(cardId: string, u: number, v: number, finger = false): RowLink | null {
   const y = 1 - v;
+  const [side, above, below] = finger ? [0.03, 0.036, 0.014] : [0.012, 0.012, 0];
   return (
     rowLinks
       .get(cardId)
       ?.find(
-        (r) => u > r.x - slack && u < r.x + r.w + slack && y > r.y - slack && y < r.y + r.h + slack,
+        (r) => u > r.x - side && u < r.x + r.w + side && y > r.y - above && y < r.y + r.h + below,
       ) ?? null
   );
 }
+
+/**
+ * The reverse's type, in design px. A phone shows the card at about two thirds
+ * of a css px a unit, so it is printed there in a larger size: read in the
+ * hand, its text is the site's own, and there is paper to spare for it.
+ */
+const REVERSE_TYPE = {
+  desk: {
+    x: 40,
+    mark: 38,
+    small: 16,
+    heading: { y: 115, size: 30, lead: 36, gap: 12 },
+    body: { size: 20, lead: 28, gap: 10 },
+    row: { title: 21, note: 16, spacing: 0.4, titleLead: 30, text: 20, lead: 26, gap: 15, fit: 1 },
+    calendar: { month: 17, monthLead: 23, total: 17, totalLead: 32, range: 16, gap: 32 },
+    plate: { x: 28, h: 40, size: 19 },
+  },
+  phone: {
+    x: 32,
+    mark: 30,
+    small: 17,
+    heading: { y: 102, size: 34, lead: 40, gap: 10 },
+    body: { size: 23, lead: 31, gap: 12 },
+    row: {
+      title: 23,
+      note: 17,
+      spacing: 0.1,
+      titleLead: 32,
+      text: 23,
+      lead: 30,
+      gap: 14,
+      fit: 1.12,
+    },
+    calendar: { month: 18, monthLead: 24, total: 18, totalLead: 33, range: 16.5, gap: 38 },
+    plate: { x: 24, h: 46, size: 22 },
+  },
+};
+type ReverseType = (typeof REVERSE_TYPE)["desk"];
+const HEADING_SPACING = -0.4;
+const reverseType = (): ReverseType => REVERSE_TYPE[lowPowerDevice() ? "phone" : "desk"];
 
 /** How far each scene runs past the card's foot, in design px. */
 const SCENE_BLEED: Partial<Record<Card["id"], number>> = { learning: 14, github: 22 };
@@ -622,33 +691,74 @@ const SCENE_BLEED: Partial<Record<Card["id"], number>> = { learning: 14, github:
  * The scene on a reverse's lower half: the front's own art reprinted in one
  * ink, with his hoodie's yellow, breaking up into paper at the top; then the
  * action's paper plate over it. Drawn when the print has loaded, into a
- * reverse that may already be on a card: the canvas keeps the scale and the
- * rounded clip drawCardBack gave it.
+ * reverse that may already be on a card: the canvas keeps the scale
+ * drawCardBack gave it.
  */
 export function drawBackScene(
   c: HTMLCanvasElement,
   card: Card,
   fonts: Fonts,
   scene: HTMLImageElement | null,
-): void {
+  /** So far, where it comes up out of the paper: from 0 to 1, over the card as it was `before`. */
+  shown = 1,
+  before?: HTMLCanvasElement,
+): number {
   const ctx = c.getContext("2d");
-  if (!ctx) return;
+  if (!ctx) return 0;
+  let top = 0;
   if (scene) {
     const h = (DW * scene.naturalHeight) / scene.naturalWidth;
     const y = DH - h + (SCENE_BLEED[card.id] ?? 0);
+    top = Math.max(0, Math.floor((y / DH) * c.height) - 1);
+    if (before) ctx.drawImage(before, 0, 0, DW, DH);
+    ctx.globalAlpha = shown;
     ctx.drawImage(scene, 0, y, DW, h);
+    ctx.globalAlpha = 1;
   }
-  if (!card.primaryAction) return;
-  const font = sans(fonts, 19, 500);
+  if (!card.primaryAction) return top;
+  const { x, h, size } = reverseType().plate;
+  const font = sans(fonts, size, 500);
   ctx.font = font;
-  const w = ctx.measureText(card.primaryAction.label).width + 30;
-  const x = 28;
-  const y = DH - 28 - 40;
+  const { label, kind } = card.primaryAction;
+  const words = ctx.measureText(label).width;
+  const w = words + 33 + size;
+  const y = DH - x - h;
+  const middle = y + h / 2 + 1;
   ctx.fillStyle = PAPER;
-  rrect(ctx, x, y, w, 40, 8);
+  rrect(ctx, x, y, w, h, 8);
   ctx.fill();
-  text(ctx, card.primaryAction.label, x + 15, y + 21, { font, color: INK, baseline: "middle" });
-  actionPlates.set(card.id, { x: x / DW, y: y / DH, w: w / DW, h: 40 / DH });
+  // The picture is bare paper in places: the ink line keeps the label's edge.
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.4;
+  ctx.stroke();
+  const arrow = kind === "external" ? "↗" : "→";
+  const print = (on: CanvasRenderingContext2D, color: string, slide = 0) => {
+    const [dx, dy] = along(arrow, slide);
+    text(on, label, x + 15, middle, { font, color, baseline: "middle" });
+    text(on, arrow, x + 21 + words + dx, middle + dy, {
+      font: sans(fonts, size - 2),
+      color,
+      baseline: "middle",
+    });
+  };
+  print(ctx, INK);
+  actionPlates.set(card.id, {
+    x: x / DW,
+    y: y / DH,
+    w: w / DW,
+    h: h / DH,
+    patch: [x - 8, y - 8, w + 16, h + 16],
+    outline: [x, y, w, h, 8],
+    answer: (on, slide, held) => {
+      // Inside the ink line, which stays as it is; held, up to it.
+      const inside = held ? 0 : 2;
+      on.fillStyle = held ? INK : PAPER;
+      rrect(on, x + inside, y + inside, w - 2 * inside, h - 2 * inside, 8 - inside);
+      on.fill();
+      print(on, held ? PAPER : INK, slide);
+    },
+  });
+  return top;
 }
 
 /**
@@ -670,70 +780,78 @@ export function drawCardBack(
   const h = CARD.height * CARD.texturePxPerCm * dpr;
   const [c, ctx] = canvas(w, h);
   ctx.scale(w / DW, h / DH);
-  rrect(ctx, 0, 0, DW, DH, DR);
-  ctx.clip();
   ctx.fillStyle = PAPER;
   ctx.fillRect(0, 0, DW, DH);
   // The card's own edge: a hairline the white stage cannot swallow; firmer on the reverse.
   edgeLine(ctx, 0.24, 2);
   if (blank) return c;
 
-  const x0 = 40;
-  const x1 = DW - 40;
+  const type = reverseType();
+  const x0 = type.x;
+  const x1 = DW - x0;
   const inner = x1 - x0;
   // Header: mark and name, collector number and rarity.
-  drawMark(ctx, x0, 38, 52, fonts.sans);
-  text(ctx, pack.name, x0 + 68, 64, {
-    font: mono(fonts, 13, 500),
+  const { mark, small } = type;
+  drawMark(ctx, x0, mark, 52, fonts.sans);
+  text(ctx, pack.name, x0 + 68, mark + 26, {
+    font: mono(fonts, small, 500),
     color: INK,
     baseline: "middle",
-    spacing: 1.2,
+    spacing: 0.8,
     upper: true,
   });
-  text(ctx, collectorString(card), x1, 48, {
-    font: mono(fonts, 13, 500),
+  text(ctx, collectorString(card), x1, mark + 7, {
+    font: mono(fonts, small, 500),
     color: INK,
     align: "right",
     baseline: "top",
-    spacing: 1.2,
+    spacing: 0.8,
   });
-  const rw = text(ctx, rarityLabel[card.rarity], x1, 67, {
-    font: mono(fonts, 13, 500),
+  const rw = text(ctx, rarityLabel[card.rarity], x1, mark + 29, {
+    font: mono(fonts, small, 500),
     color: LABEL,
     align: "right",
     baseline: "top",
-    spacing: 1.2,
+    spacing: 0.8,
     upper: true,
   });
-  text(ctx, rarityMark[card.rarity], x1 - rw - 8, 67, {
-    font: mono(fonts, 12),
+  text(ctx, rarityMark[card.rarity], x1 - rw - 8, mark + 30, {
+    font: mono(fonts, 14),
     color: INK,
     align: "right",
     baseline: "top",
   });
-  // Heading and body. The body is large for a reverse: a phone shows this
-  // card at about two thirds of a css px a unit.
-  let y = 114;
-  for (const line of wrapLines(withFont(ctx, sans(fonts, 30, 500)), card.reverseHeading, inner)) {
-    text(ctx, line, x0, y + 1, {
-      font: sans(fonts, 30, 500),
-      color: INK,
-      baseline: "top",
-      spacing: -0.4,
+  const { heading, body } = type;
+  let y = heading.y;
+  const title = sans(fonts, heading.size, 500);
+  const lines = wrapLines(withFont(ctx, title), card.reverseHeading, inner);
+  if (lines.length === 1) {
+    const { size } = heading;
+    const baseline = y + size * RISE.top;
+    headings.set(cards.indexOf(card), {
+      x: x0,
+      y: baseline,
+      size,
+      spacing: HEADING_SPACING / size,
+      weight: 500,
     });
-    y += 36;
   }
-  y += 12;
-  const bodySize = card.id === "interests" ? 18 : 20;
+  for (const line of lines) {
+    text(ctx, line, x0, y, { font: title, color: INK, baseline: "top", spacing: HEADING_SPACING });
+    y += heading.lead;
+  }
+  y += heading.gap - 1;
+  const font = sans(fonts, body.size);
   for (const [pi, para] of card.reverseBody.entries()) {
-    if (pi > 0) y += 10;
-    for (const line of wrapLines(withFont(ctx, sans(fonts, bodySize)), para, inner)) {
-      text(ctx, line, x0, y + 4, { font: sans(fonts, bodySize), color: INK, baseline: "top" });
-      y += bodySize + 8;
+    if (pi > 0) y += body.gap;
+    for (const line of wrapLines(withFont(ctx, font), para, inner)) {
+      text(ctx, line, x0, y + 4, { font, color: INK, baseline: "top" });
+      y += body.lead;
     }
   }
-  if (card.id === "github" && github) y = drawCalendar(ctx, fonts, card, github, range, x0, x1, y);
-  if (card.reverseRows) drawRows(ctx, fonts, card.id, card.reverseRows, x0, x1, y);
+  if (card.id === "github" && github)
+    y = drawCalendar(ctx, fonts, type, card, github, range, x0, x1, y);
+  if (card.reverseRows) drawRows(ctx, fonts, type.row, card.id, card.reverseRows, x0, x1, y);
   return c;
 }
 
@@ -747,6 +865,7 @@ function withFont(ctx: CanvasRenderingContext2D, font: string): CanvasRenderingC
 function drawRows(
   ctx: CanvasRenderingContext2D,
   fonts: Fonts,
+  type: ReverseType["row"],
   cardId: string,
   rows: readonly ReverseRow[],
   x0: number,
@@ -757,56 +876,80 @@ function drawRows(
   const links: RowLink[] = [];
   for (const row of rows) {
     const rowTop = y;
-    let w = text(ctx, row.title, x0, y + 2, {
-      font: sans(fonts, 20, 500),
-      color: INK,
-      baseline: "top",
-    });
-    text(ctx, row.note, x1, y + 6, {
-      font: mono(fonts, 13),
+    const name = (on: CanvasRenderingContext2D, color: string) =>
+      text(on, row.title, x0, rowTop + 2, {
+        font: sans(fonts, type.title, 500),
+        color,
+        baseline: "top",
+      });
+    const words = name(ctx, INK);
+    let named = words;
+    text(ctx, row.note, x1, y + 5, {
+      font: mono(fonts, type.note, 500),
       color: LABEL,
       align: "right",
       baseline: "top",
-      spacing: 1,
+      spacing: type.spacing,
       upper: true,
     });
+    const arrow = (on: CanvasRenderingContext2D, color: string, slide = 0) => {
+      const [dx, dy] = along("↗", slide);
+      return text(on, "↗", x0 + words + 5 + dx, rowTop + 4 + dy, {
+        font: sans(fonts, 15),
+        color,
+        baseline: "top",
+      });
+    };
     if (row.href) {
       ctx.fillStyle = "rgba(39,42,41,0.45)";
-      ctx.fillRect(x0, y + 25, w, 1);
-      w +=
-        5 +
-        text(ctx, "↗", x0 + w + 5, y + 4, {
-          font: sans(fonts, 14),
-          color: LABEL,
-          baseline: "top",
-        });
+      ctx.fillRect(x0, y + type.title + 5, words, 1);
+      named += 5 + arrow(ctx, LABEL);
       y += 2;
     }
-    y += 28;
-    for (const line of row.text
-      ? wrapLines(withFont(ctx, sans(fonts, 18)), row.text, x1 - x0)
-      : []) {
-      w = Math.max(
-        w,
-        text(ctx, line, x0, y + 2, { font: sans(fonts, 18), color: "#41483f", baseline: "top" }),
-      );
-      y += 24;
+    y += type.titleLead;
+    const nameEnd = y;
+    // A line that only just does not fit is set a little smaller, not in two.
+    const inner = x1 - x0;
+    const over = row.text
+      ? withFont(ctx, sans(fonts, type.text)).measureText(row.text).width / inner
+      : 0;
+    const font = sans(fonts, over > 1 && over < type.fit ? type.text / over : type.text);
+    for (const line of row.text ? wrapLines(withFont(ctx, font), row.text, inner) : []) {
+      text(ctx, line, x0, y + 2, { font, color: "#41483f", baseline: "top" });
+      y += type.lead;
     }
     if (row.href)
-      links.push({ x: x0 / DW, y: rowTop / DH, w: w / DW, h: (y - rowTop) / DH, href: row.href });
-    y += row.text ? 15 : 8;
+      links.push({
+        x: x0 / DW,
+        y: rowTop / DH,
+        w: named / DW,
+        h: (nameEnd - rowTop) / DH,
+        href: row.href,
+        patch: [x0 - 11, rowTop - 9, named + 24, type.title + 21],
+        outline: [x0 - 4, rowTop - 2, named + 10, type.title + 7, 4],
+        answer: (on, slide, held) => {
+          on.fillStyle = held ? INK : PAPER;
+          if (held) rrect(on, x0 - 5, rowTop - 3, named + 12, type.title + 9, 4);
+          else rrect(on, x0 + words + 3, rowTop - 2, named - words + 2, type.title + 4, 0);
+          on.fill();
+          if (held) name(on, PAPER);
+          arrow(on, held ? PAPER : LABEL, slide);
+        },
+      });
+    y += row.text ? type.gap : 8;
   }
   rowLinks.set(cardId, links);
 }
 
 /**
- * Half a year of contributions at a readable cell size, with month names
- * above, the total, the legend and the range below. Returns where the next
- * line may start.
+ * The year's total under the heading, then half a year of contributions at a
+ * readable cell size: month names above, the range and the legend below.
+ * Returns where the next line may start.
  */
 function drawCalendar(
   ctx: CanvasRenderingContext2D,
   fonts: Fonts,
+  { calendar: type }: ReverseType,
   card: Card,
   github: GithubSnapshot,
   range: 0 | 1,
@@ -814,37 +957,37 @@ function drawCalendar(
   x1: number,
   top: number,
 ): number {
-  let y = top;
+  // The total keeps to the heading, clear of the months.
+  let y = top - 4;
   const inner = x1 - x0;
+  const label = {
+    font: mono(fonts, type.total, 500),
+    color: LABEL,
+    baseline: "top",
+    upper: true,
+  } as const;
+  // The range under the squares is of the half year shown, this of the whole one.
+  text(ctx, `${github.total} contributions in the last year`, x0, y, { ...label, spacing: 0.4 });
+  y += type.totalLead;
+  const names = y;
   const { offset, count } = rangeWeeks(github, range);
   const gap = 2;
   const cell = (inner - gap * (count - 1)) / count;
   const step = cell + gap;
-  let lastLabelX = -Infinity;
-  for (const { week, label } of monthLabels(github, range)) {
-    const lx = x0 + week * step;
-    if (lx - lastLabelX < 34) continue;
+  const months = monthLabels(github, range).map((m) => ({ ...m, lx: x0 + m.week * step }));
+  for (const [i, { label, lx }] of months.entries()) {
+    // The last days of a month at the left edge give their place to the next one's name.
+    if ((months[i + 1]?.lx ?? x1 + 8) - lx < 46) continue;
     text(ctx, label, lx, y, {
-      font: mono(fonts, 11),
+      font: mono(fonts, type.month, 500),
       color: LABEL,
       baseline: "top",
       spacing: 1,
       upper: true,
     });
-    lastLabelX = lx;
   }
-  y += 16;
-  // Remember where the cells are (card UV space) so the live card can hit-test them.
-  calendarLayouts.set(`${card.id}:${range}`, {
-    x: x0 / DW,
-    y: y / DH,
-    cell: cell / DW,
-    cellY: cell / DH,
-    gap: gap / DW,
-    gapY: gap / DH,
-    cols: count,
-    rows: 7,
-  });
+  y += type.monthLead;
+  const days = y;
   for (let cx = 0; cx < count; cx++) {
     const week = github.weeks[offset + cx] ?? [];
     week.forEach((level, ry) => {
@@ -854,51 +997,37 @@ function drawCalendar(
       ctx.fill();
     });
   }
-  y += 7 * step + 8;
-  text(ctx, `${github.total} contributions in the last year`, x0, y, {
-    font: mono(fonts, 11),
-    color: LABEL,
-    baseline: "top",
-    spacing: 1.2,
-    upper: true,
+  y += 7 * step + 9;
+  // A size down: a range over two years and the legend only just share the line.
+  const small = { ...label, font: mono(fonts, type.range, 500) };
+  const w = text(ctx, rangeLabel(github, range), x0, y, { ...small, color: INK });
+  // Remember where the cells are (card UV space) so the live card can hit-test them.
+  calendarLayouts.set(`${card.id}:${range}`, {
+    x: x0 / DW,
+    y: days / DH,
+    cell: cell / DW,
+    cellY: cell / DH,
+    gap: gap / DW,
+    gapY: gap / DH,
+    cols: count,
+    rows: 7,
+    top: names / DH,
+    dates: { y: y / DH, w: w / DW, h: type.range / DH },
   });
   // Legend, right-aligned: less ▢▢▢▢▢ more.
-  const sw = 9;
+  const sw = 11;
   let lx = x1;
-  const moreW = text(ctx, "more", lx, y, {
-    font: mono(fonts, 11),
-    color: LABEL,
-    align: "right",
-    baseline: "top",
-    spacing: 1,
-    upper: true,
-  });
-  lx -= moreW + 6;
+  lx -= text(ctx, "more", lx, y, { ...small, align: "right" }) + 6;
   for (let l = 4; l >= 0; l--) {
     lx -= sw;
     ctx.fillStyle = CALENDAR_INK[l];
     ctx.beginPath();
-    ctx.roundRect(lx, y + 1, sw, sw, 2);
+    ctx.roundRect(lx, y + 1, sw, sw, 2.5);
     ctx.fill();
     lx -= 2;
   }
-  text(ctx, "less", lx - 4, y, {
-    font: mono(fonts, 11),
-    color: LABEL,
-    align: "right",
-    baseline: "top",
-    spacing: 1,
-    upper: true,
-  });
-  y += 15;
-  text(ctx, rangeLabel(github, range), x0, y, {
-    font: mono(fonts, 11),
-    color: INK,
-    baseline: "top",
-    spacing: 1.2,
-    upper: true,
-  });
-  return y + 30;
+  text(ctx, "less", lx - 4, y, { ...small, align: "right" });
+  return y + type.gap;
 }
 
 /** Seeded pixel field for the pouch (design: seed 7, LCG, 28 px grid, 20 × 25 cells). */
@@ -1039,7 +1168,7 @@ export function drawPouch(
     x: number,
     y: number,
     f: Finish = TYPE,
-    align: CanvasTextAlign = "left",
+    align: TextStyle["align"] = "left",
     size = 12.5,
   ) =>
     words(f, str, x, y, {
@@ -1342,8 +1471,8 @@ export interface FinishMasks {
  * How the holographic film varies across the card, as a thickness map: the
  * colour of a thin-film reflection depends on its thickness, so a pattern
  * here becomes a pattern of hues that shifts as the card tilts.
- * Rare: broad diagonal bands. Ultra: fine horizontal etch over a diagonal
- * ramp. Special: a large diagonal sweep with soft ripples.
+ * Rare: broad diagonal bands. Ultra: one wide sweep down the other diagonal.
+ * Special: a large diagonal sweep with soft ripples.
  */
 export function drawIridescenceThickness(card: Card): HTMLCanvasElement | null {
   const layout = layoutOf(card);
@@ -1358,8 +1487,9 @@ export function drawIridescenceThickness(card: Card): HTMLCanvasElement | null {
       if (layout === "rare") {
         t = 0.5 + 0.5 * Math.sin(dg * Math.PI * 7);
       } else if (layout === "extended") {
-        const fine = 0.5 + 0.5 * Math.sin((y / 11) * Math.PI * 2);
-        t = 0.65 * dg + 0.35 * fine;
+        // One wide sweep, down the other diagonal, with a slow swell in it.
+        const across = (DW - x + y) / (DW + DH);
+        t = 0.2 + 0.56 * across + 0.06 * Math.sin((x / DW) * Math.PI * 2);
       } else {
         // Special: one smooth sweep, so the film's colour turns in broad,
         // quiet bands rather than ripples.
@@ -1527,11 +1657,11 @@ function specialFoilMask(): HTMLCanvasElement {
     }
   }
   ctx.putImageData(img, 0, 0);
-  // Quiet paper on and around the plates, and under the edge band.
+  // Quiet paper on the plates, up to their own edge, and under the edge band.
   ctx.fillStyle = "#000";
-  rrect(ctx, 22, 22, DW - 44, 66, 10);
+  rrect(ctx, 28, 28, DW - 56, 54, 8);
   ctx.fill();
-  rrect(ctx, 22, DH - 28 - PLATE_H - 6, DW - 44, PLATE_H + 12, 10);
+  rrect(ctx, 28, DH - 28 - PLATE_H, DW - 56, PLATE_H, 8);
   ctx.fill();
   ctx.save();
   ctx.globalCompositeOperation = "destination-in";

@@ -120,5 +120,5 @@ export function monthLabels(
   return out;
 }
 
-/** Monochrome levels, paper to ink. */
-export const CALENDAR_INK = ["#e6e9e2", "#c5ccc0", "#97a391", "#66735f", "#3a443a"];
+/** Monochrome levels, paper to ink, in equal steps of lightness: one contribution is never taken for none. */
+export const CALENDAR_INK = ["#c0c7bb", "#a5b09f", "#83917d", "#5e6c57", "#3a443a"];

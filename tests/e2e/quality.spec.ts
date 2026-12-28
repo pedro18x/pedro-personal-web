@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("long pages keep the stage viewport-sized and return to the same card", async ({ page }) => {
   await page.goto("/?card=work");
   await expect(page.getByRole("button", { name: "Turn back", exact: true })).toBeVisible();
-  const canvas = page.locator("canvas");
+  const canvas = page.locator(".pack-canvas canvas");
   const before = await canvas.boundingBox();
   // The keyboard's copy of the action printed on the reverse (shown when focused).
   await page.getByRole("button", { name: /Work and projects/ }).focus();
@@ -13,7 +13,7 @@ test("long pages keep the stage viewport-sized and return to the same card", asy
   await expect.poll(async () => (await canvas.boundingBox())?.height).toBe(before!.height);
   await page.getByRole("link", { name: "Projects", exact: true }).click();
   await expect(page.getByRole("region", { name: "Projects" })).toBeInViewport();
-  const returnButton = page.getByRole("button", { name: /^Back/ });
+  const returnButton = page.getByRole("link", { name: /^Back/ });
   await expect(returnButton).toBeInViewport();
   await returnButton.click();
   await expect(page.getByRole("button", { name: "Turn back", exact: true })).toBeFocused();

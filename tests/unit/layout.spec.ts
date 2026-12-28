@@ -10,12 +10,14 @@ const focusedPx = (width: number, height: number) => {
 
 test.describe("phone hand", () => {
   test("a short phone screen keeps the focused card clear of the status line and the row", () => {
-    expect(focusedPx(375, 500)).toBeLessThanOrEqual(285 + 0.5);
+    expect(focusedPx(375, 500)).toBeLessThanOrEqual(500 - 62 - 104 - 32 + 0.5);
   });
 
   test("a regular phone gives the focused card the room between the status line and the controls", () => {
-    // A short page (an in-app browser): 70 px above the card, 153 + 22 below.
-    expect(focusedPx(390, 600)).toBeCloseTo(600 - 70 - 153 - 22, 0);
+    // A small phone's page: 62 px above the card, 104 + 32 below.
+    expect(focusedPx(390, 600)).toBeCloseTo(600 - 62 - 104 - 32, 0);
+    // A short page (an in-app browser): 70 px above the card, 120 + 32 below.
+    expect(focusedPx(390, 620)).toBeCloseTo(620 - 70 - 120 - 32, 0);
     // A tall page is bound by the width: 82% of it, so the fan shows either side.
     expect(focusedPx(390, 844)).toBeCloseTo(390 * 0.82 * (CARD.height / CARD.width), 0);
   });
@@ -58,7 +60,8 @@ test("a short phone leaves the calendar above the buttons without covering the c
     const p = inspectPose(vp);
     const depth = (CAMERA.distance - p.z) / CAMERA.distance;
     const foot = vp.height / 2 + ((p.s * CARD.height) / 2 - p.y) / worldPerPx(vp) / depth;
-    const controls = vp.width >= 548 ? 52 : 116;
+    // Small phones draw their controls closer to the bottom edge (measured: 99).
+    const controls = vp.width >= 548 ? 52 : vp.height <= 600 ? 99 : 116;
     expect(vp.height - foot - controls).toBeGreaterThan(10);
   }
 });

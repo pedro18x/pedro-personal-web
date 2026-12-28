@@ -1,4 +1,8 @@
 .sunset {
+  /* The inks as the lit card shows them (see postcard.css). */
+  --ink: #5f1262;
+  --bow: #5b105b;
+  --yellow: #f9d855;
   position: relative;
   height: 100dvh;
   min-height: 280px;
@@ -6,12 +10,9 @@
   background: #f7f8f3;
   color: #272a29;
 }
-.sunset header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
+.sunset .page-bar {
   position: absolute;
-  inset: max(12px, env(safe-area-inset-top)) clamp(20px, 3vw, 44px) auto;
+  inset: 0 0 auto;
   z-index: 2;
 }
 .bay {
@@ -19,9 +20,11 @@
   --together: min(46.5vw, calc((100dvh - 192px) * 504 / 704), 570px);
   --pull: 0;
   --w: calc((1 - var(--pull)) * var(--single) + var(--pull) * var(--together));
-  --distance: calc((1 - var(--pull)) * (50vw - var(--single) / 2));
+  --distance: calc((1 - var(--pull)) * (50vw - var(--single) / 2 + var(--aside)));
   --sign: 1;
+  --aside: 0px;
   --travel: 560ms cubic-bezier(0.19, 0.83, 0.26, 1);
+  --join: 0s;
   position: absolute;
   inset: 0;
   display: grid;
@@ -40,45 +43,56 @@
 }
 .bay[data-open="true"] {
   --pull: 1;
-  cursor: default;
+  --join: 260ms linear 300ms;
+}
+.bay[data-parting] {
+  --join: 120ms linear;
 }
 .diptych {
   display: flex;
   width: calc(var(--w) * 2);
   aspect-ratio: 1008/704;
-  transform: translateX(calc(var(--sign) * (1 - var(--pull)) * 25%));
+  transform: translateX(calc(var(--sign) * (1 - var(--pull)) * 25% - var(--aside)));
+  border-radius: 2.4% / 3.44%;
   transition:
     width var(--travel),
-    transform var(--travel);
+    transform var(--travel),
+    box-shadow var(--join);
+}
+/* Apart, each half throws its own shadow; joined, they are one sheet with one. */
+.bay:is([data-open="false"], [data-parting]) .diptych,
+.bay[data-open="true"]:not([data-parting]) .shore {
+  --shade: 0;
 }
 .shore {
   position: relative;
   flex: 1;
-  background: #fafaf5 center / cover no-repeat;
-  box-shadow:
-    0 1px 3px #2013341a,
-    0 5px 10px #20133414,
-    0 22px 32px -15px #21133744;
+  background: #f8f8f4 center / cover no-repeat;
   border-radius: 4.8% 0 0 4.8% / 3.44% 0 0 3.44%;
-  transition: transform var(--travel);
-}
-.shore::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border: 1px solid #20113816;
-  border-radius: inherit;
+  transition:
+    transform var(--travel),
+    box-shadow var(--join);
 }
 .coast {
-  background-image: url(/kite/coast.webp);
+  background-image: url(/kite/bay-left.webp);
 }
 .beacon {
-  background-image: url(/kite/beacon.webp);
+  background-image: url(/kite/bay-right.webp);
   border-radius: 0 4.8% 4.8% 0 / 0 3.44% 3.44% 0;
+}
+/* Out of the window it throws none into it. */
+.bay[data-side="left"] .beacon,
+.bay[data-side="right"] .coast {
+  --shade: min(1, 4 * var(--pull));
+}
+.bay[data-side="left"]:not([data-near]) .beacon,
+.bay[data-side="right"]:not([data-near]) .coast {
+  background-image: none;
 }
 .bay[data-side="left"] .beacon,
 .bay[data-side="right"] .coast {
   transform: translateX(calc(var(--sign) * (var(--distance) + (1 - var(--pull)) * 48px)));
+  z-index: 1;
 }
 .shore::after {
   content: "";
@@ -93,6 +107,11 @@
 .beacon::after {
   left: 0;
 }
+/* Together they fold on one line. */
+.bay[data-open="true"]:not([data-parting]) .beacon::after {
+  opacity: 0;
+  transition: opacity 200ms linear 400ms;
+}
 .pencil {
   position: absolute;
   top: 5.3%;
@@ -102,31 +121,32 @@
   align-items: center;
   justify-content: space-between;
   font:
-    500 clamp(8px, 1.25dvh, 12px) var(--font-geist-mono),
+    500 clamp(11px, 1.35dvh, 13px) var(--font-geist-mono),
     monospace;
   letter-spacing: 0.12em;
 }
 .pencil svg {
-  width: 8%;
+  width: max(18px, 8%);
   height: auto;
 }
 .thread {
   position: absolute;
   inset: 0;
-  background: center / 100% 100% no-repeat;
 }
-.coast .thread {
-  background-image: url(/kite/spool.webp);
-}
+/* The string beyond the sheet, drawn as the one on it is (two of the sheet's
+   704 units, in --ink), so they meet at any size. It runs to the window's side,
+   and to the other half as the two are pulled together: a little way on under
+   that one, so no end of it shows while the two move fast. */
 .bay[data-side="left"] .coast .thread::after,
 .bay[data-side="right"] .beacon .thread::after {
   content: "";
   position: absolute;
   left: 100%;
-  top: calc(50% - 1px);
-  width: var(--distance);
-  height: 2px;
-  background: #512751;
+  top: 0;
+  width: calc(var(--distance) + (1 - var(--pull)) * 48px + 64px);
+  height: 100%;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 704' preserveAspectRatio='none'%3E%3Cpath d='M0 351h1v2H0z' fill='%235f1262'/%3E%3C/svg%3E")
+    0 0 / 100% 100%;
   transition: width var(--travel);
 }
 .bay[data-side="right"] .beacon .thread::after {
@@ -139,51 +159,75 @@
   align-items: center;
   justify-content: center;
   gap: 8px;
-  bottom: max(16px, env(safe-area-inset-bottom));
+  bottom: max(20px, env(safe-area-inset-bottom));
   inset-inline: 0;
 }
-.bay-actions .pack-pill,
-.bay-actions .send-half {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border: 1px solid #d5dad2;
-  background: #fbfbf8;
-  box-shadow: 0 2px 5px #2929270b;
-  min-height: 44px;
-  padding: 0 clamp(11px, 3.3vw, 20px);
-  border-radius: 40px;
-  color: #272a29;
-  font-size: 14px;
-  font-weight: 500;
-}
-.bay-actions :is(button, a):hover {
-  background: white;
-  box-shadow: 0 3px 9px #29292717;
+/* With the browser's text set large they still stand side by side. */
+.bay-actions .pack-pill {
+  font-size: min(0.875rem, 22px, max(14px, 6.6vw - 8.5px));
 }
 .bay-notice {
   position: absolute;
   bottom: calc(100% + 9px);
-  font-size: 13px;
+  font-size: 0.8125rem;
 }
-@media (max-height: 520px) {
+/* The buttons stand where a card's do (.pack-hud), with room for the words
+   under them. */
+@media (min-width: 600px) and (min-height: 700px) {
   .bay {
-    --single: min(48vw, 56dvh);
-    --together: min(37vw, 54dvh);
+    --room: max(212px, 2 * (clamp(28px, 4svh, 52px) + 70px));
+    --single: min(85vw, calc((100dvh - var(--room)) * 504 / 704), 548px);
+    --together: min(46.5vw, calc((100dvh - var(--room)) * 504 / 704), 570px);
   }
   .bay-actions {
-    inset: auto 14px 14px auto;
-    flex-direction: column;
+    bottom: clamp(28px, 4svh, 52px);
   }
-  .bay-actions .send-half,
+  .bay-notice {
+    inset: calc(100% + 6px) auto auto;
+  }
+}
+/* On a phone held sideways they stand beside the sheet, at its foot, and a
+   little down from the menu. The sheet, or both halves together, ends at the
+   same line before them (--edge), as near the middle as either can be. */
+@media (max-height: 520px) {
+  .bay,
+  .bay-actions {
+    --single: min(48vw, 56dvh);
+    --beside: 210px;
+    --together: min(50vw - var(--bar-side) - var(--beside) / 2, 54dvh);
+    --edge: max(
+      50vw + (var(--single) + 2 * var(--together)) / 4 - var(--beside) / 2,
+      var(--bar-side) + 2 * var(--together)
+    );
+  }
+  .bay {
+    padding-top: 16px;
+    --aside: calc(
+      50vw + (1 - var(--pull)) * var(--single) / 2 + var(--pull) * var(--together) - var(--edge)
+    );
+  }
+  .bay-actions {
+    inset: auto auto calc(50dvh - 8px - var(--single) * 352 / 504) calc(var(--edge) + 28px);
+    flex-direction: column;
+    align-items: flex-start;
+  }
   .bay-actions .pack-pill {
-    font-size: 12px;
-    padding: 0 9px;
+    font-size: min(0.875rem, 15px);
+  }
+}
+/* The sheet at rest has its top and foot on whole pixels, so the string on it
+   and the one beyond it round to the same height. */
+@supports (width: round(1px, 1px)) {
+  .bay {
+    --one: calc((100dvh - round(100dvh - var(--single) * 704 / 504, 2px)) * 504 / 704);
+    --both: calc((100dvh - round(100dvh - var(--together) * 704 / 504, 2px)) * 504 / 704);
+    --w: calc((1 - var(--pull)) * var(--one) + var(--pull) * var(--both));
+    --distance: calc((1 - var(--pull)) * (50vw - var(--one) / 2 + var(--aside)));
   }
 }
 @media (prefers-reduced-motion: reduce) {
   .bay {
     --travel: 0s linear;
+    --join: 0s !important;
   }
 }

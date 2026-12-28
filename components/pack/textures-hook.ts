@@ -3,12 +3,30 @@
 import { useStore, useThree } from "@react-three/fiber";
 import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { artSrc, cards, reverseScene } from "@/lib/cards";
+import { loadFonts } from "@/lib/pack/fonts";
+import { idle, rests, unpackedFile } from "@/lib/pack/idle";
+import { layInStrips } from "@/lib/pack/strips";
+import { refreshPeriod } from "@/lib/pack/refresh";
+import { artSrc, cards } from "@/lib/cards";
+import { clearArtDepth, setArtDepth } from "@/lib/pack/art-depth";
 import { createArtClock, type ArtClock } from "@/lib/pack/art-clock";
 import { ArtLoop } from "./art-loop";
-import { requestFirstImages } from "@/lib/pack/first-images";
-import { lowPowerDevice, portraitCoast, textureDpr } from "@/lib/pack/layout";
+import { readyScratch } from "./picture-wipe";
+import { coastUniforms } from "@/lib/pack/coast-wind";
+import {
+  coastPicture,
+  fetchAheadOfHand,
+  fetchReverse,
+  picture,
+  requestCards,
+  requestFirstImages,
+  reverseAsked,
+  reverseFirst,
+  reversePicture,
+} from "@/lib/pack/first-images";
+import { lowPowerDevice, oneCardHand, portraitCoast, textureDpr } from "@/lib/pack/layout";
 import type { GithubSnapshot } from "@/lib/pack/github-card";
+import type { DetailRoute } from "@/lib/pack/routes";
 import { inksUnderLight, PAGE_PICTURE } from "@/lib/pack/page-picture";
 import {
   drawArtMask,
@@ -17,8 +35,8 @@ import {
   drawCardFront,
   drawFinishMasks,
   drawPouch,
-  loadFonts,
   pouchAlpha,
+  type PouchPrint,
 } from "@/lib/pack/textures";
 
 /** What the sealed pack needs before it may be seen: its two prints. */
@@ -49,8 +67,14 @@ export interface CardTextures {
   artMasks: THREE.CanvasTexture[];
   fronts: THREE.CanvasTexture[];
   backs: THREE.CanvasTexture[];
-  /** Fetch the illustration on pickup, while the front is still showing. */
-  illustrate: (index: number) => void;
+  /** Fetch and lay down the illustration, while the front is still showing. The open card's comes before all others. */
+  illustrate: (index: number, open?: boolean) => void;
+  /** Only fetch it, right behind the open card's. */
+  expect: (index: number) => void;
+  /** Fetch those nobody has turned to yet, one after the other. */
+  expectRest: () => Promise<void>;
+  /** The pictures the pages open on, ready for a press in the top bar. */
+  readyPages: () => void;
   /** The On GitHub reverse with the earlier half year; null on every other card. */
   backsEarlier: (THREE.CanvasTexture | null)[];
   blanks: THREE.CanvasTexture[];
@@ -75,52 +99,18 @@ export interface PackTextures {
   cards: CardTextures | null;
 }
 
-/**
- * Yield to the browser between heavy canvas draws: at most one a frame, and
- * only once that frame is on screen. Where there is no requestIdleCallback
- * (Safari, so every iPhone) the draws used to run back to back on a zero
- * timeout, the whole stage in one burst as the pack landed. The timeout
- * keeps a tab that stopped drawing frames from waiting for ever.
- */
-const idle = () =>
-  new Promise<void>((resolve) => {
-    let done = false;
-    const finish = () => {
-      if (done) return;
-      done = true;
-      resolve();
-    };
-    requestAnimationFrame(() => {
-      if ("requestIdleCallback" in window)
-        (window as Window).requestIdleCallback(finish, { timeout: 120 });
-      else setTimeout(finish, 0);
-    });
-    setTimeout(finish, 400);
-  });
+/** What the kite's page waits at most for the picture on the card it goes back to. */
+const SOUVENIR_WAIT_MS = 300;
+/** And a page opened directly, whose own picture goes into its card's. */
+const PAGE_WAIT_MS = 1500;
 
-/**
- * The screen's refresh period in ms, from the gaps in a short run of frames.
- * A busy frame only ever makes a gap longer, so the period is near the
- * shortest; the lower quartile keeps one stray short gap from deciding it.
- * Infinity if no frames come (a background tab).
- */
-const refreshPeriod = () =>
-  new Promise<number>((resolve) => {
-    const gaps: number[] = [];
-    let last = 0;
-    const done = () => {
-      gaps.sort((x, y) => x - y);
-      resolve(gaps.length ? gaps[Math.floor(gaps.length / 4)] : Infinity);
-    };
-    const tick = (now: number) => {
-      if (last) gaps.push(now - last);
-      last = now;
-      if (gaps.length < 10) requestAnimationFrame(tick);
-      else done();
-    };
-    requestAnimationFrame(tick);
-    setTimeout(done, 500);
-  });
+/** What the turn of a card a link opens waits at most for the picture it turns to. */
+const LINK_WAIT_MS = 1200;
+/** A picture that comes this long after its card was picked comes up in so many steps, this far apart. */
+const LATE = { after: 300, steps: 6, every: 40 };
+
+/** The joined picture's finer print is laid down this long after the press, when the cards lie still. */
+const FINE_AFTER_MS = 1100;
 
 /**
  * Draws the canvas textures in two stages. The pouch print comes first and
@@ -134,6 +124,12 @@ export function usePackTextures(
   /** False while the pack is entering: the cards' textures wait so the entrance keeps its frames. */
   cardsMayDraw: boolean,
   souvenir: boolean,
+  /** The card whose page is open over the stage as it is set out. */
+  under: number | null,
+  /** The visitor put the five together again to look at the picture. */
+  joined: boolean,
+  /** The card held up, or -1. */
+  held: number,
 ): PackTextures {
   const store = useStore();
   const gl = useThree((s) => s.gl);
@@ -143,6 +139,25 @@ export function usePackTextures(
   const [cardTex, setCardTex] = useState<CardTextures | null>(null);
   const mayDraw = useRef(cardsMayDraw);
   const resume = useRef<(() => void) | null>(null);
+  const inHand = useRef({ card: -1, since: 0 });
+  useEffect(() => {
+    inHand.current = { card: held, since: performance.now() };
+  }, [held]);
+  /** The coast's finer print: fetched when the cards are joined, laid down once they lie still. */
+  const refine = useRef<(() => void) | null>(null);
+  const fine = useRef<"no" | "fetch" | "show">("no");
+  useEffect(() => {
+    if (!joined) return;
+    if (fine.current === "no") fine.current = "fetch";
+    refine.current?.();
+    const settled = setTimeout(() => {
+      fine.current = "show";
+      refine.current?.();
+    }, FINE_AFTER_MS);
+    return () => clearTimeout(settled);
+  }, [joined]);
+  // Let go a frame early, a picture went up to the graphics card once more.
+  useEffect(() => () => landscape?.forEach((tile) => tile.dispose()), [landscape]);
   useEffect(() => {
     mayDraw.current = cardsMayDraw;
     if (cardsMayDraw) resume.current?.();
@@ -153,6 +168,7 @@ export function usePackTextures(
     let pouchMade: PouchTextures | null = null;
     let cardsMade: CardTextures | null = null;
     let kite: THREE.Texture | null = null;
+    let depth: THREE.Texture | null = null;
     let coast: THREE.Texture[] | null = null;
     let stopWatching: (() => void) | undefined;
     const dpr = textureDpr();
@@ -166,21 +182,18 @@ export function usePackTextures(
       return t;
     };
     const period = refreshPeriod();
-    const image = (src: string) =>
-      new Promise<HTMLImageElement | null>((resolve) => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => resolve(null);
-        img.src = src;
-      });
+    // Nothing but the cards is waited for: a link to one of them, the hand come back to.
+    const awaited = mayDraw.current && under === null;
+    if (souvenir) requestCards("interests");
     (async () => {
       // Stage one: the pack's skin, drawn and uploaded before anything else.
       // The prints start loading alongside the scene module.
       const [fonts, first] = await Promise.all([loadFonts(), requestFirstImages()]);
       if (!alive) return;
-      const front = drawPouch(fonts, dpr, true, first.print, souvenir);
+      let print = first.print;
+      const front = drawPouch(fonts, dpr, true, print, souvenir);
       const back = drawPouch(fonts, dpr, false, first.backPrint);
-      pouchMade = {
+      const skin: PouchTextures = {
         map: wrap(front.map),
         surface: wrap(front.surface, false),
         film: wrap(front.film, false),
@@ -189,9 +202,37 @@ export function usePackTextures(
         backFilm: wrap(back.film, false),
         alpha: wrap(pouchAlpha(), false),
       };
-      for (const t of Object.values(pouchMade)) gl.initTexture(t);
-      setPouch(pouchMade);
+      pouchMade = skin;
+      for (const t of Object.values(skin)) gl.initTexture(t);
+      setPouch(skin);
       invalidate();
+      // The cards did not wait for a slow wrapper. Its print is laid over the
+      // plain film when it comes, before the pack is next in sight.
+      if (!print || !first.backPrint)
+        void first.wrapper.then(async ([lateFront, lateBack]) => {
+          await idle();
+          if (!alive) return;
+          const lay = (sheet: PouchPrint, [map, surface, film]: THREE.Texture[]) => {
+            map.image = sheet.map;
+            surface.image = sheet.surface;
+            film.image = sheet.film;
+            map.needsUpdate = surface.needsUpdate = film.needsUpdate = true;
+          };
+          if (lateFront && !print) {
+            print = lateFront;
+            lay(drawPouch(fonts, dpr, true, print, souvenir), [skin.map, skin.surface, skin.film]);
+            void loadCoast();
+            await idle();
+            if (!alive) return;
+          }
+          if (lateBack && !first.backPrint)
+            lay(drawPouch(fonts, dpr, false, lateBack), [
+              skin.backMap,
+              skin.backSurface,
+              skin.backFilm,
+            ]);
+          invalidate();
+        });
 
       // A first tap can beat the card drawings. The reverse sheet is a
       // single upload, independent of those drawings and ready during arrival.
@@ -201,24 +242,80 @@ export function usePackTextures(
       let wantedPortrait: boolean | undefined;
       const loadCoast = async () => {
         const tall = portraitCoast(store.getState().size);
-        if (!first.print || tall === wantedPortrait) return;
+        if (!print || tall === wantedPortrait) return;
         wantedPortrait = tall;
-        const print = await image(tall ? "/art/coast-tall.webp" : "/art/coast-wide.webp");
-        if (!alive || !print || tall !== wantedPortrait) return;
+        const name = coastPicture(tall);
+        const [sea, wind] = await Promise.all([
+          picture(`${name}.webp`),
+          picture(`${name}-wind.webp`),
+        ]);
+        const wanted = () => alive && tall === wantedPortrait;
+        if (!sea || !wanted() || !(await layCoast(sea, wanted))) return;
+        // Where its wind blows (lib/pack/coast-wind.ts). Without it the picture stands still.
+        coastUniforms.uCoastMap.value?.dispose();
+        coastUniforms.uCoastMap.value = null;
+        if (wind) {
+          const map = new THREE.Texture(wind);
+          map.generateMipmaps = false;
+          map.minFilter = THREE.LinearFilter;
+          map.needsUpdate = true;
+          coastUniforms.uCoastMap.value = map;
+        }
+        finer.name = "";
+        refine.current?.();
+      };
+      const layCoast = async (print: HTMLImageElement, wanted: () => boolean) => {
         const sheet = new THREE.Texture(print);
         sheet.colorSpace = THREE.SRGBColorSpace;
         sheet.anisotropy = Math.min(4, aniso);
         sheet.repeat.x = 1 / cards.length;
-        coast?.forEach((tile) => tile.dispose());
-        coast = cards.map((_, i) => {
+        const tiles = cards.map((_, i) => {
           const tile = i ? sheet.clone() : sheet;
           tile.offset.x = i / cards.length;
           tile.needsUpdate = true;
           return tile;
         });
+        // Room for all of it first, then the picture itself.
+        sheet.source.dataReady = false;
         gl.initTexture(sheet);
-        setLandscape(coast);
-        invalidate();
+        const whole = await unpackedFile(print);
+        const laid = await layInStrips(gl, sheet, whole, wanted);
+        sheet.source.dataReady = true;
+        if (whole !== print) (whole as ImageBitmap).close();
+        if (!laid) sheet.dispose();
+        else {
+          // The one before is let go once no card shows it (above).
+          coast = tiles;
+          setLandscape(tiles);
+          invalidate();
+        }
+        return laid;
+      };
+      // In the opening the picture is up for a second and moving. Joined, it
+      // stays to be looked at: the same print again with nearly twice the grain.
+      const finer = {
+        name: "",
+        laid: false,
+        print: Promise.resolve<HTMLImageElement | null>(null),
+      };
+      refine.current = () => {
+        if (fine.current === "no" || !coast) return;
+        const name = `${coastPicture(!!wantedPortrait)}-fine.avif`;
+        if (finer.name !== name)
+          Object.assign(finer, {
+            name,
+            laid: false,
+            print: picture(name).then(async (img) => {
+              await img?.decode().catch(() => {});
+              return img;
+            }),
+          });
+        if (fine.current !== "show" || finer.laid) return;
+        void finer.print.then((print) => {
+          if (!alive || !print || finer.name !== name || finer.laid) return;
+          finer.laid = true;
+          void layCoast(print, () => alive && finer.name === name);
+        });
       };
       void loadCoast();
       stopWatching = store.subscribe((state, last) => {
@@ -235,8 +332,16 @@ export function usePackTextures(
         });
       resume.current = null;
       if (!alive) return;
-      const small = dpr <= 1.5 ? "-m" : "";
-      image("/backs/kite.webp").then((sail) => {
+      const rest = rests(awaited);
+      const linked = first.linked;
+      // The card a link opens has the line to itself.
+      const after = (now: boolean, src: string) =>
+        now ? picture(src) : Promise.all(first.posters).then(() => (alive ? picture(src) : null));
+      after(linked < 0, "/art/depth.webp").then((map) => {
+        if (!alive || !map) return;
+        depth = setArtDepth(map, gl, invalidate);
+      });
+      after(linked < 0 || cards[linked].id === "interests", "/backs/kite.webp").then((sail) => {
         if (!alive || !sail) return;
         kite = new THREE.Texture(sail);
         kite.colorSpace = THREE.SRGBColorSpace;
@@ -249,7 +354,7 @@ export function usePackTextures(
           invalidate();
         }
       });
-      await idle();
+      await rest();
       if (!alive) return;
       const fronts: THREE.CanvasTexture[] = [];
       const backs: THREE.CanvasTexture[] = [];
@@ -271,7 +376,7 @@ export function usePackTextures(
       // five, drawn and uploaded once (about 12 MB of GPU memory each at 2x).
       const blank = made(wrap(drawCardBack(cards[0], fonts, dpr, true)));
       blanks.push(blank);
-      await idle();
+      await rest();
       if (!alive) return bail();
       // Text, links and both calendar ranges are immediately usable. The
       // decorative scene is shared between ranges and never gates a turn.
@@ -281,34 +386,84 @@ export function usePackTextures(
         return made(wrap(face));
       };
       const requested = new Set<number>();
-      const illustrate = (index: number) => {
-        if (requested.has(index)) return;
-        requested.add(index);
+      const expect = async (index: number) => {
+        if (cards[index] && !requested.has(index)) await fetchReverse(cards[index]);
+      };
+      const expectRest = async () => {
+        for (let i = 0; alive && i < cards.length; i++) await expect(i);
+      };
+      // A card's print turns into its page's header picture (page-picture).
+      const opened = new Set<DetailRoute>();
+      const readyPage = async (route: DetailRoute) => {
+        if (!alive || opened.has(route)) return;
+        opened.add(route);
+        const img = await picture(PAGE_PICTURE[route].src);
+        if (alive && img) await readyScratch(img);
+      };
+      const readyPages = () => void readyPage("/work").then(() => readyPage("/contact"));
+      const illustrate = (index: number, open = false) => {
         const card = cards[index];
-        // The page's header picture with it: the print turns into it (page-picture).
-        if (card.detailRoute) void image(PAGE_PICTURE[card.detailRoute].src);
-        image(`${reverseScene(card)}${small}.webp`).then((img) => {
-          if (!alive || !img) return;
+        const asked = requested.has(index);
+        requested.add(index);
+        const coming = asked ? null : picture(reversePicture(card), open ? "high" : "auto");
+        if (open) reverseFirst(card);
+        if (!coming) return;
+        reverseAsked(coming);
+        const laid = coming.then(async (img) => {
+          if (!alive) return null;
+          if (!img) {
+            // Not here this time: the next turn of the card asks again.
+            requested.delete(index);
+            return null;
+          }
+          const { card: open, since } = inHand.current;
+          // Its card is being read already: it comes up out of the paper.
+          if (open === index && performance.now() - since > LATE.after) {
+            const face = backs[index];
+            const before = document.createElement("canvas");
+            before.width = face.image.width;
+            before.height = face.image.height;
+            before.getContext("2d")!.drawImage(face.image, 0, 0);
+            for (let step = 1; step < LATE.steps; step++) {
+              drawBackScene(face.image, card, fonts, img, step / LATE.steps, before);
+              face.needsUpdate = true;
+              invalidate();
+              await new Promise((resolve) => setTimeout(resolve, LATE.every));
+              if (!alive) return null;
+            }
+            face.image.getContext("2d")!.drawImage(before, 0, 0, 504, 704);
+          }
           for (const t of [backs[index], backsEarlier[index]]) {
             if (!t) continue;
-            drawBackScene(t.image, card, fonts, img);
-            if (card.id === "work") t.userData.desk = img;
+            const top = drawBackScene(t.image, card, fonts, img);
+            // Up already, it is there at once; in the hand or on its way there
+            // nobody sees its reverse, and nothing is held up.
+            if (inHand.current.card === index) {
+              t.needsUpdate = true;
+              gl.initTexture(t);
+            } else if (!(await layInStrips(gl, t, t.image, () => alive, top))) return null;
             t.userData.hasScene = true;
-            t.needsUpdate = true;
           }
           invalidate();
-          if (!card.detailRoute) return;
-          void idle().then(() => {
-            if (alive) backs[index].userData.print = inksUnderLight(img);
-          });
+          return img;
         });
+        const { detailRoute } = card;
+        if (detailRoute) void laid.then(() => readyPage(detailRoute));
+        // Its page turns into this print, or the sky that is drawn on.
+        const lit = laid.then(async (img) => {
+          if (!img || (!card.detailRoute && card.id !== "interests")) return;
+          await idle();
+          const print = await inksUnderLight(img);
+          if (alive) backs[index].userData.print = print;
+        });
+        return { laid, lit };
       };
       for (const c of cards) {
         fronts.push(made(wrap(drawCardFront(c, fonts, dpr))));
-        await idle();
+        await rest();
         if (!alive) return bail();
         backs.push(reverse(c));
-        await idle();
+        await rest();
         if (!alive) return bail();
         backsEarlier.push(c.id === "github" && github ? reverse(c, 1) : null);
         if (c !== cards[0]) blanks.push(blank);
@@ -324,7 +479,20 @@ export function usePackTextures(
           emboss: m.emboss ? wrap(m.emboss, false) : null,
           clearcoat: m.clearcoat ? wrap(m.clearcoat, false) : null,
         });
-        await idle();
+        await rest();
+        if (!alive) return bail();
+      }
+      // From a page a card shows its reverse from the first frame: it comes
+      // with its picture, unless that keeps the page waiting.
+      const shown = souvenir ? cards.findIndex((c) => c.id === "interests") : (under ?? linked);
+      if (shown >= 0) {
+        const linkOnly = !souvenir && under === null;
+        const wait = souvenir ? SOUVENIR_WAIT_MS : linkOnly ? LINK_WAIT_MS : PAGE_WAIT_MS;
+        const print = illustrate(shown);
+        await Promise.race([
+          linkOnly ? print?.laid : print?.lit,
+          new Promise((resolve) => setTimeout(resolve, wait)),
+        ]);
         if (!alive) return bail();
       }
       // The scene samples each video once per screen refresh. A loop plays
@@ -334,7 +502,13 @@ export function usePackTextures(
       // 30 fps one to the rest and to phones.
       // Preview switch: ?loops=30 or ?loops=60 forces one cut, to compare them.
       const forced = new URLSearchParams(window.location.search).get("loops");
-      const [refresh, images] = await Promise.all([period, first.posters]);
+      const [refresh, images] = await Promise.all([
+        period,
+        // On a phone the other four are out of sight behind a linked card, and follow.
+        linked < 0 || !oneCardHand(store.getState().size)
+          ? Promise.all(first.posters)
+          : first.posters[linked].then((own) => cards.map((_, i) => (i === linked ? own : null))),
+      ]);
       if (!alive) return bail();
       const touch =
         lowPowerDevice() ||
@@ -374,6 +548,9 @@ export function usePackTextures(
         backs,
         backsEarlier,
         illustrate,
+        expect,
+        expectRest,
+        readyPages,
         blanks,
         kite,
         masks,
@@ -383,13 +560,40 @@ export function usePackTextures(
       }
       setCardTex(cardsMade);
       invalidate();
+      // A front the cards did not wait for is laid into its window when it comes.
+      const layLate = () =>
+        first.late.forEach((whole, i) => {
+          void whole.then((img) => {
+            if (!alive || !img || !cardsMade || cardsMade.posters[i]) return;
+            const posters = [...cardsMade.posters];
+            posters[i] = posterTexture(img);
+            cardsMade = { ...cardsMade, posters };
+            setCardTex(cardsMade);
+            invalidate();
+          });
+        });
+      if (linked < 0) {
+        layLate();
+        return void fetchAheadOfHand();
+      }
+      const all = await Promise.all(first.posters);
+      if (!alive) return;
+      const own = cardsMade.posters[linked];
+      cardsMade = {
+        ...cardsMade,
+        posters: all.map((img, i) => (i === linked ? own : img ? posterTexture(img) : null)),
+      };
+      setCardTex(cardsMade);
+      invalidate();
+      layLate();
     })();
     return () => {
       alive = false;
       resume.current?.();
+      refine.current = null;
       stopWatching?.();
-      coast?.forEach((tile) => tile.dispose());
       kite?.dispose();
+      if (depth) clearArtDepth(depth);
       if (pouchMade) Object.values(pouchMade).forEach((t) => t.dispose());
       if (cardsMade) {
         cardsMade.fan.dispose();
@@ -403,7 +607,7 @@ export function usePackTextures(
         cardsMade.backsEarlier.forEach((t) => t?.dispose());
       }
     };
-  }, [gl, invalidate, github, souvenir, store]);
+  }, [gl, invalidate, github, souvenir, under, store]);
 
   return { pouch, cards: cardTex, coast: landscape };
 }

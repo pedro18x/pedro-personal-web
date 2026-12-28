@@ -9,18 +9,14 @@
  * whatever its size; below 1 where a turned card tips away; never above.
  *
  * A patch on the materials' shaders, shared so every patched material of a
- * kind is still one program. No three here: the patch only edits the strings
- * three hands it.
+ * kind is still one program. The patch only edits the strings three
+ * hands it.
  */
-import { FORM } from "./tunables";
+import { cardsCast, cardsOver, overShader } from "./cast";
+import { LIGHT } from "./key-light";
+import { CAST, FORM } from "./tunables";
 
-const length = Math.hypot(...FORM.from);
-/** The key light's direction, unit length, world. */
-export const LIGHT: readonly [number, number, number] = [
-  FORM.from[0] / length,
-  FORM.from[1] / length,
-  FORM.from[2] / length,
-];
+export { LIGHT };
 
 /**
  * How lit a point of a card is: its face's outward normal (nx, ny, nz), and
@@ -62,15 +58,20 @@ const f = (n: number): string => n.toFixed(6);
 
 /**
  * Shades a material's surface point by point. For a card's faces: their
- * normals turn with the card and with its bend.
+ * normals turn with the card and with its bend. `self` is the card's place in
+ * the set: the others lay their shade on it (cast.ts), never the card itself.
  */
-export function lightByFacing(shader: Shader, shine = { value: -2 }): void {
+export function lightByFacing(shader: Shader, self: number, shine = { value: -2 }): void {
+  shader.uniforms.uCast = cardsCast.uCast;
+  shader.uniforms.uCastSolid = cardsCast.uCastSolid;
+  shader.uniforms.uCardsOver = cardsOver;
+  shader.uniforms.uCardSelf = { value: self };
   shader.uniforms.uShine = shine;
   shader.uniforms.uCardLight = cardLight;
   shader.vertexShader = shader.vertexShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nvarying vec2 vSetCoord;",
+      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nvarying vec2 vSetCoord;\nvarying vec3 vCardWorld;",
     )
     .replace(
       "#include <project_vertex>",
@@ -82,12 +83,14 @@ export function lightByFacing(shader: Shader, shine = { value: -2 }): void {
       vCardNormal = mat3( modelMatrix ) * normal;
       // From this point to the card's lamp: along the key light from the card's middle.
       vCardLamp = vec3( ${LIGHT.map(f).join(", ")} ) * ( ${f(FORM.lamp)} * length( modelMatrix[ 0 ].xyz ) )
-        - mat3( modelMatrix ) * transformed;`,
+        - mat3( modelMatrix ) * transformed;
+      vCardWorld = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;`,
     );
   shader.fragmentShader = shader.fragmentShader
     .replace(
       "#include <common>",
-      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nuniform float uCardLight;\nvarying vec2 vSetCoord;\nuniform float uShine;",
+      "#include <common>\nvarying vec3 vCardNormal;\nvarying vec3 vCardLamp;\nuniform float uCardLight;\nvarying vec2 vSetCoord;\nuniform float uShine;\nvarying vec3 vCardWorld;\nuniform float uCardSelf;\nuniform float uCardsOver;" +
+        overShader(),
     )
     .replace(
       "#include <tonemapping_fragment>",
@@ -96,6 +99,7 @@ export function lightByFacing(shader: Shader, shine = { value: -2 }): void {
         float cardLit = min( max( dot( normalize( vCardNormal ), vCardLamp ), 0.0 ) / max( vCardLamp.z, 1e-4 ), 1.0 );
         float cardForm = mix( ${f(FORM.floor)}, 1.0, pow( cardLit, ${f(FORM.keen)} ) );
         gl_FragColor.rgb *= mix( 1.0, cardForm, uCardLight );
+        if ( uCardsOver > 0.0 ) gl_FragColor.rgb *= 1.0 - ${f(CAST.over.dark)} * uCardsOver * cardsShade( vCardWorld, uCardSelf );
         if (uShine > -1.6 && uShine < 1.6) {
           float d = vSetCoord.x - 0.28 * vSetCoord.y - uShine;
           float band = 1.0 - smoothstep(0.0, 0.24, abs(d));

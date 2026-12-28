@@ -8,8 +8,10 @@ import {
   CARD_H,
   CARD_W,
   createKite,
+  FOOT,
   LINE_NODES,
   launchKite,
+  SAIL_OFF,
   SAIL,
   stepKite,
   TAIL_NODES,
@@ -27,7 +29,7 @@ const INK = "#522454";
 const YELLOW = "#ffe200";
 const PAPER = "#f7f8f3";
 /** Off the reverse, in cm: the sail, where the line leaves the hands and meets the bridle, and the tail's end. */
-const Z = { sail: 0.34, hands: 0.012, bridle: 0.08, tail: 0.1 };
+const Z = { sail: SAIL_OFF, hands: 0.012, bridle: 0.08, tail: 0.1 };
 /** Line and ribbon widths in design units; the line's paper edge keeps it readable over the print. */
 const WIDTH = { line: 1.5, edge: 4.6, tail: 1.9 };
 
@@ -255,9 +257,13 @@ interface KiteProps {
   index: number;
   /** The sail, printed in the reverse's own inks. */
   sail: THREE.Texture;
+  /** The reverse it flies over. */
+  back: THREE.Texture;
   reducedMotion: boolean;
   /** The text list hides the stage: the kite stops waking the renderer. */
   covered: boolean;
+  /** The artwork is paused: the kite hangs still but for what a press or a finger asks of it. */
+  paused: boolean;
 }
 
 /**
@@ -306,7 +312,15 @@ export function kiteShade(alphaMap: THREE.Texture): THREE.MeshBasicMaterial {
  * reduced motion it stands still. Looked at, never raycast: presses reach the
  * reverse, and the scene reads the sky from its uv (skyAt).
  */
-export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
+export function Kite({
+  rig,
+  index,
+  sail,
+  back: reverse,
+  reducedMotion,
+  covered,
+  paused,
+}: KiteProps) {
   const invalidate = useThree((s) => s.invalidate);
   const root = useRef<THREE.Group>(null);
   const body = useRef<THREE.Group>(null);
@@ -323,14 +337,16 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
 
   // Uncovered, it flies on.
   useEffect(() => {
-    if (!covered) invalidate();
-  }, [covered, invalidate]);
+    if (!covered && !paused) invalidate();
+  }, [covered, paused, invalidate]);
   useEffect(() => {
     rig.kite.flight = flight;
+    rig.kite.wake = invalidate;
     return () => {
       rig.kite.flight = null;
+      rig.kite.wake = null;
     };
-  }, [rig, flight]);
+  }, [rig, flight, invalidate]);
 
   const geo = useMemo(
     () => ({
@@ -372,12 +388,16 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
   );
 
   useFrame((_, dt) => {
-    if (rig.kite.paper?.surface.dataset.ready) {
+    const { paper } = rig.kite;
+    if (paper?.surface.dataset.ready && !paper.over) {
       if (root.current) root.current.visible = false;
       return;
     }
-    // Only the reverse shows it, and it fades with its card.
-    const up = Math.cos(rig.flip[index].v * Math.PI) * Math.cos(rig.grab[index].v) < 0.05;
+    // Only the reverse shows it, once the hands that hold its line are there,
+    // and it fades with its card.
+    const up =
+      !!reverse.userData.hasScene &&
+      Math.cos(rig.flip[index].v * Math.PI) * Math.cos(rig.grab[index].v) < 0.05;
     const first = rig.cardsInPack && !drawn.current;
     if (root.current) root.current.visible = up || first;
     const was = shown.current;
@@ -393,7 +413,8 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
       was.bearing = bearing;
       if (!reducedMotion) launchKite(flight);
     }
-    if (!reducedMotion && up && !covered) {
+    const asked = !!rig.kite.lead || !!flight.loop;
+    if (!reducedMotion && up && !covered && (!paused || asked)) {
       was.since += dt;
       // The card's own turning reaches the kite as wind, once it is well up.
       const rate = dt > 0 ? (bearing - was.bearing) / dt : 0;
@@ -446,21 +467,24 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
     // The line runs under the sail, below its folded wings, to the bridle.
     layRibbon(geo.edge, k.line, WIDTH.edge, Z.hands, Z.bridle, bend, 0.4);
     layRibbon(geo.line, k.line, WIDTH.line, Z.hands + 0.004, Z.bridle + 0.006, bend);
-    layRibbon(geo.tail, k.tail, WIDTH.tail, lift - 0.02, Z.tail, bend, 0.7);
+    // The tail starts under the sail's tip, which banking (below) draws a little up the spine.
+    const bank = 0.1 + 0.16 * k.full;
+    const under = 2.6 + FOOT * (1 - Math.cos(bank));
+    const [foot] = k.tail;
+    const start = { x: foot.x + Math.sin(k.a) * under, y: foot.y - Math.cos(k.a) * under };
+    // Banked, the tip stands nearer than the sail's middle. The tail goes up to it there too.
+    const tip = lift - 0.02 + FOOT * U * Math.sin(bank);
+    layRibbon(geo.tail, [start, ...k.tail.slice(1)], WIDTH.tail, tip, Z.tail, bend, 0.7);
     fillSail(geo.sail, k.full, k.slip, k.t);
     if (body.current && cloth.current) {
       body.current.position.set(px(k.x), py(k.y), lift + reverseHeight(bend, px(k.x), py(k.y)));
       body.current.rotation.z = -k.a;
       // It banks into a slip, and pitches back as it fills.
-      cloth.current.rotation.set(
-        -0.1 - 0.16 * k.full,
-        Math.max(-0.5, Math.min(0.5, -k.slip * 0.0017)),
-        0,
-      );
+      cloth.current.rotation.set(-bank, Math.max(-0.5, Math.min(0.5, -k.slip * 0.0017)), 0);
     }
     if (shadow.current) {
       // The key light is up and to the right.
-      shadow.current.position.set(px(k.x + 7), py(k.y + 16), 0.006);
+      shadow.current.position.set(px(k.x - 7), py(k.y + 16), 0.006);
       shadow.current.rotation.z = -k.a;
       shadow.current.scale.x = Math.cos(Math.max(-0.5, Math.min(0.5, k.slip * 0.0017)));
       if (bend.d !== 0 || !shadeFlat.current) {
@@ -478,7 +502,7 @@ export function Kite({ rig, index, sail, reducedMotion, covered }: KiteProps) {
       g.position.set(
         px(n.x),
         py(n.y),
-        lift - 0.016 + (Z.tail - lift) * f + reverseHeight(bend, px(n.x), py(n.y)),
+        tip + 0.004 + (Z.tail - tip) * f + reverseHeight(bend, px(n.x), py(n.y)),
       );
       // Across the tail, and turning on it as it ripples.
       g.rotation.z = -Math.atan2(b.y - a.y, b.x - a.x) + Math.PI / 2;

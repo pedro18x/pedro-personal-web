@@ -12,14 +12,16 @@
  * settle a deliberate input asks for.
  *
  * The shot starts before the scene can render: the page's still of frame
- * one comes into focus (`ENTRANCE.appear`) and pushes in slowly with
- * `ENTRANCE.preroll`. The camera follows that animation's own clock (`entranceZoom`), so the cut
- * to the live scene lands on the same pixels mid-move, and everything the
- * scene adds (the turn, the light, the pull-back) eases in from rest there.
+ * one comes into focus (`ENTRANCE.appear`), round toward the visitor and
+ * closer (`ENTRANCE.preroll`, preroll.ts). The camera follows that
+ * animation's own clock (`preroll`), so the cut to the live scene lands on
+ * the same pixels mid-move, and everything the scene adds (the turn, the
+ * light, the pull-back) eases in from rest there.
  */
 import * as THREE from "three";
 import { isMobile, packPose, stackPose, type Viewport } from "./layout";
-import type { Rig } from "./rig";
+import { prerollAt, stillView } from "./preroll";
+import type { EntranceParams, Rig } from "./rig";
 import { CAMERA, ENTRANCE, IDLE, PACK } from "./tunables";
 
 const deg = (d: number): number => (d * Math.PI) / 180;
@@ -107,7 +109,13 @@ export function applyEntrance(rig: Rig, vp: Viewport): void {
   // Linear in u: the timeline's ease-out already brings the move to rest at
   // the hand-over, and a smoothstep here would restart it from stillness.
   target.copy(corner).multiplyScalar(1 - u);
-  eye.set(cfg.eye.x, cfg.eye.y, cfg.eye.z).normalize().applyQuaternion(rot);
+  // (Already some of the way round to the face: the still's own turn, on its
+  // clock. The lerp takes it in, so there is nothing to hand back.)
+  eye
+    .set(cfg.eye.x, cfg.eye.y, cfg.eye.z)
+    .normalize()
+    .applyAxisAngle(upAxis, -(preroll(rig, vp)?.turn ?? 0))
+    .applyQuaternion(rot);
   eye.lerp(toRest, u).normalize();
   // A shallow arc carries the camera round with the turn, so the front opens
   // from the first frame.
@@ -164,7 +172,7 @@ export function applyEntrance(rig: Rig, vp: Viewport): void {
   rig.graze.gain = gz.rest * settled + gz.peak * env;
 }
 
-/** Parameters at the first frame; the camera follows the still's push-in from here. */
+/** Parameters at the first frame; the camera follows the still's own move from here. */
 export function primeEntrance(rig: Rig, vp: Viewport): void {
   rig.entrance.d = 0;
   rig.entrance.u = 0;
@@ -186,44 +194,92 @@ export function finishEntrance(rig: Rig, vp: Viewport): void {
   restGraze(rig);
 }
 
-/** The still's push-in: the CSS animation on the poster (see PREROLL_CSS). */
-let preroll: Animation | null = null;
+/** The still's move: the CSS animation on the poster (see PREROLL_CSS). */
+let still: Animation | null = null;
 
 /**
- * Seconds the still's push-in has run, on the document's animation clock
- * (the one CSS samples each frame with), or null when it is not running:
+ * Seconds into the still's move, on the document's animation clock (the one
+ * CSS samples each frame with), or null when the shot does not carry it:
  * reduced motion hides the still, and pages that skip the shot never use it.
  */
-function prerollElapsed(): number | null {
-  if (typeof document === "undefined") return null;
-  preroll ??=
+function stillClock(rig: Rig): number | null {
+  if (!rig.preroll || typeof document === "undefined") return null;
+  still ??=
     document
       .querySelector(".pack-poster-motion img")
       ?.getAnimations()
       .find((a) => a instanceof CSSAnimation && a.animationName === "pack-preroll") ?? null;
   const now = document.timeline.currentTime;
-  const start = preroll?.startTime;
+  const start = still?.startTime;
   if (now === null || start === null || start === undefined) return null;
   return (Number(now) - Number(start)) / 1000;
 }
 
-const prerollEase = (() => {
-  const [x1, y1, x2, y2] = ENTRANCE.preroll.ease;
-  return cubicBezier(x1, y1, x2, y2);
-})();
+/** Where that move has got to. */
+function preroll(rig: Rig, vp: Viewport): ReturnType<typeof prerollAt> | null {
+  const t = stillClock(rig);
+  return t === null ? null : prerollAt(t, isMobile(vp));
+}
 
 /**
- * The camera's lens zoom while the shot carries the still's push-in: the
+ * The camera's lens zoom while the shot carries the still's move: the
  * still's own curve at this frame's time, so the cut changes no pixel, then
- * handed back to 1 as the reveal runs. The reveal starts from rest, so the
- * hand-back adds no speed at the cut; its smoothstep lands it with none.
+ * handed back to 1 in step with the reveal, as the dolly is (in log space, so
+ * the two are one growth): on a curve of its own it held the pack back half
+ * way and let it swell again at the end.
  */
-export function entranceZoom(rig: Rig): number {
-  if (!rig.preroll) return 1;
-  const t = prerollElapsed();
-  if (t === null) return 1;
-  const p = ENTRANCE.preroll;
-  return 1 + p.zoom * prerollEase(t / p.duration) * (1 - smooth(rig.entrance.u));
+export function entranceZoom(rig: Rig, vp: Viewport): number {
+  const zoom = preroll(rig, vp)?.zoom ?? 1;
+  return zoom ** (1 - clamp01(rig.entrance.u));
+}
+
+/** How far below its place the still has the pack by now (share of the window's height), handed back as the zoom is. */
+export function entranceRise(rig: Rig): number {
+  const { from, duration } = ENTRANCE.appear.rise;
+  const t = stillClock(rig);
+  if (t === null || t >= duration) return 0;
+  return from * (1 - riseEase(t / duration)) * (1 - clamp01(rig.entrance.u));
+}
+
+const bend = new THREE.Matrix4();
+const toPack = new THREE.Matrix4();
+
+/**
+ * The still is flat and the pack is not. Once the still has come some way
+ * round, what is printed on the pouch's full middle would be up to 7 px (on a
+ * laptop) from where the still has it: two kites, for as long as the cut takes.
+ * So the scene takes over drawn as the still draws it, each point brought to
+ * the still's sheet along its line to the eye the still was taken from, and
+ * the pack gets its depth back as the reveal turns it. Only where things land
+ * in the picture: the light is worked out on the pack's true shape.
+ *
+ * `camera.projectionMatrix` is changed in place, for the pack at `pack`. False
+ * when there is nothing to do.
+ */
+export function drawAsStill(
+  rig: Rig,
+  vp: Viewport,
+  pack: THREE.Object3D,
+  camera: THREE.Camera,
+): boolean {
+  if (!preroll(rig, vp)) return false;
+  // (Not quite all of it: what is in front has to stay in front, and closer
+  // than this the pouch and its lining show through one another at the edges.)
+  const flat = 0.94 * (1 - clamp01(rig.entrance.u)) ** 2;
+  if (flat <= 0) return false;
+  const { eye: e, sheet } = stillView(isMobile(vp));
+  const k = flat / (e[2] - sheet);
+  const o = k * sheet;
+  bend.set(1, 0, -k * e[0], o * e[0], 0, 1, -k * e[1], o * e[1], 0, 0, 1 - k * e[2], o * e[2], 0, 0, -k, 1 + o); // prettier-ignore
+  camera.updateMatrixWorld();
+  pack.updateWorldMatrix(true, false);
+  toPack.copy(pack.matrixWorld).invert().multiply(camera.matrixWorld);
+  camera.projectionMatrix
+    .multiply(camera.matrixWorldInverse)
+    .multiply(pack.matrixWorld)
+    .multiply(bend)
+    .multiply(toPack);
+  return true;
 }
 
 /**
@@ -249,11 +305,7 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (x:
   };
 }
 
-/**
- * Start the turn gently under the poster's ongoing push-in, then glide
- * to rest as the pack becomes interactive.
- */
-const revealEase = cubicBezier(0.24, 0, 0.28, 1);
+const riseEase = cubicBezier(...ENTRANCE.appear.rise.ease);
 
 export interface EntranceHooks {
   onUpdate: () => void;
@@ -264,12 +316,12 @@ export interface EntranceHooks {
 /**
  * Adds the opening scene to a timeline, beat by beat, and returns it. The
  * timeline is the only writer of `rig.entrance`; every frame composes the
- * scene from those values.
+ * scene from those values, for the window as it is by then (`view`).
  */
 export function buildEntrance(
   timeline: gsap.core.Timeline,
   rig: Rig,
-  vp: Viewport,
+  view: () => Viewport,
   hooks: EntranceHooks,
 ): gsap.core.Timeline {
   const B = ENTRANCE.beats;
@@ -278,20 +330,32 @@ export function buildEntrance(
   e.u = 0;
   e.w = 0;
   e.g = 0;
+  for (const k of PARAMS) speed[k] = 0;
+  let last = { ...e, t: 0 };
   const apply = () => {
-    applyEntrance(rig, vp);
+    const t = timeline.time();
+    const dt = (t - last.t) / timeline.timeScale();
+    if (dt > 0) {
+      for (const k of PARAMS) speed[k] = (e[k] - last[k]) / dt;
+      last = { ...e, t };
+    }
+    applyEntrance(rig, view());
     hooks.onUpdate();
   };
   for (const beat of Object.keys(B) as EntranceBeat[]) {
     timeline.addLabel(beat, B[beat]);
     if (beat !== "material") timeline.call(() => hooks.onBeat(beat), undefined, beat);
   }
-  // Beat 1: the drift, easing in under the still's push-in.
+  // Beat 1: the drift, easing in under the still's move.
   timeline.to(e, { d: 1, duration: ENTRANCE.driftDuration, ease: "sine.inOut" }, "material");
   // Beat 2: the light crosses the crimp as the view changes.
   timeline.to(e, { g: 1, duration: ENTRANCE.lightDuration, ease: "sine.inOut" }, "light");
   // Beat 3: the reveal, one continuous pull-back.
-  timeline.to(e, { u: 1, duration: ENTRANCE.revealDuration, ease: revealEase }, "reveal");
+  timeline.to(
+    e,
+    { u: 1, duration: ENTRANCE.revealDuration, ease: cubicBezier(...ENTRANCE.revealEase) },
+    "reveal",
+  );
   // Beat 4: weight, under the turn's glide, so the pack drops onto the wall
   // while the camera is still closing in and lands in one move. The resting
   // sway fades in under it (its own beat), so the pack never comes to a dead
@@ -306,7 +370,7 @@ export function buildEntrance(
   timeline.eventCallback("onUpdate", apply);
   timeline.call(
     () => {
-      finishEntrance(rig, vp);
+      finishEntrance(rig, view());
       hooks.onUpdate();
       hooks.onDone();
     },
@@ -317,34 +381,50 @@ export function buildEntrance(
   return timeline;
 }
 
+const PARAMS = ["d", "u", "w", "g"] as const;
+/** How fast each parameter moves (per second), kept for a press that cuts the shot short. */
+const speed: EntranceParams = { d: 0, u: 0, w: 0, g: 0 };
+
 /**
  * A deliberate input finishes the scene from wherever it is: every
- * parameter eases to its end value together, so the camera, the pack and
- * the light arrive at the interactive composition as one movement.
+ * parameter goes on to its end value at the speed it had, picks up and comes
+ * to rest, all together, so the camera, the pack and the light arrive at the
+ * interactive composition as one movement. Begun again part way (a tear, an
+ * opening) with the time that is left, it is the same movement still.
  */
 export function settleEntrance(
   timeline: gsap.core.Timeline,
   rig: Rig,
-  vp: Viewport,
+  view: () => Viewport,
   duration: number,
   onUpdate: () => void,
 ): void {
   const e = rig.entrance;
+  // What is left of each: s^3 (a + b s), s running from 1 to 0. Its value and
+  // speed are the parameter's at s = 1, and it stops without a jolt at 0.
+  const left = PARAMS.map((k) => {
+    const rest = 1 - e[k];
+    const v = Math.min(speed[k] * duration, 3 * rest);
+    return { k, a: 4 * rest - v, b: v - 3 * rest };
+  });
+  const clock = { s: 1 };
   timeline.to(
-    e,
+    clock,
     {
-      d: 1,
-      u: 1,
-      w: 1,
-      g: 1,
+      s: 0,
       duration,
-      ease: "power3.out",
+      ease: "none",
       onUpdate: () => {
-        applyEntrance(rig, vp);
+        const { s } = clock;
+        for (const { k, a, b } of left) {
+          e[k] = 1 - s ** 3 * (a + b * s);
+          speed[k] = (s ** 2 * (3 * a + 4 * b * s)) / duration;
+        }
+        applyEntrance(rig, view());
         onUpdate();
       },
       onComplete: () => {
-        finishEntrance(rig, vp);
+        finishEntrance(rig, view());
         onUpdate();
       },
     },

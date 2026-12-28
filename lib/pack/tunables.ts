@@ -46,8 +46,35 @@ export const TEAR = {
   handFollow: 90,
   /** Where along the strip, cm from its left edge, the pinched corner starts to part. */
   bite: 0.15,
-  /** Tear progress that commits the opening on release. */
-  commit: 0.58,
+  /**
+   * A drag starts with the seam at the corner and the finger further in. The
+   * seam makes that up over at least this much of the way (cm), and then runs
+   * this far ahead of the finger: the torn film rises right under it. Pulled
+   * up instead, by the seal (`within` this share of the strip), the corner
+   * peels as well: this much of the seam at most, over this much of a pull.
+   */
+  reach: { over: 1.4, ahead: 0.35, peel: { within: 0.4, most: 1.3, over: 3 } },
+  /**
+   * The automatic pull, in shares of its way and of its time: the corner parts
+   * (`bite`, over by `biteBy`), the seal holds with only a `creep`, and from
+   * `rip` it gives, gathering speed by this power.
+   */
+  pull: { bite: 0.11, biteBy: 0.28, creep: 0.08, rip: 0.27, gather: 2.3 },
+  /**
+   * How the pack answers it: degrees it leans after the hand and turns, and
+   * pack heights it is drawn up; what is left of that (`give`) once the seal
+   * rips, and how far back it kicks as the strip lets go.
+   */
+  lean: { roll: 2.4, turn: 4, up: 0.012, give: 0.6, kick: 0.45 },
+  /**
+   * The strip in a hand that drags it: how far past upright it folds over toward
+   * the pull (radians), over how much of the tear it gets there, and the soft
+   * spring its free end trails the hand on (per second, share of critical,
+   * radians per cm behind per cm of strip, and the most of it).
+   */
+  held: { over: 0.78, by: 0.16, spring: 15, damping: 0.62, trail: 0.9, most: 0.6 },
+  /** Tear progress that commits the opening on release: a seal torn a third of the way is torn. */
+  commit: 0.33,
   /** Hand speed along the seam (cm/s) that commits regardless of progress. */
   flick: 22,
   /** Progress at which the strip lets go in the hand during a drag. */
@@ -56,10 +83,33 @@ export const TEAR = {
   handEnd: { x: 5.4, y: 1.4, z: 1.6 },
 };
 
+/**
+ * The pack pulled by its seal some other way than the seam tears
+ * (lib/pack/tug.ts): the most it gives, cm, and the pull that takes half of
+ * that; the share of the tear by which it has stopped; radians it rolls per
+ * cm given and cm off its middle, and turns per cm given sideways; and its
+ * springs, per second and share of critical, in the hand and let go.
+ */
+export const TUG = {
+  most: 2.2,
+  soft: 3.2,
+  until: 0.5,
+  roll: 0.016,
+  turn: 0.07,
+  held: { spring: 34, damping: 1 },
+  back: { spring: 15, damping: 0.52 },
+};
+
 export const CAMERA = {
   fov: 24, // degrees
   distance: 34, // cm from the z = 0 plane
 };
+
+/** The wall behind the stage, which only shows shadows: how dark, and how far behind the middle (cm, per scale of the pack). */
+export const WALL = { ink: "#2b332a", shade: 0.13, behind: 1.05 };
+
+/** The sealed pack at rest: its turn (degrees) and its height above the stage's middle (cm). */
+export const PACK_REST = { y: 0.4, rx: -6, ry: -14, rz: -4 };
 
 /**
  * The opening scene: one continuous product shot from the whole suspended
@@ -67,18 +117,40 @@ export const CAMERA = {
  * visual readiness; every beat is a label on one timeline.
  */
 export const ENTRANCE = {
+  /** How much quicker it runs for a visitor who has pressed the pack already. */
+  awaited: 1.6,
   /**
    * Seconds from the first live frame. The weight and light settle during
-   * the turn so there is no separate wait for the invitation.
+   * the turn so there is no separate wait for the invitation. The turn starts
+   * as the still's last trace goes (80 ms, .pack-poster[data-cut]): any sooner
+   * and the pack is seen twice, a little apart. Until then both keep the
+   * still's own move.
+   *
+   * One move from the first paint to rest: it is quickest as the pack comes
+   * in and only slows from there. The turn used to crawl at a sixth of its top
+   * speed until the scene came, then go round in a quarter of a second and
+   * crawl again (Pedro, 2026-12-28: "the entrance animation is kinda rough").
+   * So the still's own turn starts quick (`preroll.pace`) and the reveal is
+   * long and sets off at about the speed the still has by then (`revealEase`,
+   * a cubic-bezier). Change one and look at the speeds of both together.
    */
-  beats: { material: 0, light: 0, reveal: 0, sway: 0.5, weight: 0.21, invite: 0.61, ready: 0.94 },
+  beats: {
+    material: 0.08,
+    light: 0.08,
+    reveal: 0.08,
+    sway: 0.9,
+    weight: 0.42,
+    invite: 0.74,
+    ready: 1.68,
+  },
   /** How long the pull-back (reveal) and the settle (weight) take, from their beats. */
-  revealDuration: 0.92,
-  weightDuration: 0.61,
+  revealDuration: 1.58,
+  revealEase: [0.41, 0.33, 0.57, 1] as const,
+  weightDuration: 1.1,
   /** The highlight travels with the turn. */
-  lightDuration: 0.92,
-  /** The drift of the first beat: a slow move that eases in at the cut, under the still's push-in. */
-  driftDuration: 0.55,
+  lightDuration: 1.5,
+  /** The drift of the first beat: a slow move that eases in at the cut, under the still's own. */
+  driftDuration: 0.8,
   /**
    * A camera arc during the pull-back. Both ends meet their authored framing
    * exactly. Negative yaw swings toward the front, with the turn.
@@ -144,45 +216,50 @@ export const ENTRANCE = {
   /** Shadow softness (VSM radius drive) at frame one and just before the settle. */
   shadow: { start: 0.85, lifted: 0.45 },
   /** A press or a key during the sequence finishes it from where it is. */
-  earlySettle: 0.2,
+  earlySettle: 0.3,
   /**
-   * The still's push-in. The page shows the shot's first frame while the
+   * The still's own move. The page shows the shot's first frame while the
    * scene loads (0.3 s on a fast laptop, seconds on a phone), and a frozen
    * frame followed by a shot that starts at speed read as stuck, then
-   * started. So the still moves from its first paint: a slow lens zoom about
-   * the frame's centre (CSS, on the compositor, so loading cannot stall it),
-   * and the scene takes the same zoom over on the same pixels at the cut,
-   * then hands it back to 1 over the reveal. `zoom` is the zoom reached at
-   * the end of `duration` (s) along `ease` (a cubic-bezier): 2.8 % in the
-   * first second, then gentler and gentler (1 % a second at 3 s, 0.5 % at
-   * 5 s) so a slow phone load still sees it move; at rest only by 8 s.
+   * started. A slow lens zoom alone still read as stuck, with the pack turned
+   * away. So from its first paint the still comes round toward the visitor
+   * (`turn`, degrees) and closer (`zoom`): lib/pack/preroll.ts. The scene
+   * takes both over on the same pixels at the cut, wherever they have got to.
+   * Fastest on the first frame and gentler from there: most of it (`share`) is
+   * gone at the `quick` pace, the rest at the `slow` one (seconds), so a phone
+   * that waits longer still sees it move. At rest by `duration`.
+   * `knots`: the seconds the CSS has keyframes at.
    */
-  preroll: { zoom: 0.08, duration: 8, ease: [0.12, 0.4, 0.35, 1] as const },
+  preroll: {
+    duration: 8,
+    pace: { quick: 0.36, slow: 3.4, share: 0.89 },
+    knots: [0, 0.08, 0.16, 0.25, 0.35, 0.46, 0.6, 0.8, 1.05, 1.4, 1.9, 2.6, 3.6, 5.2, 8],
+    /** Still no scene when it has come to rest: the way round to the settled pack (seconds, slowLoad). */
+    settle: 1,
+    desktop: { turn: 24, zoom: { from: 1, to: 1.08 } },
+    // (A phone's pack began at a third of the screen's width.)
+    mobile: { turn: 19, zoom: { from: 1.15, to: 1.4 } },
+  },
   /**
-   * Show the ink as soon as it decodes. The focus pull supplies the arrival
-   * without fading the paper up from an empty frame. The lens and the
-   * live camera share a clock. Wait for focus to finish before cutting.
+   * The pack comes in as soon as its picture has decoded: it fades in (`fade`,
+   * the share of `duration` it takes) while it comes into focus, and rises to
+   * its place from a little below (`from`, share of the window's height). The
+   * lens, the rise and the live camera share a clock. The cut waits for the
+   * focus; the rise goes on through it.
    */
-  appear: { duration: 0.32, blur: 8, ease: [0.4, 0, 0.2, 1] as const },
+  appear: {
+    duration: 0.34,
+    blur: 8,
+    ease: [0.4, 0, 0.2, 1] as const,
+    fade: 0.6,
+    rise: { from: 0.055, duration: 1.15, ease: [0.16, 1, 0.3, 1] as const },
+  },
 };
 
-/**
- * The still's arrival and push-in as CSS, from `ENTRANCE.appear` and
- * `ENTRANCE.preroll`. Declared together, in the poster's own markup, so the
- * two start on the same frame, and held on their first frame until the image
- * is in (`html[data-pack-still]`, set by STILL_READY_JS).
- */
-export const PREROLL_CSS = (() => {
-  const p = ENTRANCE.preroll;
-  const a = ENTRANCE.appear;
-  return (
-    `@keyframes pack-preroll{from{transform:scale(1)}to{transform:scale(${1 + p.zoom})}}` +
-    `.pack-poster-motion img{animation:pack-preroll ${p.duration}s cubic-bezier(${p.ease.join(",")}) both}` +
-    `@keyframes pack-focus{from{filter:blur(${a.blur}px)}to{filter:blur(0)}}` +
-    `.pack-poster-motion{animation:pack-focus ${a.duration}s cubic-bezier(${a.ease.join(",")}) both}` +
-    `html:not([data-pack-still]) .pack-poster-motion,html:not([data-pack-still]) .pack-poster-motion img{animation-play-state:paused}`
-  );
-})();
+/** Breakpoint below which the hand becomes a centred carousel. */
+export const MOBILE_MAX_WIDTH = 600;
+/** Where the hand holds one large card in front (layout.ts, oneCardHand). */
+export const ONE_CARD_QUERY = `(max-width: ${MOBILE_MAX_WIDTH - 1}px), (max-aspect-ratio: 5/6)`;
 
 /**
  * Marks <html data-pack-still> once the opening still's image has decoded, so
@@ -190,10 +267,43 @@ export const PREROLL_CSS = (() => {
  * over 3G the image lands seconds later, and the pull had already run.
  * Inline in the poster's markup, it runs as the HTML is parsed. A failed
  * image releases it too (nothing to show, nothing to wait for).
+ *
+ * The line is free from then on, so the pack's two prints start here rather
+ * than once the app has run (first-images.ts asks for the same files and gets
+ * these; the sizes follow textureDpr).
+ *
+ * A press on the still is kept from here too (`html[data-pack-eager]`, the
+ * count of them), also before the app has run: the pack gives at once
+ * (globals.css), and opens as soon as it has landed. Heard on the way down:
+ * while React takes the page over it stops a click before it comes back up.
+ * A pull at the seal counts once it is one, not where it ends: the live pack
+ * may have come by then. So does Enter on Open the pack, its button. A press
+ * that outlasts the still is the live pack's, told by a `pack-press` event; so
+ * is one the scene says it was too new to feel (`pack-missed`).
  */
 export const STILL_READY_JS =
   "(function(){var d=document.documentElement,i=document.querySelector('.pack-poster-motion img');" +
-  "function go(){d.dataset.packStill='1'}function ok(){i.decode?i.decode().then(go,go):go()}" +
+  "function print(f){var p=new Image();p.fetchPriority='low';p.src='/pack-print-'+f}" +
+  `function prints(){var phone=Math.min(screen.width,screen.height)<${MOBILE_MAX_WIDTH},` +
+  "m=Math.min(phone?1.5:2,devicePixelRatio||1)<=1.5?'-m':'';" +
+  "print('front'+m+'.webp');print('back'+m+'.avif')}" +
+  "function go(){d.dataset.packStill='1';if(!d.dataset.packSkip)prints()}" +
+  "function ok(){i.decode?i.decode().then(go,go):go()}" +
+  "function still(){return!!document.querySelector('[data-phase=loading]')&&!d.dataset.packSkip}" +
+  "function keep(o,p){" +
+  "var h=innerHeight,b=o.closest('a,button'),s=still();" +
+  "if(!s&&(b||!l))return;" +
+  "if(b?b.matches('.pack-invitation'):" +
+  "Math.abs(p.clientX-innerWidth/2)<h*.25&&Math.abs(p.clientY-h*.472)<h*.33)" +
+  "if(s)d.dataset.packEager=1+(+d.dataset.packEager||0)%2;else dispatchEvent(new Event('pack-press'))}" +
+  // `t`: where the press went down; 0 once it has counted as a pull. `l`: on the still.
+  "var t,l,o={capture:true,passive:true};" +
+  "addEventListener('pack-missed',function(){l=1});" +
+  "function pull(e,p){if(t&&Math.abs(p.clientX-t.clientX)>24){keep(e.target,t);t=0}}" +
+  "addEventListener('pointerdown',function(e){t=e.isPrimary&&!e.button?e:0;l=still()},o);" +
+  "addEventListener('touchmove',function(e){pull(e,e.touches[0])},o);" +
+  "addEventListener('mousemove',function(e){if(e.buttons)pull(e,e)},o);" +
+  "addEventListener('click',function(e){if(t!==0)keep(e.target,e);t=l=void 0},true);" +
   "if(!i)return go();if(i.complete)ok();else{i.addEventListener('load',ok);i.addEventListener('error',go)}})()";
 
 /**
@@ -215,6 +325,13 @@ export const IDLE = {
   /** Per-second rate at which the sway gives way to a hand on the pack, and comes back after. */
   yieldRate: 8,
   returnRate: 1.5,
+  /**
+   * The pack turns its face toward the mouse, so its light and its shadow
+   * answer before it is touched: these degrees at most, reached this far from
+   * the middle of the window (of half its size), so most of the turn happens
+   * with the mouse over the pack. On a spring this quick (rad/s) and this damped.
+   */
+  toward: { turn: 15, nod: 9, reach: 0.62, spring: 6, damping: 0.8 },
 };
 
 /** Gesture thresholds (CSS px unless noted). */
@@ -223,8 +340,18 @@ export const GESTURE = {
   dragThreshold: 8,
   /** Clicks within this window after a drag are ignored. */
   clickSuppressMs: 400,
+  /** A press on a card this soon (ms) after it was picked or turned is the second of a double: not a new one. */
+  againMs: 500,
+  /** A finger resting this long (ms) on the calendar reads its days as it slides; sooner, it moves the card. */
+  daysAfterMs: 220,
+  /** A second finger landing this soon (ms) after the first is a pinch, and the page's. */
+  pinchMs: 400,
   /** Horizontal swipe distance (px) that changes hand focus on mobile. */
   swipeDistance: 35,
+  /** Pulled up this far (px), more up than sideways, a card comes out of the hand. */
+  pullUp: 40,
+  /** Until then it comes up with the finger, giving way less and less: nothing more at twice this (px)... */
+  pullGive: 80,
   /** Finger speed (px per ms) that changes focus regardless of distance: a flick is enough. */
   flickVelocity: 0.11,
 };
@@ -237,8 +364,18 @@ export const SPIN = {
   decay: 2.6,
   /** Below this angular speed (rad/s) the spin is considered settled. */
   rest: 0.02,
+  /** Let go, the pack coasts down to this speed (rad/s), then comes round to its nearest face... */
+  caught: 1.5,
+  /** ...the one it will be turned to this many seconds on, its back only past this (its facing, 1 to -1)... */
+  look: 0.35,
+  backFrom: -0.15,
+  /** ...on a spring this quick (rad/s) and this damped. */
+  spring: 4.8,
+  damping: 0.8,
   /** Dot product of the pack's +Z with the camera axis above which it counts as front-facing. */
   frontFacing: 0.75,
+  /** The same for a pack already coming round to its front. */
+  comingRound: 0.4,
   /** Seconds to ease a rotated pack back to the front before opening. */
   returnDuration: 0.3,
 };
@@ -267,6 +404,8 @@ export const HOLD = {
   /** Per-second rate at which the sway gives way to a finger or a turn of the device, and comes back after. */
   yieldRate: 8,
   returnRate: 1.2,
+  /** The same rate at which it runs out when the page is paused. */
+  stillRate: 5,
   /** Card degrees per degree the device turns. */
   gain: 1.5,
   /** Seconds over which a turn that is held eases back to level. */
@@ -353,14 +492,78 @@ export const CAST = {
   roomSpread: 0.3,
   roomLeast: 0.12,
   roomReach: 3.2,
+  /**
+   * The shade of a card on the card under it: how dark, how far apart they
+   * count as held at the least (cm), the edge's width there and per cm, how
+   * much of the deepest shade the paper around it lights again, and how fast
+   * the room's light fills it as the card is lifted clear (per cm).
+   */
+  over: { dark: 0.76, gap: 0.9, least: 0.1, soft: 0.42, bounce: 0.6, fill: 0.3 },
   /** Seconds over which the stage goes from the pack's shadow map to the cards' own shadows. */
   handover: 0.35,
+};
+
+/** The wind itself, in seconds: how it comes and goes, the slow swing, the gust over it, and a leaf's own shiver. */
+export const WIND = { breeze: 17, sway: 6.7, gust: 3.1, flutter: 1.3 };
+
+/** The wind in the wrapper's picture (lib/pack/print-wind.ts). Lengths in thousands of the print's pixels: 1 is 5 cm. */
+export const PRINT_WIND = {
+  /** Seconds for the wind to get up once the pack is there, and to drop as it opens. */
+  rise: 2.2,
+  drop: 0.4,
+  /** The kite's swing about the hands and its own rock (radians), and its pull along the string. */
+  kite: { swing: 0.05, rock: 0.08, pull: 0.012 },
+  /**
+   * What a hand does to it: passing over the pack (per screen half) and turning
+   * the pack (per radian) push the kite, which swings out, back and settles.
+   */
+  gust: { pass: 0.7, turn: 0.16, period: 1.7, damping: 0.2, most: 0.045 },
+  tail: 0.024,
+  water: 0.02,
+  wash: 0.011,
+  grass: 0.02,
+};
+
+/**
+ * The wind in the picture the five cards make (lib/pack/coast-wind.ts). Lengths in the drawing's
+ * own units: a card is 560 of them wide.
+ */
+export const COAST_WIND = {
+  /** The palms and the grass: how slowly they swing, how soon that dies, and how far a full wind takes their tips. */
+  palm: { period: 1.55, damping: 0.17, bend: 24, dip: 5, flutter: 2.8 },
+  /** The boat leans (radians) and rides the swell. */
+  boat: { period: 2.3, damping: 0.16, lean: 0.07, bob: 2.4 },
+  /** The hanging lamp swings (radians). */
+  lamp: { period: 1.35, damping: 0.07, swing: 0.06 },
+  /** The lighthouse: seconds from one pair of flashes to the next, and how bright. */
+  beacon: { every: 6.4, glow: 0.8 },
+  water: 5.5,
+  /** Seconds for the hands to take the kite over from the opening's flight, and to give it back. */
+  take: 0.6,
+  give: 0.35,
+};
+
+/** Depth in the cards' pictures as they turn (lib/pack/art-depth.ts). */
+export const DEPTH = {
+  /**
+   * cm from the nearest thing in a picture to the furthest, for a card 6.3 cm wide: as it turns
+   * sideways, and as it tips. Less for tipping, where rails, sills and horizons would sway.
+   */
+  reach: { turn: 2.1, tip: 0.9 },
+  /** Where the person is, 0 far to 1 near: the depth that holds still. */
+  focus: { pedro: 0.43, learning: 0.5, interests: 0.42, github: 0.54, work: 0.36 },
+  /** How far in from the picture's own edge the slide is whole, as a share of the picture. */
+  rim: 0.12,
+  /** Sine of the widest angle it follows. Past it, as in a flip, the picture would fold over itself. */
+  widest: 0.4,
+  /** Lookups in the map for one point of the picture. */
+  halvings: 8,
 };
 
 /** Choreography timings in seconds (GSAP). */
 export const TIMING = {
   /** Automatic tear (tap, button, keyboard): the hand crosses the seam. */
-  autoTear: 0.31,
+  autoTear: 0.52,
   /** Playback rate of the compact deal when the panorama is unavailable. */
   openingRate: 1.45,
   /** After a drag commits: the rest of the seam rips. */
@@ -380,7 +583,16 @@ export const TIMING = {
   /** Seconds the empty wrapper keeps falling after the stack breaks free. */
   dropTail: { wide: 0.2, phone: 0.14 },
   /** Wall-clock seconds for the printed opening, measured from stack lift. */
-  coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.46, deal: 0.8 },
+  coast: { riseDelay: 0.055, drop: 0.035, spread: 0.8, sky: 0.64, deal: 0.8 },
+  /**
+   * Torn open on a slow line, the pack holds its cards back until they are
+   * printed: this much for the picture they make, and at most this long.
+   */
+  printWait: { picture: 0.185, most: 2.5 },
+  /** The five-card picture stays this much longer the first time it is seen. */
+  firstLook: 0.36,
+  /** The hand joined into the picture again: the opening's last turn, run back. */
+  join: 1.7,
   wideDeal: 0.94,
   /** The riffle starts mid-deal on desktop and at the end of the phone's small fan. */
   riffleAt: 0.45,
@@ -390,12 +602,31 @@ export const TIMING = {
   putBack: 0.425,
   /** Fraction of the return when the card lies flat and the landing sounds. */
   putBackContact: 0.625,
+  /** The wide hand coming up around it goes on a little longer, and comes to rest softly. */
+  rejoin: { pointer: 0.54, keyboard: 0.34 },
   flip: 0.405,
   /** A hovered card's lift; its neighbours' spread takes 0.04 s longer, as a reaction. */
   hover: 0.19,
   /** A card losing hover sinks back faster than the next one rises (exits beat entrances). */
   hoverOut: 0.145,
   step: 0.285,
+  /** The same step where the reverse is kept: the card turns over on its way. */
+  stepTurned: 0.36,
+  /** A step that cuts into a turn lays the turning card flat over this, before the two cards meet. */
+  stepLevel: 0.08,
+  /** The same for the one that leaves: the next one passes over it meanwhile. */
+  stepLaid: 0.2,
+  /** One arrow's turn of a phone's hand: the front card draws aside, goes behind, and the next comes in. */
+  fanTurn: 0.42,
+  /** A finger letting go of that hand: this long, and this much more per card still to go. */
+  fanLand: 0.2,
+  fanLandPer: 0.2,
+  /**
+   * Out of the pack that hand never stops on the middle card: it is already
+   * going (cards a second) this long before the deal has landed, and comes
+   * to rest on the first card this long after.
+   */
+  fanRun: { lead: 0.18, speed: 4.6, duration: 0.66 },
   /** The chosen card flying into the camera until its paper is the page. */
   unfold: 0.5,
   /** Cap on any move a key started: keys should not wait on pointer-paced motion. */
@@ -406,6 +637,27 @@ export const TIMING = {
 };
 
 /**
+ * A visit that starts on a card or on the hand (lib/pack/dealt.ts), from the
+ * moment the scene takes the cards over. Seconds, world units.
+ */
+export const DEALT = {
+  /**
+   * The linked card starts to turn over this soon at the earliest, taken over
+   * on its way up or at rest: its picture is still under it before.
+   */
+  turn: { up: 0.09, still: 0.34 },
+  /** And takes this long back to its place from where its picture floated. */
+  settle: 0.7,
+  /** The others start up from this far below their places, one after the other. */
+  others: 0.3,
+  each: 0.045,
+  rise: 0.62,
+  below: 4,
+  /** Cards come from the 404 gather their pace over this: their pictures are coming off them. */
+  carried: 0.2,
+};
+
+/**
  * The picture a card shares with its page's header, on its way between them
  * (lib/pack/page-picture.ts). Seconds; a key's move is capped as ever.
  */
@@ -413,16 +665,88 @@ export const PAGE_TRIP = {
   /** The travelling picture comes up over the print it stands on. */
   lift: 0.08,
   out: 0.54,
-  back: 0.4,
+  back: 0.3,
+  /**
+   * Back on its print's own card, that is still the sheet the page was: the
+   * picture comes down onto its foot, and then the two get smaller as one.
+   */
+  sheet: { at: 0.09, back: 0.44 },
   /** Home again, it hands over to the card's own print. */
   land: 0.1,
-  /** Into Work the hand takes the card off the monitor first. */
-  afterReach: 0.3,
-  /** When the page comes in under the picture, and after the hand (ms). */
+  /**
+   * Into Work a hand takes the card off the desk's monitor and that card is
+   * the picture: it leaves while the hand still rises, comes close on its way
+   * (times its own size) and lies down as the header, and the desk drops
+   * below the window once it has let go. Back, the desk comes up from there
+   * as it flies home.
+   */
+  held: {
+    at: 0.29,
+    out: 0.7,
+    close: 0.75,
+    back: 0.52,
+    closeBack: 0.12,
+    drop: { at: 0.37, over: 0.32 },
+    rise: { at: 0.05, over: 0.5 },
+  },
+  /**
+   * From the top bar the page's own card is drawn `up` out of the others and
+   * `near`er as they part around it and drop below the window; `at` this
+   * moment it goes on as the picture. Back, the others `rise` parted and
+   * close around it, those that lie over it only as it lands (card widths,
+   * world units, seconds).
+   */
+  front: {
+    at: 0.1,
+    lift: 0.08,
+    out: 0.58,
+    ease: "power1.inOut",
+    close: 0.06,
+    up: 1.5,
+    near: 1.2,
+    raise: 0.6,
+    drop: 0.36,
+    each: 0.012,
+    part: 0.3,
+    /** Under its neighbour it slides `by` card widths clear of it first; a key's trip waits `key` for that. */
+    clear: { by: 0.19, over: 0.24, key: 0.07 },
+    back: 0.5,
+    /** Home, it hands over to its card before the ones that lie over it are there. */
+    land: 0.07,
+    /**
+     * Where it lies behind the one card a phone's hand shows, that one falls
+     * clear of it first, and it straightens up meanwhile. It goes on from
+     * there with speed on it: from a standstill it hung in the air a moment.
+     */
+    behind: {
+      at: 0.27,
+      lift: 0.04,
+      out: 0.46,
+      ease: (t: number) => t * t * (3 - 2 * t) + 0.8 * t * (1 - t) ** 2,
+      drop: 0.3,
+      up: 0.7,
+      turn: 0.52,
+      straight: 0.4,
+    },
+    rise: { at: 0.08, over: 0.5, part: 0.3, close: 0.36, each: 0.03, shut: 0.03 },
+  },
+  /**
+   * The title, where a card and its page have the same one: the card's own
+   * way up sends it off, and this sees it to the page's head while the hand
+   * takes the picture.
+   */
+  title: { at: 0.09, out: 0.6 },
+  /** How far the hand's clock runs on while it lets go and comes down, and the desk's drift. */
+  letGo: 1.5,
+  /** When the page comes in under the picture, after the hand, and as the other cards leave (ms). */
   page: 250,
-  pageAfterReach: 440,
+  pageAfterReach: 670,
+  pageThrough: 390,
   ease: "power2.inOut",
 } as const;
+
+/** A page opened from the top bar: a sheet that slides up over the stage and back down (ms). */
+export const SHEET = { up: 560, down: 380 } as const;
 
 /**
  * The put-away takes a shorter path than the opening. The hand
@@ -465,6 +789,8 @@ export const PUT_AWAY = {
   shiver: { level: 0.4, in: 0.07, out: 0.4 },
   /** What is left of it takes this long at most when the pack is opened before it ends. */
   hurry: 0.3,
+  /** From the kite's page: its print is on the card this long before the deck sets off. */
+  handOver: 0.05,
 };
 
 export const EASE = {
@@ -475,8 +801,12 @@ export const EASE = {
   hover: (t: number) => 1 - (1 - t) ** 3 * (1 + 1.65 * t),
   /** An immediate lift, then acceleration across the gap and a soft landing. */
   travel: (t: number) => 1 - (1 - t) ** 3 * (1 + 2.4 * t),
-  /** Bring the wide hand up from below once its returning card is almost flat. */
-  rejoin: (t: number) => t ** 4 * (5 - 4 * t),
+  /**
+   * Bring the wide hand up from below once its returning card is almost flat.
+   * A tenth of the way at once: it answers the press with the card. It is
+   * fastest as it passes the card and slows over the last two fifths.
+   */
+  rejoin: (t: number) => 0.1 * (1 - (1 - t) ** 3) + 0.9 * t ** 4 * (15 - 24 * t + 10 * t * t),
   /** Build speed into the edge-on part of the turn and brake as the print comes into view. */
   // A quintic smoothstep with an early push. The extra term vanishes
   // through the second derivative at rest, avoiding a snap in the flex.
@@ -507,6 +837,12 @@ export const HAND = {
   hoverPartRight: 0.3,
   /** The card on its left eases away too (fraction of a card's width), so the hand opens around it. */
   hoverPartLeft: 0.1,
+  /**
+   * The fan has just opened: the first card, that says whose they are, comes
+   * up out of it by itself, as under a pointer but slower, and goes back
+   * (seconds). Any card a pointer reaches takes over from it.
+   */
+  first: { after: 0, rise: 0.5, hold: 1.1, sink: 0.46, ease: "sine.inOut" },
   /** CSS px of drag for one half turn, on either axis (a grabbed card turns freely). */
   flipDragPx: 260,
   /** Seconds the flip keeps turning after release, per unit of velocity. */
@@ -516,18 +852,40 @@ export const HAND = {
   /** ...and with almost nothing left: the snap scales with the angle that remains. */
   flipSnapMin: 0.2,
   /** How far past either end a phone's fan can be pulled, in cards. */
-  overdrag: 0.5,
+  overdrag: 0.2,
+  /** Beyond the next card, how much of the finger's travel the fan still takes. */
+  farther: 0.4,
   /** Milliseconds for a fan caught mid-step to come under the finger. */
   grabEase: 70,
   /** Degrees a card in a phone's fan gives under a finger, at its edge (the open card leans TILT.card). */
   touchLean: 5,
 };
 
-/** Breakpoint below which the hand becomes a centred carousel. */
-export const MOBILE_MAX_WIDTH = 600;
 /**
- * Stages at most this tall (a landscape phone) set the hint and the calendar's
- * range beside the bottom row, not above it. The same 480 px as the
- * `max-height: 480px` rules in globals.css.
+ * What fades in starts here, not at nothing. A tap that ends while something
+ * to press comes up from an opacity of 0 is a hover to Safari on a phone (it
+ * opened a menu, Safari thinks) and the click is dropped, whatever was tapped.
+ * A thousandth shows nowhere and counts as there. globals.css and postcard.css
+ * write the same number.
  */
+export const UNSEEN = 0.001;
+
+/** A landscape phone's height: its rows stand nearer the edge. The same 480 px as in globals.css. */
 export const SHORT_SCREEN_MAX_HEIGHT = 480;
+
+/**
+ * Where an open card has its words beside it, and its hint and link beside the
+ * bottom row: a landscape phone, and the low window of a small or a zoomed-in
+ * laptop, where the card itself is too small to read. Most are taller.
+ * `wordsBeside` (layout.ts) is the same rule, and globals.css repeats it.
+ */
+export const WORDS_BESIDE_QUERY =
+  "(min-width: 548px) and (max-height: 480px), (min-width: 480px) and (max-height: 700px) and (min-aspect-ratio: 3/2)";
+
+/**
+ * And in the smallest windows a zoomed page has. A laptop at 400% still has
+ * them beside the card (`tinyWindow` in layout.ts). A phone at 150% and up has
+ * no place beside it, so they lie over the card's lower half. globals.css
+ * repeats both.
+ */
+export const WORDS_SHOWN_QUERY = `${WORDS_BESIDE_QUERY}, (min-width: 300px) and (max-height: 300px) and (min-aspect-ratio: 6/5), (max-width: 299px) and (max-height: 520px)`;

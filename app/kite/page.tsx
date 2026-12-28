@@ -14,7 +14,7 @@ export const metadata: Metadata = {
     title,
     new URL("/kite", site.url).href,
     description,
-    "/kite/invitation.jpg",
+    "/kite/invitation-2.jpg",
     "A yellow kite flies over the lighthouse. Its line reaches beyond the left edge of the card.",
   ),
 };
@@ -30,7 +30,7 @@ export default function KitePage({
       <link
         rel="preload"
         as="image"
-        href={left ? "/kite/coast.webp" : "/kite/beacon.webp"}
+        href={left ? "/kite/bay-left.webp" : "/kite/bay-right.webp"}
         fetchPriority="high"
       />
       <Sunset left={left} copied={left && searchParams.copied === "1"} />

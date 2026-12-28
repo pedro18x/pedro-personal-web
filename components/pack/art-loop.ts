@@ -117,6 +117,8 @@ export class ArtLoop {
       video.currentTime = (clock.time + (clock.running ? LEAD : 0)) % ART_SECONDS;
     };
     let asked = performance.now();
+    // One that failed to load stays failed until it is told to load again.
+    if (video.error || video.networkState === HTMLMediaElement.NETWORK_NO_SOURCE) video.load();
     video.playbackRate = 1;
     if (Math.abs(lag(video.currentTime)) > IN_STEP) seek();
     void video.play().catch(() => {});

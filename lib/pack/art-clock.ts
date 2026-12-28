@@ -16,6 +16,8 @@ export interface ArtClock {
   /** Starts it, from the frame that is now on screen. No effect while it runs. */
   run: (at: number) => void;
   hold: () => void;
+  /** Back to the loop's first frame, held there. */
+  rewind: () => void;
   /** Seconds from a place in the loop to where the clock is, the short way round. */
   ahead: (at: number) => number;
 }
@@ -37,6 +39,10 @@ export function createArtClock(now: () => number = () => performance.now()): Art
     },
     hold() {
       held = clock.time;
+      since = null;
+    },
+    rewind() {
+      held = 0;
       since = null;
     },
     ahead(at) {
