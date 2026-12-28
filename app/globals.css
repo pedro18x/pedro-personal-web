@@ -2961,7 +2961,7 @@ form[data-busy] .letter-pad {
 .letter-row {
   position: relative;
   display: grid;
-  grid-template-columns: 7.5rem minmax(0, 1fr);
+  grid-template-columns: 4.75rem minmax(0, 1fr);
   gap: 0;
   border-bottom: 1px solid #dfe3dd;
 }
