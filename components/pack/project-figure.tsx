@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useRef, type CSSProperties } from "react";
 import type { ProjectItem } from "@/lib/content";
 import { useLean } from "@/lib/pack/lean";
 import { useScrub } from "@/lib/pack/scrub";
@@ -10,109 +10,39 @@ import { PackAtRest } from "./pack-at-rest";
  * and backwards too. Pointed at or pressed, each answers (lib/pack/lean.ts).
  */
 export function ProjectFigure({ kind }: { kind: ProjectItem["art"] }) {
-  if (kind === "city") return <CityDive />;
+  if (kind === "city") return <CityMap />;
   if (kind === "ruling") return <Ruling />;
   return <OwnPack />;
 }
 
-/* ---------- earthToPixels: from the whole city down to its pixels ---------- */
+/* ---------- earthToPixels: along the beach ---------- */
 
 /**
- * The project's own map, cut into six nested pictures. Each covers what the
- * one before shows after coming DIVE_STEP times closer, all around one point
- * that stays put (.figure-dive's transform-origin), so the seams never show.
+ * The project's own map behind a window, always at the one size its pixels are
+ * drawn for: it slides from the towers to the round hotel and the sea.
  */
-const DIVE = 29.515;
-const DIVE_LEGS = 5;
-const DIVE_STEP = DIVE ** (1 / DIVE_LEGS);
-
-function CityDive() {
+function CityMap() {
   const box = useRef<HTMLElement>(null);
-  const layers = useRef<(HTMLImageElement | null)[]>([]);
-  const loaded = useRef<boolean[]>([]);
-  // Nothing shows before the whole city does. The rest follows it, so a page
-  // that opens on this picture's line has its own first.
-  const [open, setOpen] = useState(false);
   useLean(box);
-
-  const nudge = useScrub(box, {
-    still: 0.56,
-    // Never closer than the sharpest picture that has arrived.
-    limit: () => {
-      const missing = Array.from({ length: DIVE_LEGS + 1 }, (_, k) => k).find(
-        (k) => !loaded.current[k],
-      );
-      return missing === undefined ? 2 : missing / DIVE_LEGS;
-    },
-    draw: (at) => {
-      const leg = at * DIVE_LEGS;
-      layers.current.forEach((img, k) => {
-        if (!img) return;
-        const past = leg - k;
-        // The next picture fades in over the first bit of its leg, then hides this one.
-        const over = past < 1.3 || k === DIVE_LEGS || !loaded.current[k + 1];
-        const shown = k === 0 ? over : past > 0 && over;
-        img.style.visibility = shown ? "visible" : "hidden";
-        if (!shown) return;
-        img.style.transform = `scale(${DIVE_STEP ** past})`;
-        img.style.opacity = k === 0 ? "1" : String(Math.min(1, past / 0.28));
-      });
-    },
-  });
-
-  useEffect(() => {
-    let gone = false;
-    layers.current.forEach((img, k) => {
-      if (!img) return;
-      const ready = () =>
-        img
-          .decode()
-          .then(() => {
-            if (gone) return;
-            loaded.current[k] = true;
-            setOpen(true);
-            nudge();
-          })
-          // A browser that cannot read the picture stays at the last one it could.
-          .catch(() => {});
-      if (img.complete && img.naturalWidth) ready();
-      else img.addEventListener("load", ready, { once: true });
-    });
-    return () => {
-      gone = true;
-    };
-  }, [nudge, open]);
-
+  useScrub(box);
   return (
     <figure
       ref={box}
-      className="project-figure"
+      className="project-figure figure-map"
       role="img"
-      aria-label="João Pessoa in pixel art, from the whole city down to the round hotel on the beach"
+      aria-label="João Pessoa in pixel art: towers, red roofs and the round hotel on the beach"
     >
-      <span className="figure-dive" data-open={open || undefined}>
-        {Array.from({ length: open ? DIVE_LEGS + 1 : 1 }, (_, k) => (
-          <picture key={k}>
-            <source media="(max-width: 639px)" srcSet={`/projects/city-tall-${k}.avif`} />
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              ref={(el) => {
-                layers.current[k] = el;
-              }}
-              src={`/projects/city-wide-${k}.avif`}
-              // The last one is the map at its own full size, and no larger.
-              srcSet={`/projects/city-wide-${k}.avif 1600w, /projects/city-wide-${k}@2x.avif ${k === DIVE_LEGS ? 1700 : 2560}w`}
-              sizes="min(100vw - 48px, 64rem)"
-              alt=""
-              width={1600}
-              height={900}
-              loading="lazy"
-              fetchPriority={k === 0 ? "high" : "low"}
-              decoding="async"
-            />
-          </picture>
-        ))}
-      </span>
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img
+        src="/projects/city.avif"
+        srcSet="/projects/city.avif 1600w, /projects/city@2x.avif 2560w"
+        sizes="(max-width: 639px) calc(200vw - 80px), 900px"
+        alt=""
+        width={1600}
+        height={900}
+        loading="lazy"
+        decoding="async"
+      />
     </figure>
   );
 }
@@ -148,10 +78,7 @@ function Ruling() {
   const box = useRef<HTMLElement>(null);
   const list = useRef<HTMLOListElement>(null);
   useLean(box);
-  useScrub(box, {
-    still: 1,
-    draw: (at) => box.current?.style.setProperty("--p", at.toFixed(4)),
-  });
+  useScrub(box);
 
   // Pointing at a sentence singles out its pair. The project's link lies over
   // the picture, so the row comes from the pointer's height.
@@ -235,10 +162,7 @@ function Ruling() {
 function OwnPack() {
   const box = useRef<HTMLElement>(null);
   useLean(box);
-  useScrub(box, {
-    still: 1,
-    draw: (at) => box.current?.style.setProperty("--p", at.toFixed(4)),
-  });
+  useScrub(box);
   return (
     <figure
       ref={box}
@@ -254,7 +178,7 @@ function OwnPack() {
           style={{ "--n": n - 3, "--late": Math.abs(n - 3) } as CSSProperties}
           src={`/projects/card-${n}.webp`}
           srcSet={`/projects/card-${n}.webp 400w, /projects/card-${n}@2x.webp 504w`}
-          sizes="(max-width: 639px) 33vw, min(19vw, 195px)"
+          sizes="(max-width: 639px) 24vw, 101px"
           alt=""
           width={400}
           height={559}

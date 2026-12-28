@@ -2570,26 +2570,21 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   }
 }
 
-/* The projects on the Work page: a large print each, moved by the page's own
-   scroll (components/pack/project-figure.tsx). --p runs from 0 to 1. Pointed
-   at, --on runs from 0 to 1, and --mx and --my from -1 to 1 across the print.
-   The print is wider than the words. In a short window it is no taller than
-   leaves the name and the sentence over it in sight. */
+/* The projects on the Work page: a print each, moved by the page's own scroll
+   (components/pack/project-figure.tsx). --p runs from 0 to 1. Pointed at, --on
+   runs from 0 to 1, and --mx and --my from -1 to 1 across the print. It stands
+   under its words, as wide as they may be (ENTRY_GRID, unfolded-page.tsx). */
 .project-entry {
-  --print: min(
-    100vw - 2 * max(24px, var(--inset-x)),
-    64rem,
-    max(45rem, (100vh - 15.5rem) * 16 / 9)
-  );
+  --words: 12rem;
   position: relative;
   isolation: isolate;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: 24px;
+  gap: 18px;
 }
 /* Its name stands over its picture: clear of the last project's. */
 .project-entry + .project-entry {
-  margin-top: 44px;
+  margin-top: 20px;
 }
 /* The name and its arrow are one box, so the ring round them is one too. */
 /* Its line is the words' own: a name on two rows has a line under each. */
@@ -2606,10 +2601,7 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   content: "";
   position: absolute;
   grid-row: 2 / 3;
-  inset-block: 0;
-  left: 50%;
-  width: var(--print);
-  translate: -50%;
+  inset: 0 0 0 var(--words);
 }
 .project-link > [aria-hidden] {
   display: inline-block;
@@ -2626,12 +2618,10 @@ html:not([data-muted]) .pack-sound .pack-sound-off {
   --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1.6 -.72'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23g)'/%3E%3C/svg%3E");
   position: relative;
   z-index: -1;
-  width: var(--print);
-  /* In the middle by its margins: shifted there, its layers met on half pixels. */
-  margin-inline: calc((100% - var(--print)) / 2);
+  margin-left: var(--words);
   aspect-ratio: 16 / 9;
   overflow: clip;
-  border-radius: 14px;
+  border-radius: 10px;
   outline: 1px solid #18211714;
   outline-offset: -1px;
   container-type: inline-size;
@@ -2648,11 +2638,10 @@ html[data-arriving] .project-figure img {
    stands beside its words there, whole. */
 @media (max-height: 480px) and (min-width: 640px) {
   .project-entry {
-    --print: min(
-      (100svh - 88px) * 16 / 9,
-      0.58 * min(45rem, 100vw - 2 * max(24px, var(--inset-x)))
-    );
-    grid-template-columns: minmax(0, 1fr) var(--print);
+    --words: 0px;
+    grid-template-columns:
+      minmax(0, 1fr)
+      min((100svh - 88px) * 16 / 9, 0.58 * min(45rem, 100vw - 2 * max(24px, var(--inset-x))));
     align-items: center;
     column-gap: 32px;
   }
@@ -2667,12 +2656,6 @@ html[data-arriving] .project-figure img {
   }
   .project-link::after {
     grid-area: 1 / 2;
-    left: 0;
-    width: 100%;
-    translate: none;
-  }
-  .project-figure {
-    margin-inline: 0;
   }
 }
 /* No scrolling to follow: the picture stands finished. */
@@ -2682,32 +2665,24 @@ html[data-arriving] .project-figure img {
   }
 }
 
-.figure-dive,
-.figure-dive img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
+/* The map slides behind its window and never changes size, so its pixels stay
+   as they were drawn. Pointed at, it gives a little toward the pointer. */
+.figure-map {
+  --x: calc(-9% - var(--p) * 24%);
+  --y: calc(-34% + var(--p) * 14%);
   background: #3f6b2c;
 }
-/* Only until the map is there: a layer Safari has yet to draw shows paper. */
-.figure-dive[data-open] {
-  background: none;
-}
-/* Leaning over the map: a little closer, and further toward the pointer. */
-.figure-dive {
-  transform: scale(calc(1 + var(--on) * 0.055))
-    translate(calc(var(--mx) * var(--on) * -2.4%), calc(var(--my) * var(--on) * -2.4%));
-}
-.figure-dive img {
-  background: none;
-  object-fit: cover;
-  /* The one point the whole dive turns around, on the wide cut of the map. */
-  transform-origin: 89.838% 51.167%;
-  will-change: transform, opacity;
-}
-.figure-dive picture:not(:first-child) img {
-  visibility: hidden;
+.figure-map img {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 170%;
+  height: auto;
+  transform: translate(
+    calc(var(--x) - var(--mx) * var(--on) * 1.4%),
+    calc(var(--y) - var(--my) * var(--on) * 1.4%)
+  );
+  will-change: transform;
 }
 
 .figure-ruling {
@@ -2719,14 +2694,14 @@ html[data-arriving] .project-figure img {
 .ruling-sheet {
   /* A row, and the marker's line. Each an even number of whole pixels, so the
      line from the words and the tie it runs into round to the same place. */
-  --row: 5.3cqw;
+  --row: 5.6cqw;
   --marker: max(2px, 0.42cqw);
   grid-area: 1 / 1;
   position: relative;
   display: grid;
   grid-template-columns: max-content minmax(0, 1fr);
-  width: 62cqw;
-  padding: 3.4cqw 3cqw 3.4cqw 5cqw;
+  width: 74cqw;
+  padding: 2.8cqw 3cqw 2.8cqw 5cqw;
   background: #fffdf6;
   border-radius: 3px;
   box-shadow:
@@ -2744,12 +2719,12 @@ html[data-arriving] .project-figure img {
 }
 @supports (width: round(1px, 1px)) {
   .ruling-sheet {
-    --row: round(5.3cqw, 2px);
+    --row: round(5.6cqw, 2px);
     --marker: max(2px, round(0.42cqw, 2px));
   }
 }
 .ruling-sheet[data-under] {
-  height: 46cqw;
+  height: 45cqw;
   background: #dcd8ea;
   transform: translate(
       calc(1.6cqw + var(--on) * 0.6cqw),
@@ -2759,7 +2734,7 @@ html[data-arriving] .project-figure img {
 }
 .ruling-sheet ol {
   font:
-    400 2.35cqw / 1 Charter,
+    400 2.85cqw / 1 Charter,
     "Iowan Old Style",
     "Source Serif 4",
     Georgia,
@@ -2873,48 +2848,52 @@ html[data-arriving] .project-figure img {
 }
 @media (max-width: 639px) {
   .project-entry {
-    --print: 100%;
+    --words: 0px;
     gap: 16px;
   }
   .project-entry + .project-entry {
     margin-top: 28px;
   }
   .project-figure {
-    aspect-ratio: 4 / 5;
-    border-radius: 10px;
+    aspect-ratio: 5 / 4;
   }
-  .figure-dive img {
-    transform-origin: 83.339% 51.331%;
+  .figure-map {
+    --x: calc(-20% - var(--p) * 22%);
+    --y: calc(-24% + var(--p) * 10%);
+  }
+  .figure-map img {
+    width: 200%;
   }
   .ruling-sheet {
-    --row: 12cqw;
+    --row: 8.6cqw;
     width: 89cqw;
-    padding: 7cqw 3cqw 7cqw 6cqw;
+    padding: 4cqw 3cqw 4cqw 6cqw;
     /* The pile leans to the right: as far from either side with this. */
     margin-right: 3cqw;
   }
   .ruling-sheet[data-under] {
-    height: 98cqw;
+    height: 68cqw;
   }
   .ruling-sheet ol {
-    font-size: 4.05cqw;
+    font-size: 3.95cqw;
   }
   @supports (width: round(1px, 1px)) {
     .ruling-sheet {
-      --row: round(12cqw, 2px);
+      --row: round(8.6cqw, 2px);
     }
   }
   .figure-pouch {
-    width: 96cqw;
-    left: 2cqw;
-    top: 33cqw;
+    width: 72cqw;
+    left: 14cqw;
+    top: 21cqw;
   }
   .figure-card {
-    width: 30cqw;
-    left: 35cqw;
-    top: 44cqw;
-    transform: rotate(calc(var(--n) * var(--up) * 12deg))
-      translateY(calc(var(--up) * -23cqw - var(--near) * 4cqw));
+    width: 24cqw;
+    left: 38cqw;
+    top: 30cqw;
+    transform: translateX(calc(var(--n) * var(--up) * 9.6cqw))
+      rotate(calc(var(--n) * var(--up) * 9deg))
+      translateY(calc(var(--up) * -15cqw - var(--near) * 3.4cqw));
   }
 }
 /* A link inside a line of text, 44px tall to the finger; most of the room is
@@ -3902,8 +3881,8 @@ form[data-busy] .letter-pad {
   .collection-entry {
     break-inside: avoid;
   }
-  /* Whole, wherever the page is scrolled to: the map down where its houses are
-     drawn, the ruling marked, the pack open. Two of them go on a sheet. */
+  /* Whole, wherever the page is scrolled to: the map at the hotel, the ruling
+     marked, the pack open. */
   .project-figure {
     --p: 1 !important;
     --on: 0 !important;
@@ -3917,13 +3896,5 @@ form[data-busy] .letter-pad {
   }
   html[data-arriving] .project-figure img {
     display: inline;
-  }
-  .figure-dive picture img {
-    transform: none !important;
-    visibility: hidden !important;
-  }
-  .figure-dive picture:is(:first-child, :nth-child(4)) img {
-    opacity: 1 !important;
-    visibility: visible !important;
   }
 }

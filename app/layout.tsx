@@ -155,7 +155,7 @@ const SOUND_OFF = `try{
 }catch(e){}`;
 
 /**
- * The first screen comes first. The projects' pictures (600 KB of them on a
+ * The first screen comes first. The projects' pictures (half a megabyte on a
  * phone) are lazy, but a phone's browser counts them as near and fetches them
  * beside the header's. data-arriving keeps them out until the page has loaded
  * or the reader sets off (see .project-figure in globals.css).
