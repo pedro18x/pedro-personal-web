@@ -46,7 +46,7 @@ import {
   moveGesture,
   type Gesture,
 } from "@/lib/pack/gesture";
-import { drawAsStill, entranceZoom } from "@/lib/pack/entrance";
+import { drawAsStill, entranceRise, entranceZoom } from "@/lib/pack/entrance";
 import { buildStudioEnvironment } from "@/lib/pack/environment";
 import { afterOpenReverse, afterReverses } from "@/lib/pack/first-images";
 import { floatedFor } from "@/lib/pack/preroll";
@@ -569,6 +569,12 @@ function FrameDriver({
       (camera as THREE.PerspectiveCamera).zoom = zoom;
       camera.updateProjectionMatrix();
     }
+    // And how far below its place the still had the pack.
+    const rise = entranceRise(rig);
+    const lens = camera as THREE.PerspectiveCamera;
+    if (rise > 0)
+      lens.setViewOffset(size.width, size.height, 0, -rise * size.height, size.width, size.height);
+    else if (lens.view?.enabled) lens.clearViewOffset();
     // The grazing light goes where the rig placed it and fades with its gain.
     const graze = rig.objects.grazeLight;
     if (graze) {

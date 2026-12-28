@@ -198,11 +198,11 @@ export function finishEntrance(rig: Rig, vp: Viewport): void {
 let still: Animation | null = null;
 
 /**
- * Where the still's move has got to, on the document's animation clock (the
- * one CSS samples each frame with), or null when the shot does not carry it:
+ * Seconds into the still's move, on the document's animation clock (the one
+ * CSS samples each frame with), or null when the shot does not carry it:
  * reduced motion hides the still, and pages that skip the shot never use it.
  */
-function preroll(rig: Rig, vp: Viewport): ReturnType<typeof prerollAt> | null {
+function stillClock(rig: Rig): number | null {
   if (!rig.preroll || typeof document === "undefined") return null;
   still ??=
     document
@@ -212,18 +212,33 @@ function preroll(rig: Rig, vp: Viewport): ReturnType<typeof prerollAt> | null {
   const now = document.timeline.currentTime;
   const start = still?.startTime;
   if (now === null || start === null || start === undefined) return null;
-  return prerollAt((Number(now) - Number(start)) / 1000, isMobile(vp));
+  return (Number(now) - Number(start)) / 1000;
+}
+
+/** Where that move has got to. */
+function preroll(rig: Rig, vp: Viewport): ReturnType<typeof prerollAt> | null {
+  const t = stillClock(rig);
+  return t === null ? null : prerollAt(t, isMobile(vp));
 }
 
 /**
  * The camera's lens zoom while the shot carries the still's move: the
  * still's own curve at this frame's time, so the cut changes no pixel, then
- * handed back to 1 as the reveal runs. The reveal starts from rest, so the
- * hand-back adds no speed at the cut; its smoothstep lands it with none.
+ * handed back to 1 in step with the reveal, as the dolly is (in log space, so
+ * the two are one growth): on a curve of its own it held the pack back half
+ * way and let it swell again at the end.
  */
 export function entranceZoom(rig: Rig, vp: Viewport): number {
   const zoom = preroll(rig, vp)?.zoom ?? 1;
-  return 1 + (zoom - 1) * (1 - smooth(rig.entrance.u));
+  return zoom ** (1 - clamp01(rig.entrance.u));
+}
+
+/** How far below its place the still has the pack by now (share of the window's height), handed back as the zoom is. */
+export function entranceRise(rig: Rig): number {
+  const { from, duration } = ENTRANCE.appear.rise;
+  const t = stillClock(rig);
+  if (t === null || t >= duration) return 0;
+  return from * (1 - riseEase(t / duration)) * (1 - clamp01(rig.entrance.u));
 }
 
 const bend = new THREE.Matrix4();
@@ -290,11 +305,7 @@ export function cubicBezier(x1: number, y1: number, x2: number, y2: number): (x:
   };
 }
 
-/**
- * Start the turn gently under the still's own, then glide
- * to rest as the pack becomes interactive.
- */
-const revealEase = cubicBezier(0.24, 0, 0.28, 1);
+const riseEase = cubicBezier(...ENTRANCE.appear.rise.ease);
 
 export interface EntranceHooks {
   onUpdate: () => void;
@@ -340,7 +351,11 @@ export function buildEntrance(
   // Beat 2: the light crosses the crimp as the view changes.
   timeline.to(e, { g: 1, duration: ENTRANCE.lightDuration, ease: "sine.inOut" }, "light");
   // Beat 3: the reveal, one continuous pull-back.
-  timeline.to(e, { u: 1, duration: ENTRANCE.revealDuration, ease: revealEase }, "reveal");
+  timeline.to(
+    e,
+    { u: 1, duration: ENTRANCE.revealDuration, ease: cubicBezier(...ENTRANCE.revealEase) },
+    "reveal",
+  );
   // Beat 4: weight, under the turn's glide, so the pack drops onto the wall
   // while the camera is still closing in and lands in one move. The resting
   // sway fades in under it (its own beat), so the pack never comes to a dead

@@ -125,23 +125,32 @@ export const ENTRANCE = {
    * as the still's last trace goes (80 ms, .pack-poster[data-cut]): any sooner
    * and the pack is seen twice, a little apart. Until then both keep the
    * still's own move.
+   *
+   * One move from the first paint to rest: it is quickest as the pack comes
+   * in and only slows from there. The turn used to crawl at a sixth of its top
+   * speed until the scene came, then go round in a quarter of a second and
+   * crawl again (Pedro, 2026-12-28: "the entrance animation is kinda rough").
+   * So the still's own turn starts quick (`preroll.pace`) and the reveal is
+   * long and sets off at about the speed the still has by then (`revealEase`,
+   * a cubic-bezier). Change one and look at the speeds of both together.
    */
   beats: {
     material: 0.08,
     light: 0.08,
     reveal: 0.08,
-    sway: 0.58,
-    weight: 0.29,
-    invite: 0.69,
-    ready: 1.02,
+    sway: 0.9,
+    weight: 0.42,
+    invite: 0.74,
+    ready: 1.68,
   },
   /** How long the pull-back (reveal) and the settle (weight) take, from their beats. */
-  revealDuration: 0.92,
-  weightDuration: 0.61,
+  revealDuration: 1.58,
+  revealEase: [0.41, 0.33, 0.57, 1] as const,
+  weightDuration: 1.1,
   /** The highlight travels with the turn. */
-  lightDuration: 0.92,
+  lightDuration: 1.5,
   /** The drift of the first beat: a slow move that eases in at the cut, under the still's own. */
-  driftDuration: 0.55,
+  driftDuration: 0.8,
   /**
    * A camera arc during the pull-back. Both ends meet their authored framing
    * exactly. Negative yaw swings toward the front, with the turn.
@@ -216,14 +225,15 @@ export const ENTRANCE = {
    * away. So from its first paint the still comes round toward the visitor
    * (`turn`, degrees) and closer (`zoom`): lib/pack/preroll.ts. The scene
    * takes both over on the same pixels at the cut, wherever they have got to.
-   * Fastest on the first frame and gentler from there (`pace`, seconds: two
-   * thirds of it are gone after one, 95 % after three), at rest by `duration`.
+   * Fastest on the first frame and gentler from there: most of it (`share`) is
+   * gone at the `quick` pace, the rest at the `slow` one (seconds), so a phone
+   * that waits longer still sees it move. At rest by `duration`.
    * `knots`: the seconds the CSS has keyframes at.
    */
   preroll: {
     duration: 8,
-    pace: 1.5,
-    knots: [0, 0.25, 0.5, 0.75, 1, 1.4, 1.8, 2.3, 3, 4, 5.5, 8],
+    pace: { quick: 0.36, slow: 3.4, share: 0.89 },
+    knots: [0, 0.08, 0.16, 0.25, 0.35, 0.46, 0.6, 0.8, 1.05, 1.4, 1.9, 2.6, 3.6, 5.2, 8],
     /** Still no scene when it has come to rest: the way round to the settled pack (seconds, slowLoad). */
     settle: 1,
     desktop: { turn: 24, zoom: { from: 1, to: 1.08 } },
@@ -231,11 +241,19 @@ export const ENTRANCE = {
     mobile: { turn: 19, zoom: { from: 1.15, to: 1.4 } },
   },
   /**
-   * Show the ink as soon as it decodes. The focus pull supplies the arrival
-   * without fading the paper up from an empty frame. The lens and the
-   * live camera share a clock. Wait for focus to finish before cutting.
+   * The pack comes in as soon as its picture has decoded: it fades in (`fade`,
+   * the share of `duration` it takes) while it comes into focus, and rises to
+   * its place from a little below (`from`, share of the window's height). The
+   * lens, the rise and the live camera share a clock. The cut waits for the
+   * focus; the rise goes on through it.
    */
-  appear: { duration: 0.32, blur: 8, ease: [0.4, 0, 0.2, 1] as const },
+  appear: {
+    duration: 0.34,
+    blur: 8,
+    ease: [0.4, 0, 0.2, 1] as const,
+    fade: 0.6,
+    rise: { from: 0.055, duration: 1.15, ease: [0.16, 1, 0.3, 1] as const },
+  },
 };
 
 /** Breakpoint below which the hand becomes a centred carousel. */

@@ -36,7 +36,10 @@ const WINDOW_CM = 2 * CAMERA.distance * Math.tan(rad(CAMERA.fov / 2));
 
 /** How far the move has got (0 to 1), `t` seconds in. Straight between the CSS's keyframes, as CSS plays it. */
 function gone(t: number): number {
-  const at = (s: number) => (1 - Math.exp(-s / P.pace)) / (1 - Math.exp(-P.duration / P.pace));
+  const { quick, slow, share } = P.pace;
+  const run = (s: number) =>
+    share * (1 - Math.exp(-s / quick)) + (1 - share) * (1 - Math.exp(-s / slow));
+  const at = (s: number) => run(s) / run(P.duration);
   const { knots } = P;
   const i = knots.findIndex((k) => k > t);
   if (i < 0) return 1;
@@ -285,7 +288,12 @@ export const PREROLL_CSS = (() => {
     `transform-origin:${svh(-SHADE.left)} ${svh(SHADE.top)};` +
     `background:url(${SHADE.src}) 0 0/100% 100%;animation:pack-preroll-shade ${P.duration}s linear both}` +
     `@keyframes pack-focus{from{filter:blur(${a.blur}px)}to{filter:blur(0)}}` +
-    `.pack-poster-motion{animation:pack-focus ${a.duration}s cubic-bezier(${a.ease.join(",")}) both}` +
+    // (Not from nothing at all: a browser takes the first thing it paints for the page's picture.)
+    `@keyframes pack-fade{from{opacity:.01}to{opacity:1}}` +
+    `@keyframes pack-rise{from{translate:0 ${a.rise.from * 100}svh}to{translate:0 0}}` +
+    `.pack-poster-motion{animation:pack-focus ${a.duration}s cubic-bezier(${a.ease.join(",")}) both,` +
+    `pack-fade ${+(a.duration * a.fade).toFixed(3)}s linear both,` +
+    `pack-rise ${a.rise.duration}s cubic-bezier(${a.rise.ease.join(",")}) both}` +
     `html:not([data-pack-still]) .pack-poster-motion,html:not([data-pack-still]) .pack-poster-motion :is(img,span){animation-play-state:paused}`
   );
 })();
