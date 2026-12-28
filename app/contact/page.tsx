@@ -15,6 +15,7 @@ const description = `Write to me. I read everything and reply from ${site.email}
 export const metadata: Metadata = {
   title: "Contact",
   description,
+  alternates: { canonical: "/contact" },
   ...shareMetadata(
     `Contact | ${site.name}`,
     "/contact",

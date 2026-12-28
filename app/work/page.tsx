@@ -17,6 +17,7 @@ const description = workCard?.pageIntro?.join(" ") ?? site.description;
 export const metadata: Metadata = {
   title: "Work",
   description,
+  alternates: { canonical: "/work" },
   ...shareMetadata(
     `Work | ${site.name}`,
     "/work",
