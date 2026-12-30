@@ -710,7 +710,7 @@ export const PAGE_TRIP = {
     part: 0.3,
     /** Under its neighbour it slides `by` card widths clear of it first; a key's trip waits `key` for that. */
     clear: { by: 0.19, over: 0.24, key: 0.07 },
-    back: 0.5,
+    back: 0.6,
     /** Home, it hands over to its card before the ones that lie over it are there. */
     land: 0.07,
     /**
@@ -728,7 +728,7 @@ export const PAGE_TRIP = {
       turn: 0.52,
       straight: 0.4,
     },
-    rise: { at: 0.08, over: 0.5, part: 0.3, close: 0.36, each: 0.03, shut: 0.03 },
+    rise: { at: 0.07, over: 0.66, part: 0.3, close: 0.42, each: 0.035, shut: 0.03 },
   },
   /**
    * The title, where a card and its page have the same one: the card's own

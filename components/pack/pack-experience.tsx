@@ -91,7 +91,14 @@ import { DetailButton } from "./detail-button";
 import { settleLines, tied, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
 import { holdPicture } from "./page-stain";
-import { addressedCard, oneStage, stageEntry, useStageHistory, type Step } from "./stage-history";
+import {
+  addressedCard,
+  loadEntry,
+  oneStage,
+  stageEntry,
+  useStageHistory,
+  type Step,
+} from "./stage-history";
 import { SceneBoundary } from "./scene-boundary";
 import { readKiteLink, type KiteRow } from "./kite-link";
 import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
@@ -977,6 +984,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // Hold the leaving page where the visitor left it while it goes. Only
       // what was in the window is the sheet.
       page?.closest(".pack-page")?.setAttribute("data-off", "");
+      if (comesUp.current && !lastSheet.current)
+        page?.closest(".pack-page")?.setAttribute("data-falls", "");
       page?.style.setProperty("--read", `${-y}px`);
       // Its bar rode up with the scroll: the stage's, in its place now, comes
       // back down from there.
@@ -997,6 +1006,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       });
     } else if (screen.phase === "unfolded") {
       page?.closest(".pack-page")?.removeAttribute("data-off");
+      page?.closest(".pack-page")?.removeAttribute("data-falls");
       page?.parentElement?.style.removeProperty("--under-bar");
     }
     wasUnfolded.current = screen.phase === "unfolded";
@@ -1055,7 +1065,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     setPresence((p) => (p === "gone" ? p : "leaving"));
     const id = setTimeout(
       () => setPresence("gone"),
-      lastSheet.current && !reducedMotion ? SHEET.down : 220,
+      reducedMotion ? 220 : lastSheet.current ? SHEET.down : comesUp.current ? 280 : 220,
     );
     return () => clearTimeout(id);
   }, [screen, reducedMotion, rig]);
@@ -1320,9 +1330,10 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       if (screen.phase === "unfolded" && !isDetailRoute(window.location.pathname) && undrawn()) {
         // Its card comes to the front of the hand, as when the stage was here (REFOLD).
         if (!swiped() && screen.over?.phase === "hand") writeFront(screen.index);
-        document.documentElement.dataset.leaving = "1";
-        window.location.reload();
-        return;
+        // A swipe has shown its move already.
+        if (swiped()) return window.location.reload();
+        document.documentElement.dataset.leaving = screen.route;
+        return loadEntry();
       }
       if (steps.current.wasOurs?.()) {
         // A drawing opened again by a refresh went after its list did: the
