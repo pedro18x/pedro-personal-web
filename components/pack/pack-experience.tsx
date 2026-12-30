@@ -985,9 +985,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       toTop();
       // Hold the leaving page where the visitor left it while it goes. Only
       // what was in the window is the sheet.
-      page?.closest(".pack-page")?.setAttribute("data-off", "");
-      if (comesUp.current && !lastSheet.current)
-        page?.closest(".pack-page")?.setAttribute("data-falls", comesUp.current);
+      const root = document.documentElement;
+      const wide = root.clientWidth;
+      const off = page?.closest<HTMLElement>(".pack-page");
+      off?.setAttribute("data-off", "");
+      // It keeps the room of the scrollbar that went with it: nothing in it moves over.
+      off?.style.setProperty("--gutter", `${Math.max(0, root.clientWidth - wide)}px`);
+      if (comesUp.current && !lastSheet.current) off?.setAttribute("data-falls", comesUp.current);
       page?.style.setProperty("--read", `${-y}px`);
       // Its bar rode up with the scroll: the stage's, in its place now, comes
       // back down from there.
@@ -2765,7 +2769,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
           there under the still too, so the hand-over changes nothing behind
           the pack. */}
       <div
-        className="pack-backdrop pointer-events-none fixed inset-0"
+        className="pack-backdrop pointer-events-none fixed inset-y-0 left-0 w-screen"
         aria-hidden="true"
         style={{
           opacity:
@@ -2775,7 +2779,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       {/* Under a held card the stage dims a little, so the card's paper is the
           brightest thing on it and its outline holds all the way round. */}
       <div
-        className="pack-dim pointer-events-none fixed inset-0"
+        className="pack-dim pointer-events-none fixed inset-y-0 left-0 w-screen"
         aria-hidden="true"
         data-shown={state.phase === "inspecting" && !listOpen ? "" : undefined}
       />
@@ -2854,9 +2858,12 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         </div>
       )}
       {(showPoster || (dealt && !posterGone)) && <DealtCards shown={showPoster} />}
+      {/* As wide as the window, scrollbar and all: a page or the list brings one
+          where they take room, and it going with the press that leads back here
+          was a resize, which puts every card in its place at once. */}
       {showScene && (
         <div
-          className="pack-canvas fixed inset-x-0 top-0 h-[100svh] transition-opacity duration-300 [transition-timing-function:var(--ease-strong)]"
+          className="pack-canvas fixed left-0 top-0 h-[100svh] w-screen transition-opacity duration-300 [transition-timing-function:var(--ease-strong)]"
           style={{
             opacity: sceneHidden ? 0 : 1,
             // Moving cards pass over the hint, and over the emerging copy or the

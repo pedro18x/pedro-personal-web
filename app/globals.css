@@ -1558,6 +1558,7 @@ html:not([data-pack-still]) .pack-poster-shade {
 .pack-page[data-off] {
   position: fixed;
   inset: 0 0 auto;
+  width: calc(100% - var(--gutter, 0px));
   height: 100lvh;
   overflow: clip;
 }
@@ -1862,6 +1863,12 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
    up to the active edges of the pack. */
 .pack-status {
   padding: var(--bar-top) var(--bar-side) 0;
+}
+/* Its words keep to the window's edge: a page's scrollbar, where it takes room,
+   moved them over as it came and went. */
+.pack-status,
+.pack-page-bar.page-bar {
+  padding-right: max(8px, var(--bar-side) - (100vw - 100%));
 }
 /* The links and speaker stay in their original positions, on a strip of the
    list's paper while its rows pass under them. */
