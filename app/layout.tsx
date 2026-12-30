@@ -103,12 +103,20 @@ const NO_SCRIPT_CSS = `${PLAIN_LIST_CSS}.pack-status,.pack-page button,.pack-pag
  * Inside one page Safari does tell. data-swiped is set here, ahead of the
  * router's own listener, for PackExperience to answer (see onPop there).
  *
+ * A page that loads the entry under it (loadEntry) has that one's address by
+ * then: it names itself in data-leaving, and leaves the entry's marks here.
+ *
  * The last line reads a style on purpose. Chrome asks a page that is still
  * arriving whether it wants these transitions before it has applied the page's
  * styles, finds no answer, and drops the move: more than half of them.
  */
 const PAGE_TURN = `(function(){
   var sheet=/^\\/(work|contact)\\/?$/,root=document.documentElement,key="page-turn";
+  try{
+    var kept=JSON.parse(sessionStorage.getItem("page-state"));
+    sessionStorage.removeItem("page-state");
+    if(kept&&kept[0]===location.href&&!history.state)history.replaceState(kept[1],"");
+  }catch(e){}
   addEventListener("click",function(e){
     var a=!e.defaultPrevented&&!e.metaKey&&!e.ctrlKey&&!e.shiftKey&&e.target.closest&&e.target.closest("a[href]");
     if(a&&!a.target&&a.origin===location.origin&&a.href.split("#")[0]!==location.href.split("#")[0])root.dataset.leaving="1";
@@ -117,7 +125,8 @@ const PAGE_TURN = `(function(){
   addEventListener("popstate",function(e){if(e.hasUAVisualTransition)root.dataset.swiped="1";else delete root.dataset.swiped});
   addEventListener("pageswap",function(e){
     if(window.GestureEvent&&!root.dataset.leaving&&e.viewTransition){e.viewTransition.skipTransition();return}
-    try{sessionStorage.setItem(key,location.pathname)}catch(e){}
+    var at=root.dataset.leaving;
+    try{sessionStorage.setItem(key,sheet.test(at)?at:location.pathname)}catch(e){}
   });
   addEventListener("unhandledrejection",function(e){
     if(/view transition/i.test(e.reason&&e.reason.message)){e.preventDefault();e.stopImmediatePropagation()}

@@ -52,9 +52,9 @@ import {
   sealRelease,
 } from "@/lib/pack/opening";
 import { DEALT_EASE, takeOver } from "@/lib/pack/dealt";
-import { headerPicture } from "./page-stain";
+import { headerBox, headerPicture } from "./page-stain";
 import { planPutAway, type PutAway } from "@/lib/pack/put-away";
-import { PAGE_PICTURE } from "@/lib/pack/page-picture";
+import { PAGE_PICTURE, type PictureTrip } from "@/lib/pack/page-picture";
 import { placeFan, restFan, runFor, runIn, turnFan } from "@/lib/pack/fan-turn";
 import { releaseEase } from "@/lib/pack/release";
 import { stillSpin } from "@/lib/pack/spin";
@@ -249,6 +249,26 @@ export function heldCard(
     target.x -= CARD.width * target.s * 0.018;
   }
   return target;
+}
+
+/** The card a picture is the front of, as large and as turned as that has it in the window now. */
+function picturedCard(vp: Viewport, { route, at, quad }: PictureTrip, z: number): Partial<Pose> {
+  const header = at.v < 1 && quad ? null : headerPicture(true);
+  if (!header && !quad) return {};
+  const { left, right, top, bottom } = header ? headerBox(header) : new DOMRect();
+  const [x0, y0, x1, y1, , , x3, y3] = header
+    ? [left, top, right, top, right, bottom, left, bottom]
+    : quad!;
+  const { front, width, height } = PAGE_PICTURE[route];
+  const [across, down] = [(front.x + front.w / 2) / width, (front.y + front.h / 2) / height];
+  const scale = worldPerPx(vp) * depthAt(z);
+  return {
+    x: (x0 + (x1 - x0) * across + (x3 - x0) * down - vp.width / 2) * scale,
+    y: (vp.height / 2 - y0 - (y1 - y0) * across - (y3 - y0) * down) * scale,
+    z,
+    rz: -Math.atan2(y1 - y0, x1 - x0),
+    s: (Math.hypot(x1 - x0, y1 - y0) * (front.w / width) * scale) / CARD.width,
+  };
 }
 
 /** The card the kite's page left with, where its copy still stands (towardCards). */
@@ -554,8 +574,13 @@ export function Choreographer({
     let sheet: { at: number; duration: number } | null = null;
     /** The card whose page the top bar opened, now that it goes back to the others. */
     const own = from?.phase === "unfolded" && from.through ? from.index : null;
-    /** A card still away as its page's picture: when that is home, and whether nobody saw its place since. */
-    let away: { index: number; home: number; unseen: boolean } | null = null;
+    /**
+     * A card on its way home from its page, its picture laid over it: when it is
+     * drawn under that, and where it was as the picture if it was not the card yet.
+     */
+    let away: { index: number; home: number; from: Partial<Pose> | null; whole: boolean } | null =
+      null;
+    const comeUp = { duration: d(PAGE_TRIP.front.under), ease: "none" };
     /** The desk is below the window, from where the page it opened left it. */
     let below = false;
     if (state.phase === "unfolded") {
@@ -564,20 +589,25 @@ export function Choreographer({
       trip.as === "front" &&
       trip.at.v > 0 &&
       !reducedMotion &&
-      (own !== null ? trip.at.v < 1 || headerPicture() : trip.to === 0) &&
+      (own !== null ? trip.at.v < 1 || headerPicture(true) : trip.to === 0) &&
       (state.phase === "hand" ||
         (state.phase === "inspecting" && (own !== null || state.index !== trip.index)))
     ) {
       // It flies home, wherever a next move has its card go meanwhile.
-      const unseen = trip.at.v >= 1;
-      const home = d(PAGE_TRIP.front.back) * (own === null ? trip.at.v : 0.5 + 0.5 * trip.at.v);
-      timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
-      timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.front.land), ease: "none" }, home);
-      away = { index: trip.index, home, unseen };
+      const { whole, under, land, over } = PAGE_TRIP.front;
+      const home = d(whole) * trip.at.v;
+      timeline.to(trip.at, { v: 0, duration: home, ease: "sine.inOut" }, 0);
+      timeline.to(
+        trip.cover,
+        { v: 0, duration: d(land), ease: "none" },
+        home + d(under) * (1 - rig.opacity[trip.index].v),
+      );
+      const from = trip.to === 1 ? picturedCard(vp, trip, over.by) : null;
+      away = { index: trip.index, home, from, whole: trip.at.v >= 1 };
       trip.to = 0;
     } else if (trip.as === "front") {
       // Nothing to fly, or no time for it: the card is with the others.
-      if (own === null && trip.at.v > 0) rig.opacity[trip.index].v = 1;
+      if (own === null && trip.cover.v > 0) rig.opacity[trip.index].v = 1;
       trip.at.v = trip.cover.v = 0;
       trip.to = 0;
     } else {
@@ -773,19 +803,20 @@ export function Choreographer({
     }
 
     /**
-     * Back from a page the top bar opened: its card flies to its place, and
-     * the others come up from below, apart, and close around it. Those that are `out`
-     * of the window as they rest take their place at once.
+     * Back from a page the top bar opened: its card flies from where the page has
+     * its picture to its place, and the others come up from below, apart, and close
+     * around it. All of them go the one way (EASE.glide), a breath after each other.
+     * Those that are `out` of the window as they rest take their place at once.
      */
     const regroup = (home: (i: number) => Pose, side: (i: number) => 0 | 1, out = false) => {
-      const { rise } = PAGE_TRIP.front;
+      const { rise, back, over } = PAGE_TRIP.front;
       foldTurns(side);
       rig.cards.forEach((c, i) => {
         const to = home(i);
         const flown = away?.index === i ? away : null;
         const gone = out && i !== (state.phase === "inspecting" ? state.index : i);
-        // With no picture to fly home the page was read past it: they are all below.
-        const unseen = !away || away.unseen || gone || rig.opacity[i].v === 0;
+        // With no picture to fly home they are all below.
+        const unseen = !away || away.whole || gone || rig.opacity[i].v === 0;
         rig.cardTilt[i].tx = 0;
         rig.cardTilt[i].ty = 0;
         timeline.to(rig.lift[i], { v: 0, duration: d(0.2) }, 0);
@@ -793,9 +824,15 @@ export function Choreographer({
         timeline.to(rig.flip[i], { v: side(i), duration: turn, ease: EASE.inOut }, 0);
         timeline.to(rig.grab[i], { v: 0, duration: turn, ease: EASE.inOut }, 0);
         if (flown) {
-          timeline.set(rig.opacity[i], { v: gone ? 0 : 1 }, flown.home);
-          const duration = flown.unseen ? 0 : flown.home;
-          timeline.to(c, { ...to, duration, ease: EASE.travel }, 0);
+          if (flown.whole) set(c, { ...to, ...flown.from });
+          else Object.assign(c, flown.from);
+          const { z, ...place } = to;
+          const [duration, down] = [d(back), d(over.at)];
+          timeline.to(c, { ...place, duration, ease: EASE.glide }, 0);
+          timeline.to(c, { z, duration: duration - down, ease: EASE.glide }, down);
+          // Under its picture, and only then without it.
+          timeline.to(rig.opacity[i], { v: 1, ...comeUp }, flown.home);
+          if (gone) timeline.set(rig.opacity[i], { v: 0 }, duration);
           return;
         }
         rig.opacity[i].v = gone ? 0 : 1;
@@ -812,13 +849,16 @@ export function Choreographer({
         const { x, y, ...rest } = to;
         const duration = d(rise.over);
         const speed = (2 * duration) / (PAGE_TRIP.front.drop * Math.sqrt(fallen));
-        const turned = (t: number) => t * t * (3 - 2 * t) - speed * t * (1 - t) * (1 - t);
-        timeline.to(c, { ...rest, duration, ease: EASE.out }, at);
-        timeline.to(c, { y, duration, ease: caught ? turned : EASE.out }, at);
-        // Those to its right lie over it, and its picture over them: they
-        // leave it clear until it is their card again.
-        const shut = away && steps > 0 ? Math.max(at, away.home - d(rise.shut)) : at;
-        timeline.to(c, { x, duration: d(rise.close), ease: EASE.inOut }, shut);
+        timeline.to(c, { ...rest, duration, ease: EASE.glide }, at);
+        timeline.to(
+          c,
+          { y, duration, ease: caught ? underWay(EASE.glide, -speed) : EASE.glide },
+          at,
+        );
+        // Those to its right lie over it, and it comes in over them: they
+        // leave it clear until it is down in its place.
+        const shut = away && steps > 0 ? Math.max(at, d(rise.shut)) : at;
+        timeline.to(c, { x, duration, ease: EASE.glide }, shut);
       });
     };
 
@@ -1615,7 +1655,7 @@ export function Choreographer({
         rig.cards.forEach((_, i) => {
           // In a one-card hand the others wait past the edge: they slide in whole.
           const tucked = oneCardHand(vp) && fromInspect !== null && fromInspect !== i;
-          if (away?.index === i) timeline.set(rig.opacity[i], { v: 1 }, away.home);
+          if (away?.index === i) timeline.to(rig.opacity[i], { v: 1, ...comeUp }, away.home);
           else timeline.to(rig.opacity[i], { v: 1, duration: tucked ? 0 : d(0.3) }, 0);
         });
         const skipped =
@@ -1840,7 +1880,7 @@ export function Choreographer({
           const oneCard = oneCardHand(vp);
           const gone = oneCard && i !== state.index;
           if (away?.index === i)
-            timeline.set(rig.opacity[i], { v: gone ? 0 : HAND.aside }, away.home);
+            timeline.to(rig.opacity[i], { v: gone ? 0 : HAND.aside, ...comeUp }, away.home);
           else
             timeline.to(
               rig.opacity[i],
@@ -1974,7 +2014,7 @@ export function Choreographer({
           // is drawn up out of them as they drop below the window, and goes
           // on to the page as its picture.
           const { front } = PAGE_TRIP;
-          const direct = from?.phase !== "hand" && from?.phase !== "inspecting";
+          const direct = state.covered || (from?.phase !== "hand" && from?.phase !== "inspecting");
           // A page loaded again: the stage comes up under it, long since opened.
           if (direct) hidePouch();
           // Called back while it was still on its way home.

@@ -46,7 +46,8 @@ export type PackState = (
    * cards are still in their pack the page lies over the stage, which goes on
    * underneath in this state and is there again once the page is closed.
    * `through`: the cards are out, so the page's own card leaves them for it;
-   * they are put back as `over` has them.
+   * they are put back as `over` has them. `covered`: they came out under the
+   * page meanwhile, or were set out there, so nobody sees them leave.
    */
   | {
       phase: "unfolded";
@@ -55,6 +56,7 @@ export type PackState = (
       failed?: true;
       over?: PackState;
       through?: true;
+      covered?: true;
     }
   | { phase: "fallback" }
 ) & {
@@ -142,6 +144,7 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
     !state.through &&
     event.type !== "UNFOLD" &&
     event.type !== "REFOLD" &&
+    event.type !== "UNDER" &&
     event.type !== "SCENE_FAILED"
   ) {
     const over = packReducer(state.over, event);
@@ -295,10 +298,10 @@ export function packReducer(state: PackState, event: PackEvent): PackState {
       return { phase: "inspecting", index: state.index, side: "back", via: event.via };
 
     case "UNDER": {
-      if (state.phase !== "unfolded" || state.over || state.failed) return state;
+      if (state.phase !== "unfolded" || state.through || state.failed) return state;
       const { over } = event;
       const through = over.phase === "hand" || over.phase === "inspecting";
-      return { ...state, over, ...(through && { through }) };
+      return { ...state, over, ...(through && { through, covered: through }) };
     }
 
     case "REPLAY":

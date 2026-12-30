@@ -710,9 +710,17 @@ export const PAGE_TRIP = {
     part: 0.3,
     /** Under its neighbour it slides `by` card widths clear of it first; a key's trip waits `key` for that. */
     clear: { by: 0.19, over: 0.24, key: 0.07 },
-    back: 0.5,
-    /** Home, it hands over to its card before the ones that lie over it are there. */
-    land: 0.07,
+    /**
+     * Home it goes as the card it is: the picture is `whole` again early, over
+     * the scene's own card, which comes up `under` it and takes over while
+     * both are still on their way (`land`).
+     */
+    back: 0.85,
+    whole: 0.26,
+    under: 0.07,
+    land: 0.034,
+    /** It stays this far over the others until then (world units, seconds). */
+    over: { by: 0.3, at: 0.16 },
     /**
      * Where it lies behind the one card a phone's hand shows, that one falls
      * clear of it first, and it straightens up meanwhile. It goes on from
@@ -728,7 +736,7 @@ export const PAGE_TRIP = {
       turn: 0.52,
       straight: 0.4,
     },
-    rise: { at: 0.08, over: 0.5, part: 0.3, close: 0.36, each: 0.03, shut: 0.03 },
+    rise: { at: 0.06, over: 0.8, part: 0.3, each: 0.018, shut: 0.3 },
   },
   /**
    * The title, where a card and its page have the same one: the card's own
@@ -793,6 +801,8 @@ export const PUT_AWAY = {
   handOver: 0.05,
 };
 
+const spring = (t: number) => 1 - (18.7 * Math.exp(-6.4 * t) - 6.4 * Math.exp(-18.7 * t)) / 12.3;
+
 export const EASE = {
   out: "power3.out",
   inOut: "power2.inOut",
@@ -801,6 +811,11 @@ export const EASE = {
   hover: (t: number) => 1 - (1 - t) ** 3 * (1 + 1.65 * t),
   /** An immediate lift, then acceleration across the gap and a soft landing. */
   travel: (t: number) => 1 - (1 - t) ** 3 * (1 + 2.4 * t),
+  /**
+   * A damped spring let go: it answers in the first frame, is fastest a tenth
+   * of its time in, and slows down for all of the rest.
+   */
+  glide: (t: number) => spring(t) / spring(1),
   /**
    * Bring the wide hand up from below once its returning card is almost flat.
    * A tenth of the way at once: it answers the press with the card. It is

@@ -112,6 +112,8 @@ export interface PictureTrip {
    * monitor ("held"), or the card itself, front up, from among the others.
    */
   as: "print" | "held" | "front";
+  /** Where the picture was drawn last on its way, from its own top left corner. */
+  quad: Quad | null;
   /** The held card is on its way: the desk is without it. */
   out: boolean;
   /**
@@ -131,6 +133,7 @@ export const pictureTrip = (): PictureTrip => ({
   word: false,
   to: 0,
   as: "print",
+  quad: null,
   out: false,
   print: "ink",
 });

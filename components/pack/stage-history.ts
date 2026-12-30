@@ -60,6 +60,22 @@ export function oneStage(): () => void {
   return () => window.removeEventListener("popstate", onPop, true);
 }
 
+/**
+ * Loads the page of the entry the browser is on. As a reload it would come in
+ * one cut: browsers keep their page move (PAGE_TURN in the layout) from those.
+ * So the address is opened again in its own place, and the entry's marks,
+ * which that would drop, are put back by PAGE_TURN before anything reads them.
+ */
+export function loadEntry() {
+  const { href } = window.location;
+  try {
+    sessionStorage.setItem("page-state", JSON.stringify([href, window.history.state]));
+  } catch {
+    return window.location.reload();
+  }
+  window.location.replace(href);
+}
+
 /** The card the address names. */
 export const addressedCard = () => new URLSearchParams(window.location.search).get("card");
 

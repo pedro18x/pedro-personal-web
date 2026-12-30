@@ -14,6 +14,8 @@
 const LATE = 21;
 /** A slower screen (lib/pack/pace.ts) has its own: this many times the gap it always has. */
 const OVER = 1.3;
+/** Finer than the screen itself is a luxury: there a fast one gets every frame it can show, or it is taken back. */
+const MISSED = 1.5;
 /** Frames in one reading, and the share of them that may be late. */
 const RUN = 24;
 const SLACK = 0.3;
@@ -39,6 +41,7 @@ export function createDensity(screen: number, phone: boolean): Density {
   let at = start;
   let top = steps.length - 1;
   let limit = LATE;
+  let fine = LATE;
   let frames = 0;
   let late = 0;
   let proven = 0;
@@ -48,7 +51,7 @@ export function createDensity(screen: number, phone: boolean): Density {
       // A stall (a tab coming back, a texture landing) says nothing about drawing.
       if (gap > 250) return false;
       frames++;
-      if (gap > limit) late++;
+      if (gap > (steps[at] > native ? Math.min(fine, limit) : limit)) late++;
       if (frames < RUN) return false;
       const slow = late > RUN * SLACK;
       frames = late = 0;
@@ -66,6 +69,7 @@ export function createDensity(screen: number, phone: boolean): Density {
       return true;
     },
     pace(gap) {
+      fine = gap * MISSED;
       if (gap * OVER <= limit) return false;
       limit = gap * OVER;
       frames = late = proven = 0;

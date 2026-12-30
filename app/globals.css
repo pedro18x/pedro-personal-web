@@ -511,6 +511,31 @@ html[data-pack-dealt] .dealt {
 }
 html {
   --dealt-over: 0ms;
+  --glide: cubic-bezier(0.15, 0.55, 0.25, 1);
+}
+@supports (animation-timing-function: linear(0, 1)) {
+  html {
+    --glide: linear(
+      0,
+      0.0306 2.5%,
+      0.1005 5%,
+      0.1877 7.5%,
+      0.2792 10%,
+      0.3681 12.5%,
+      0.4505 15%,
+      0.525 17.5%,
+      0.5911 20%,
+      0.6997 25%,
+      0.781 30%,
+      0.841 35%,
+      0.885 40%,
+      0.9404 50%,
+      0.9698 60%,
+      0.9853 70%,
+      0.9959 85%,
+      1
+    );
+  }
 }
 html:is([data-pack-dealt="still"], [data-pack-dealt="over"]) {
   --dealt-over: 240ms;
@@ -673,6 +698,53 @@ html[data-pack-deal="hand"] .dealt-hand {
     --x: calc(16px + var(--tall) / var(--ratio) / 2);
     --y: calc(50svh + (var(--head) - var(--foot)) / 2);
   }
+}
+/* A page's picture lands on this one, so it stands in its place from the start
+   (lib/pack/art-home.ts). */
+.dealt[data-lands] {
+  animation: none;
+}
+/* The others come up with it, as over the stage (EASE.glide, PAGE_TRIP.front.rise). */
+html[data-pack-art] .dealt-hand:not([data-lands]) {
+  animation: dealt-in 800ms var(--glide) calc(60ms + var(--after, 0) * 18ms) both paused;
+}
+html[data-pack-dealt][data-pack-flies] .dealt-hand:not([data-lands]) {
+  animation-play-state: running;
+}
+html[data-pack-art="out"] .dealt[data-lands] {
+  box-shadow: none;
+}
+html[data-pack-art="out"] .dealt[data-lands] img {
+  opacity: 0;
+}
+.dealt-art {
+  display: none;
+  position: absolute;
+  z-index: 50;
+}
+html[data-pack-art] .dealt-art {
+  display: block;
+}
+html[data-pack-art="home"] .dealt-art {
+  opacity: 0;
+  transition: opacity 90ms linear;
+}
+.dealt-art :is(i, div, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.dealt-art div {
+  overflow: hidden;
+}
+.dealt-art i,
+.dealt-art div div img {
+  border-radius: 4.76% / 3.41%;
+}
+.dealt-art i {
+  box-shadow: -0.3svh 0.6svh 2.4svh rgb(44 54 46 / 0.2);
 }
 /* The canvas has them now. */
 .pack-dealing[data-shown="0"] .dealt {
@@ -1486,6 +1558,7 @@ html:not([data-pack-still]) .pack-poster-shade {
 .pack-page[data-off] {
   position: fixed;
   inset: 0 0 auto;
+  width: calc(100% - var(--gutter, 0px));
   height: 100lvh;
   overflow: clip;
 }
@@ -1525,6 +1598,20 @@ html:not([data-pack-still]) .pack-poster-shade {
 .pack-page[data-presence="leaving"] .page-paper {
   opacity: 0.001;
   transition: opacity 180ms cubic-bezier(0.4, 0, 0.6, 1);
+}
+/* Its card comes up over it from below, and its words drop out of the way. */
+@media (prefers-reduced-motion: no-preference) {
+  .pack-page[data-falls] .page-paper {
+    transition: opacity 240ms cubic-bezier(0.5, 0, 0.7, 1);
+  }
+  /* All of the cards come up: it is gone before they are. */
+  .pack-page[data-falls="through"] .page-paper {
+    transition: opacity 130ms cubic-bezier(0.3, 0, 0.7, 1);
+  }
+  .pack-page[data-falls] .pack-page-words {
+    translate: 0 11vh;
+    transition: translate 280ms cubic-bezier(0.35, 0.2, 0.75, 0.75);
+  }
 }
 /* The bar's own paper is gone at once: a strip of the page's stands in for it,
    so what had passed under the links does not show again on its way out. */
@@ -1717,6 +1804,31 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     box-shadow: 0 -1px 0 #18211724;
     animation: page-turn-back 380ms cubic-bezier(0.4, 0.14, 0.6, 1) forwards;
   }
+  /* Its picture stays, and flies to its card on the page under it. The rest
+     falls away as it does over the stage; paper on paper does not show. */
+  ::view-transition-group(page-art) {
+    animation-duration: 220ms;
+  }
+  html[data-pack-art]::view-transition-group(page-art) {
+    display: none;
+  }
+  html[data-turn="down"][data-pack-art]::view-transition-old(root) {
+    mix-blend-mode: darken;
+    box-shadow: none;
+    animation:
+      page-falls 280ms cubic-bezier(0.35, 0.2, 0.75, 0.75) forwards,
+      page-clears 130ms cubic-bezier(0.3, 0, 0.7, 1) forwards;
+  }
+}
+@keyframes page-falls {
+  to {
+    translate: 0 11vh;
+  }
+}
+@keyframes page-clears {
+  to {
+    opacity: 0;
+  }
 }
 @keyframes page-turn {
   from {
@@ -1751,6 +1863,12 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
    up to the active edges of the pack. */
 .pack-status {
   padding: var(--bar-top) var(--bar-side) 0;
+}
+/* Its words keep to the window's edge: a page's scrollbar, where it takes room,
+   moved them over as it came and went. */
+.pack-status,
+.pack-page-bar.page-bar {
+  padding-right: max(8px, var(--bar-side) - (100vw - 100%));
 }
 /* The links and speaker stay in their original positions, on a strip of the
    list's paper while its rows pass under them. */
