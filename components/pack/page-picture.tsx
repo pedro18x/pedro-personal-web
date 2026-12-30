@@ -54,7 +54,30 @@ interface Flight {
   /** The picture's four corners on the card's own plane. */
   corners: THREE.Vector3[];
   frames: number;
+  /** Which way it goes, and since when (ms). */
+  to: 0 | 1;
+  since: number;
+  /** How it was drawn last, and how far off its way that was when it was sent the other way. */
+  drawn: Drawn | null;
+  off: Drawn | null;
+  /** How much shows of what the header has left of the card (0 to 1). */
+  beside: number;
 }
+
+/** All of how it is drawn, so that it can turn round with nothing jumping. */
+interface Drawn {
+  quad: Quad;
+  look: Look;
+}
+
+/**
+ * How much of a card it still is: each 0 on the card and 1 in the header. What
+ * the print has past the header is cut off (`trim`), its window opens to all of
+ * the header (`open`), the header's colours come in (`tint`), its edges go
+ * `loose`, its corners `sharp`, the label and plate go (`plain`) and its paper
+ * too, down to the `ink`.
+ */
+type Look = Record<"trim" | "open" | "tint" | "loose" | "sharp" | "plain" | "ink", number>;
 
 interface Words {
   root: HTMLElement;
@@ -78,6 +101,9 @@ const apart = (a: Edges, b: Edges) =>
 
 type Edges = Pick<DOMRect, "left" | "right" | "top" | "bottom">;
 
+/** Sent the other way on its way, it is on its new one after this long (ms). */
+const EVEN = 200;
+
 /** The left end and the top of the header's picture thin out to a few loose strokes (their share of it). */
 const LOOSE = { left: 0.04, top: 0.05 };
 /** How far down the art is in strokes there, on its way (its share of it). */
@@ -91,6 +117,77 @@ const PASSING = 10;
 const bare = (e: number) => clamp((e - 0.46) / 0.36, 0, 1);
 /** Off a card held up it is gone by the time the picture opens past it: both have the one top edge. */
 const bareHeld = (e: number) => clamp((e - 0.3) / 0.24, 0, 1);
+
+/**
+ * How it is drawn `e` of the way to the header. What the print has past the
+ * header's edge is trimmed first. Then the colours come up through the inks,
+ * and the card's window opens to the rest of the header's picture, which the
+ * print never had. A card held up is cut down to the window its picture has
+ * between its plates, and that opens to the whole header: solid paper all the way.
+ */
+const outward: Record<PictureTrip["as"], (e: number, strokes: boolean) => Look> = {
+  front: (e, strokes) => {
+    const trim = smoothstep(e, 0.1, 0.42);
+    return {
+      trim,
+      open: smoothstep(e, 0.42, 0.96),
+      tint: smoothstep(e, strokes ? 0.14 : 0.3, 0.62),
+      loose: bareHeld(e),
+      sharp: trim,
+      plain: +(trim >= 1),
+      ink: smoothstep(e, 0.6, 0.9),
+    };
+  },
+  held: (e) => {
+    const trim = smoothstep(e, 0.22, 0.5);
+    return {
+      trim,
+      open: smoothstep(e, 0.5, 0.94),
+      tint: smoothstep(e, 0.28, 0.58),
+      loose: bareHeld(e),
+      sharp: trim,
+      plain: +(trim >= 1),
+      ink: smoothstep(e, 0.6, 0.9),
+    };
+  },
+  // From half way there is only paper underneath: the picture's own goes, so
+  // it does not hide the writing.
+  print: (e, strokes) => {
+    const trim = smoothstep(e, 0, 0.34);
+    return {
+      trim,
+      open: smoothstep(e, 0.34, 0.96),
+      tint: smoothstep(e, strokes ? 0.2 : 0.08, strokes ? 0.64 : 0.5),
+      loose: bare(e),
+      sharp: trim,
+      plain: 1,
+      ink: smoothstep(e, 0.5, 0.86),
+    };
+  },
+};
+
+/**
+ * Home a front goes as the card it is, not as a cutting of the header: its
+ * loose edges are drawn in, it opens out to the card's own, and what the header
+ * has beside it comes off stroke by stroke (`tint`). The label and plate come
+ * in once there is room for them.
+ */
+const homeward = (e: number): Look => ({
+  trim: 0,
+  open: smoothstep(e, 0.2, 0.85),
+  tint: smoothstep(e, 0.1, 0.95),
+  loose: smoothstep(e, 0.6, 1),
+  sharp: smoothstep(e, 0.1, 0.8),
+  plain: smoothstep(e, 0.1, 0.6),
+  ink: smoothstep(e, 0.88, 1),
+});
+
+const LOOKS = Object.keys(homeward(0)) as (keyof Look)[];
+/** One way of drawing it plus a `share` of another, or less one. */
+const add = (to: Drawn, by: Drawn, share: number): Drawn => ({
+  quad: to.quad.map((v, i) => v + by.quad[i] * share) as Quad,
+  look: Object.fromEntries(LOOKS.map((k) => [k, to.look[k] + by.look[k] * share])) as Look,
+});
 /**
  * How near the picture can still come to `box` on its way from `now` to `end`:
  * its top is up before its left end is out of the way, so all between counts.
@@ -243,8 +340,10 @@ export function PagePictureFlight({
     f.root.remove();
     f.stain.remove();
     f.shade?.remove();
+    rig.picture.quad = null;
     flight.current = null;
   };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => land, []);
 
   const lift = (): Flight | null => {
@@ -331,7 +430,10 @@ export function PagePictureFlight({
       print,
       frame,
       shade,
-      close: PAGE_TRIP[as === "front" ? "front" : "held"][trip.to === 1 ? "close" : "closeBack"],
+      close:
+        as === "front"
+          ? PAGE_TRIP.front.close
+          : PAGE_TRIP.held[trip.to === 1 ? "close" : "closeBack"],
       unit,
       past,
       corners:
@@ -341,6 +443,11 @@ export function PagePictureFlight({
             ? cornersOnFront(picture)
             : cornersOnCard(picture, inks),
       frames: 0,
+      to: trip.to,
+      since: 0,
+      drawn: null,
+      off: null,
+      beside: 1,
     };
   };
 
@@ -372,6 +479,8 @@ export function PagePictureFlight({
       if (trip.to === 0 || at.v > 0.02) {
         gsap.killTweensOf([at, cover]);
         at.v = cover.v = 0;
+        // It goes home without its picture.
+        if (trip.as === "front" && trip.to === 0) rig.opacity[trip.index].v = 1;
       }
       return;
     }
@@ -398,10 +507,13 @@ export function PagePictureFlight({
     // From where its card has it, wherever that has dropped to since.
     const up = held ? rig.fallen.v : 0;
     const card = project(mesh, f.corners, camera, size.width, size.height, up);
-    const quad = card.map((v, i) => lerp(v, end[i], e)) as Quad;
+    // Home a front is on its card all the way: that flies there from the header (regroup).
+    const home = f.as === "front" && trip.to === 0;
+    let quad = home ? card : (card.map((v, i) => lerp(v, end[i], e)) as Quad);
+    let look = home ? homeward(e) : outward[f.as](e, !!f.lay);
     // Where its left end is on the straight way there, and how large it is.
     const straight = { left: Math.min(quad[0], quad[6]), px: (quad[2] - quad[0]) / (width * unit) };
-    if (shade) {
+    if (shade && !home) {
       // Handed over to the reader: it comes close on its way, about its own middle.
       const grow = 1 + f.close * Math.sin(Math.PI * e);
       const u = (print.x + print.w / 2) / width;
@@ -420,27 +532,20 @@ export function PagePictureFlight({
       const back = over * (f.as === "front" ? smoothstep(e, 0, 0.3) : 1);
       if (over > 0) for (let i = 0; i < 8; i += 2) quad[i] -= back;
     }
-    // What the print has past the header's edge is trimmed first. Then the
-    // colours come up through the inks, and the card's window opens to the
-    // rest of the header's picture, which the print never had.
-    // A card held up is cut down to the window its picture has between its
-    // plates, and that opens to the whole header: solid paper all the way.
-    const front = f.as === "front";
-    const trim = front
-      ? smoothstep(e, 0.1, 0.42)
-      : shade
-        ? smoothstep(e, 0.22, 0.5)
-        : smoothstep(e, 0, 0.34);
-    const open = front
-      ? smoothstep(e, 0.42, 0.96)
-      : shade
-        ? smoothstep(e, 0.5, 0.94)
-        : smoothstep(e, 0.34, 0.96);
-    const tint = front
-      ? smoothstep(e, f.lay ? 0.14 : 0.3, 0.62)
-      : shade
-        ? smoothstep(e, 0.28, 0.58)
-        : smoothstep(e, f.lay ? 0.2 : 0.08, f.lay ? 0.64 : 0.5);
+    const time = performance.now();
+    if (f.to !== trip.to && f.drawn) {
+      f.off = add(f.drawn, { quad, look }, -1);
+      f.since = time;
+    }
+    f.to = trip.to;
+    if (f.off) {
+      const left = 1 - smoothstep(time - f.since, 0, EVEN);
+      ({ quad, look } = add({ quad, look }, f.off, left));
+      for (const k of LOOKS) look[k] = clamp(look[k], 0, 1);
+      if (!left) f.off = null;
+    }
+    f.drawn = { quad, look };
+    const { trim, open, tint, loose } = look;
     const inset = (past: number, window = past < 0 ? 0 : past) =>
       lerp(past, Math.max(0, window), trim) * (1 - open) * unit;
     const { window } = f.picture.front;
@@ -451,7 +556,9 @@ export function PagePictureFlight({
     const top = shade
       ? inset(print.y, cut(print.y, print.y + print.h, window.top))
       : print.y * (1 - smoothstep(e, 0.24, 0.56)) * unit;
-    const left = inset(print.x, cut(print.x, print.x + print.w, window.left));
+    const left = home
+      ? print.x * unit
+      : inset(print.x, cut(print.x, print.x + print.w, window.left));
     const right = inset(
       width - print.x - print.w,
       cut(width - print.x - print.w, width - print.x, 1 - window.right),
@@ -464,7 +571,9 @@ export function PagePictureFlight({
     // writing beside it: it comes up to that place and is large to the other side.
     // A card that lies left of its page's picture has that way to go all the same,
     // most of it early: the writing it crosses comes in behind it.
-    if (shade) {
+    if (home) {
+      // It leaves them for good.
+    } else if (shade) {
       const px = (quad[2] - quad[0]) / (width * unit);
       const ahead =
         Math.max(0, to.left - straight.left - left * straight.px) * (1 - smoothstep(e, 0.15, 0.85));
@@ -483,7 +592,10 @@ export function PagePictureFlight({
       const down = high > 0 ? ((high * high) / (high + SOFT)) * smoothstep(e, 0, 0.3) : 0;
       for (let i = 1; i < 8; i += 2) quad[i] += down;
     }
-    const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - trim) * unit;
+    trip.quad = quad;
+    const round = (CARD.cornerRadius / CARD.width) * print.w * (1 - look.sharp) * unit;
+    // On its way home it is the card's from the start, and only comes off.
+    if (!home) f.beside = 1 - left / (print.x * unit);
     if (f.lay) f.lay(tint, shade ? 0 : top / (height * unit));
     else f.colour.style.opacity = tint.toFixed(3);
     // The reverse's print thins out into bare paper at its top: the colours start as softly.
@@ -492,9 +604,9 @@ export function PagePictureFlight({
       f.colour.style.maskImage =
         sky < 1 ? `linear-gradient(rgb(0 0 0 / ${sky.toFixed(3)}), #000 45%)` : "";
     }
-    if (f.frame) f.frame.style.opacity = trim < 1 ? "1" : "0";
+    if (f.frame) f.frame.style.opacity = (1 - look.plain).toFixed(3);
     // The header's edges are loose strokes: no ink is left between them when it lands.
-    f.scratch?.(shade ? bareHeld(e) : bare(e));
+    f.scratch?.(clamp(loose, 0, 1));
     f.inks.style.opacity = (1 - smoothstep(e, f.scratch ? 0.84 : 0.55, 0.95)).toFixed(3);
     if (f.words) {
       const { root, blocks, from, line } = f.words;
@@ -510,37 +622,48 @@ export function PagePictureFlight({
       const scrolled = to.top - from.top;
       if (line) line.style.borderColor = `rgb(173 181 174 / ${smoothstep(e, 0.8, 1).toFixed(3)})`;
       const now = { left: l, right: r, top: t - scrolled, bottom: b - scrolled };
-      const loose = f.scratch ? bare(e) : open;
-      const time = performance.now();
+      const frayed = f.scratch ? bare(e) : open;
       blocks.forEach((block, i) => {
         // Once, when nothing of the picture is to cross it any more, and in the order it reads.
         const before = i
           ? (blocks[Math.min(i, 2) - 1].since ?? Infinity) + (i > 1 ? BODY_AFTER : 0)
           : 0;
-        if (e > 0.4 && time >= before && nearest(block.box, now, from, loose, i > 0) > -PASSING)
+        if (e > 0.4 && time >= before && nearest(block.box, now, from, frayed, i > 0) > -PASSING)
           block.since ??= time;
         const shown = block.since === null ? 0 : (time - block.since) / WORDS_IN;
         block.el.style.opacity = Math.max(UNSEEN, smoothstep(shown, 0, 1)).toFixed(3);
       });
     }
-    // From half way there is only paper underneath. The picture's own paper
-    // goes, so it does not hide the writing.
-    const paper = 1 - (shade ? smoothstep(e, 0.6, 0.9) : smoothstep(e, 0.5, 0.86));
+    const paper = 1 - look.ink;
     f.root.style.opacity = (cover.v * paper).toFixed(3);
     f.stain.style.opacity = paper < 1 ? "1" : "0";
     const corners = shade ? `${round}px` : `0 0 ${round}px ${round}px`;
-    f.root.style.clipPath = `inset(${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px round ${corners})`;
-    f.stain.style.clipPath = `inset(${top}px ${right}px ${bottom}px ${left}px round ${corners})`;
+    f.root.style.clipPath = home
+      ? ""
+      : `inset(${top}px ${right + past.right}px ${bottom + past.bottom}px ${left}px round ${corners})`;
+    // The card is cut out of the layer by itself then: the header reaches past it.
+    const inCard = home
+      ? `inset(${top - print.y * unit}px ${right + (print.x + print.w - width) * unit}px ${bottom + (print.y + print.h - height) * unit}px 0 round ${corners})`
+      : "";
+    f.inks.style.clipPath = inCard;
+    if (f.frame) f.frame.style.clipPath = inCard;
+    f.colour.style.clipPath = home ? `inset(0 0 0 ${(1 - f.beside) * print.x * unit}px)` : "";
+    // (The page's ink is all of the header until the card is on it.)
+    f.stain.style.clipPath = home
+      ? ""
+      : `inset(${top}px ${right}px ${bottom}px ${left}px round ${corners})`;
     f.root.style.transform = f.stain.style.transform = boxToQuad(width * unit, height * unit, quad);
     if (shade) {
       shade.style.transform = f.root.style.transform;
       // The card's own shadow and this one take turns: never both, never neither.
-      const rise = held || rig.opacity[f.index].v <= 0 ? 1 : 0;
-      shade.style.opacity = (cover.v * rise * (1 - smoothstep(e, 0.3, 0.62))).toFixed(3);
+      const own = rig.opacity[f.index].v;
+      const rise = home ? 1 - own : +(held || own <= 0);
+      const lying = home ? smoothstep(e, 0.2, 0.75) : smoothstep(e, 0.3, 0.62);
+      shade.style.opacity = (cover.v * rise * (1 - lying)).toFixed(3);
       // The shadow of what is left of it: a shadow is not drawn under its own box.
       const card = shade.firstElementChild as HTMLElement;
       // Nor under strokes: it starts where the art is whole.
-      const under = top + bareHeld(e) * STROKES * height * unit;
+      const under = top + loose * STROKES * height * unit;
       card.style.inset = `${under}px ${right + past.right}px ${bottom + past.bottom}px ${left}px`;
       card.style.borderRadius = `${round}px`;
     }

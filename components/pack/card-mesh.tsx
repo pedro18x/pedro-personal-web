@@ -630,8 +630,23 @@ export function CardMesh({
   // veil of clean paper while a page owns the body copy (rig.ink). Also the
   // rig's per-card opacity (receded cards fade to 55%).
   const opacityApplied = useRef(1);
+  /** What this card was last drawn in, and how many frames of it are still to come. */
+  const dressed = useRef<{ textures: typeof textures; env: typeof env; left: number }>();
   useFrame(({ size }) => {
-    const o = rig.opacity[index].v;
+    let o = rig.opacity[index].v;
+    // Behind a page that was opened by itself its card has never been drawn:
+    // it is now, fading and then whole, or the driver would build it in the
+    // middle of the picture's way home.
+    const same = dressed.current?.textures === textures && dressed.current?.env === env;
+    if (o > 0 && !same) dressed.current = { textures, env, left: 0 };
+    else if (o === 0 && covered && textures && !(same && !dressed.current!.left)) {
+      const left = same ? dressed.current!.left : 2;
+      dressed.current = { textures, env, left: left - 1 };
+      o = 1 / left;
+      const { keyLight } = rig.objects;
+      if (keyLight) keyLight.shadow.needsUpdate = true;
+      invalidate();
+    }
     if (o !== opacityApplied.current) {
       opacityApplied.current = o;
       for (const m of [mats.front, mats.back, mats.edge, mats.art]) {

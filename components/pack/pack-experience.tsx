@@ -372,7 +372,7 @@ const RISEN_MS = TIMING.putBack * 1000 * 0.68;
 /** Held sideways a phone has the hand right over them: the cards cross them to the last. */
 const RISEN_OVER_MS = TIMING.putBack * 1000 * 0.92;
 /** And for those that come up around the card that was a page. */
-const REGROUPED_MS = (PAGE_TRIP.front.rise.at + PAGE_TRIP.front.rise.over * 0.7) * 1000;
+const REGROUPED_MS = (PAGE_TRIP.front.rise.at + PAGE_TRIP.front.rise.over / 2) * 1000;
 /** A card's picture plays by itself this long after its reverse is asked for: the turn, then a breath. */
 const PICTURE_PLAYS_MS = 1100;
 
@@ -969,7 +969,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   /** The page on screen, or the last one there, is a sheet over the stage. */
   const lastSheet = useRef(false);
   /** The page's card comes back up over it from below; the other kind is the sheet the page folds into. */
-  const comesUp = useRef(false);
+  const comesUp = useRef<"through" | "desk" | null>(null);
   /** Still on the page the address opened, with no card unfolded yet. */
   const directPage = useRef(!!initialRoute);
   /** How far down each page was read when it folded: the browser's Forward opens it there. */
@@ -987,7 +987,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // what was in the window is the sheet.
       page?.closest(".pack-page")?.setAttribute("data-off", "");
       if (comesUp.current && !lastSheet.current)
-        page?.closest(".pack-page")?.setAttribute("data-falls", "");
+        page?.closest(".pack-page")?.setAttribute("data-falls", comesUp.current);
       page?.style.setProperty("--read", `${-y}px`);
       // Its bar rode up with the scroll: the stage's, in its place now, comes
       // back down from there.
@@ -1022,7 +1022,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       shownRoute.current = screen.route;
       const through = !!screen.through;
       lastSheet.current = !!screen.over && !through;
-      comesUp.current = through || !!PAGE_PICTURE[screen.route].desk;
+      comesUp.current = through ? "through" : PAGE_PICTURE[screen.route].desk ? "desk" : null;
       setPresence((p) => (p === "present" ? p : "entering"));
       if (lastSheet.current) {
         // The sheet sets off once its page is drawn below the frame, two frames on.
