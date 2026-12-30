@@ -90,7 +90,7 @@ import { DealtCards } from "./dealt-cards";
 import { DetailButton } from "./detail-button";
 import { settleLines, tied, whole } from "./list-lines";
 import { AWAY, dealList, COPY_START, RETURN_MS } from "./list-transition";
-import { holdPicture } from "./page-stain";
+import { giveArt, holdPicture } from "./page-stain";
 import {
   addressedCard,
   loadEntry,
@@ -101,7 +101,7 @@ import {
 } from "./stage-history";
 import { SceneBoundary } from "./scene-boundary";
 import { readKiteLink, type KiteRow } from "./kite-link";
-import { fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
+import { AGAIN_MS, fetchCardsAhead, hasWebGL, loadScene, type SceneComponent } from "./cards-ahead";
 import { PackAtRest } from "./pack-at-rest";
 
 /**
@@ -248,8 +248,8 @@ const tiedLines = (text: string) =>
   );
 
 const UNDER = "pack-under";
-/** `from`: what the page's Back returns to, the sealed pack or the cards. */
-function leaveUnder(e: React.MouseEvent, from: "pack" | "cards" = "cards") {
+/** `from`: what the page's Back returns to: the sealed pack, the cards in the hand, or their list. */
+function leaveUnder(e: React.MouseEvent, from: "pack" | "hand" | "list" = "list") {
   // A new tab or window has nothing under it.
   if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
   noteList(null);
@@ -277,7 +277,8 @@ function takeUnder() {
     if (!from) return;
     sessionStorage.removeItem(UNDER);
     const packOver = from === "pack" ? initialPackState : undefined;
-    window.history.replaceState({ ...window.history.state, packUnder: true, packOver }, "");
+    const packUnder = from === "hand" ? from : true;
+    window.history.replaceState({ ...window.history.state, packUnder, packOver }, "");
   } catch {
     return;
   }
@@ -643,7 +644,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       const stopFetching = fetchCardsAhead(
         mountStage,
         undefined,
-        undefined,
+        // They were out already: they are set out again as soon as the page rests.
+        under ? AGAIN_MS : undefined,
         under ? undefined : indexForRoute(initialRoute) + 1,
       );
       // A hand on its way to Back wants them now.
@@ -1096,6 +1098,13 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
     };
   }, [presence]);
   const buried = settled && !!over;
+  // The cards came out under it (Work, pressed while the pack was opening): its
+  // way back is theirs from here, the picture to its card and the others around it.
+  const dealtUnder = buried && (over?.phase === "hand" || over?.phase === "inspecting");
+  useEffect(() => {
+    if (dealtUnder && over) dispatch({ type: "UNDER", over });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dealtUnder]);
 
   // The page's own code comes in while the cards are out, so it is there when
   // one of them leads to it.
@@ -1332,6 +1341,9 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         if (!swiped() && screen.over?.phase === "hand") writeFront(screen.index);
         // A swipe has shown its move already.
         if (swiped()) return window.location.reload();
+        // It stays where it was read: the browser would scroll it to the cards' place first.
+        window.history.scrollRestoration = "manual";
+        if (!stageEntry().packList) giveArt(screen.route);
         document.documentElement.dataset.leaving = screen.route;
         return loadEntry();
       }
@@ -1799,8 +1811,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
   const visit = (e: React.MouseEvent<HTMLAnchorElement>, route: DetailRoute) => {
     if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     if (state.phase === "loading" || state.phase === "fallback" || listOpen) {
-      const sealed = state.phase === "loading" && !listOpen && !readSessionOpened();
-      return leaveUnder(e, sealed ? "pack" : "cards");
+      if (state.phase !== "loading" || listOpen) return leaveUnder(e);
+      return leaveUnder(e, readSessionOpened() ? "hand" : "pack");
     }
     e.preventDefault();
     if (screen.phase === "unfolded") return;
@@ -1837,6 +1849,8 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
         if (performance.now() - underAt.current < 3000) return;
         underAt.current = performance.now();
         playAcross("collapse");
+        // Off the still cards, before the scene had them: its picture goes back to its own.
+        if (window.history.state.packUnder === "hand") giveArt(shownRoute.current);
         // Asked for on the page, so it slides away in Safari too (PAGE_TURN).
         document.documentElement.dataset.leaving = "1";
         window.history.go(-pagesDeep());
@@ -1857,6 +1871,7 @@ export function PackExperience({ initialRoute: servedRoute, github = null }: Pac
       // A page opened directly, and the cards behind it are not drawn yet: Back is
       // the plain link it is, to the card's own address. The card's picture
       // stands there until the scene has it.
+      giveArt(shownRoute.current);
       if (e) return;
       document.documentElement.dataset.leaving = "1";
       window.location.assign(`${HOME_ROUTE}?card=${cards[indexForRoute(shownRoute.current)].id}`);

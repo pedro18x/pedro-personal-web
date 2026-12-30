@@ -564,14 +564,14 @@ export function Choreographer({
       trip.as === "front" &&
       trip.at.v > 0 &&
       !reducedMotion &&
-      (own !== null ? trip.at.v < 1 || headerPicture() : trip.to === 0) &&
+      (own !== null ? trip.at.v < 1 || headerPicture(true) : trip.to === 0) &&
       (state.phase === "hand" ||
         (state.phase === "inspecting" && (own !== null || state.index !== trip.index)))
     ) {
       // It flies home, wherever a next move has its card go meanwhile.
       const unseen = trip.at.v >= 1;
       const home = d(PAGE_TRIP.front.back) * (own === null ? trip.at.v : 0.5 + 0.5 * trip.at.v);
-      timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.ease }, 0);
+      timeline.to(trip.at, { v: 0, duration: home, ease: PAGE_TRIP.front.home }, 0);
       timeline.to(trip.cover, { v: 0, duration: d(PAGE_TRIP.front.land), ease: "none" }, home);
       away = { index: trip.index, home, unseen };
       trip.to = 0;
@@ -784,7 +784,7 @@ export function Choreographer({
         const to = home(i);
         const flown = away?.index === i ? away : null;
         const gone = out && i !== (state.phase === "inspecting" ? state.index : i);
-        // With no picture to fly home the page was read past it: they are all below.
+        // With no picture to fly home they are all below.
         const unseen = !away || away.unseen || gone || rig.opacity[i].v === 0;
         rig.cardTilt[i].tx = 0;
         rig.cardTilt[i].ty = 0;
@@ -1974,7 +1974,7 @@ export function Choreographer({
           // is drawn up out of them as they drop below the window, and goes
           // on to the page as its picture.
           const { front } = PAGE_TRIP;
-          const direct = from?.phase !== "hand" && from?.phase !== "inspecting";
+          const direct = state.covered || (from?.phase !== "hand" && from?.phase !== "inspecting");
           // A page loaded again: the stage comes up under it, long since opened.
           if (direct) hidePouch();
           // Called back while it was still on its way home.

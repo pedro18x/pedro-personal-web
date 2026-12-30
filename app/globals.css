@@ -674,6 +674,46 @@ html[data-pack-deal="hand"] .dealt-hand {
     --y: calc(50svh + (var(--head) - var(--foot)) / 2);
   }
 }
+/* A page's picture lands on this one, so it stands in its place from the start
+   (lib/pack/art-home.ts). */
+.dealt[data-lands] {
+  animation: none;
+}
+html[data-pack-art="out"] .dealt[data-lands] {
+  box-shadow: none;
+}
+html[data-pack-art="out"] .dealt[data-lands] img {
+  opacity: 0;
+}
+.dealt-art {
+  display: none;
+  position: absolute;
+  z-index: 50;
+}
+html[data-pack-art] .dealt-art {
+  display: block;
+}
+html[data-pack-art="home"] .dealt-art {
+  opacity: 0;
+  transition: opacity 90ms linear;
+}
+.dealt-art :is(i, div, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+}
+.dealt-art div {
+  overflow: hidden;
+}
+.dealt-art i,
+.dealt-art div div img {
+  border-radius: 4.76% / 3.41%;
+}
+.dealt-art i {
+  box-shadow: -0.3svh 0.6svh 2.4svh rgb(44 54 46 / 0.2);
+}
 /* The canvas has them now. */
 .pack-dealing[data-shown="0"] .dealt {
   visibility: hidden;
@@ -1726,6 +1766,25 @@ html[data-turn] .pack-page[data-presence] .pack-page-bar::after {
     z-index: 1;
     box-shadow: 0 -1px 0 #18211724;
     animation: page-turn-back 380ms cubic-bezier(0.4, 0.14, 0.6, 1) forwards;
+  }
+  /* Its picture stays, and flies to its card on the page under it. The rest
+     falls away as it does over the stage; paper on paper does not show. */
+  ::view-transition-group(page-art) {
+    animation-duration: 220ms;
+  }
+  html[data-pack-art]::view-transition-group(page-art) {
+    display: none;
+  }
+  html[data-turn="down"][data-pack-art]::view-transition-old(root) {
+    mix-blend-mode: darken;
+    box-shadow: none;
+    animation: page-falls 280ms cubic-bezier(0.35, 0.2, 0.75, 0.75) forwards;
+  }
+}
+@keyframes page-falls {
+  to {
+    translate: 0 11vh;
+    opacity: 0;
   }
 }
 @keyframes page-turn {

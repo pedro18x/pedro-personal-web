@@ -702,6 +702,7 @@ export const PAGE_TRIP = {
     out: 0.58,
     ease: "power1.inOut",
     close: 0.06,
+    closeBack: 0.14,
     up: 1.5,
     near: 1.2,
     raise: 0.6,
@@ -710,7 +711,12 @@ export const PAGE_TRIP = {
     part: 0.3,
     /** Under its neighbour it slides `by` card widths clear of it first; a key's trip waits `key` for that. */
     clear: { by: 0.19, over: 0.24, key: 0.07 },
-    back: 0.6,
+    /**
+     * It goes home slowly enough to be followed there, and sets off with speed on it:
+     * eased as steeply as the others it was across in a blink.
+     */
+    back: 0.76,
+    home: (t: number) => t * t * (3 - 2 * t) + 0.6 * t * (1 - t) ** 2,
     /** Home, it hands over to its card before the ones that lie over it are there. */
     land: 0.07,
     /**

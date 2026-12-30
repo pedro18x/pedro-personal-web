@@ -65,6 +65,8 @@ export const DEALT_READY_JS = `(${showDealt.toString()})()`;
  */
 export function takeOver(rig: { drawn: (() => void) | null }): void {
   const root = document.documentElement.dataset;
+  // A page's picture is on its way to one of the pictures (artHome): it lands there first.
+  if (root.packArt === "out") return void setTimeout(() => takeOver(rig), 30);
   if (root.packDue && root.packDealt === "up") {
     const picture = Array.from(document.querySelectorAll<HTMLElement>(".dealt")).find(
       (el) => el.offsetHeight,

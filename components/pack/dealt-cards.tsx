@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { cards } from "@/lib/cards";
+import { ART_HOME_JS } from "@/lib/pack/art-home";
 import { DEALT_READY_JS, linkedPicture } from "@/lib/pack/dealt";
 
 /** Only the card the link names. */
@@ -26,7 +27,13 @@ export function DealtCards({ shown }: { shown: boolean }) {
       {cards.map((card, i) => {
         const src = picture(i + 1);
         return (
-          <div key={card.id} className="dealt dealt-hand" style={{ "--i": i } as CSSProperties}>
+          <div
+            key={card.id}
+            className="dealt dealt-hand"
+            data-card={card.id}
+            suppressHydrationWarning
+            style={{ "--i": i } as CSSProperties}
+          >
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
               src={`${src}.webp`}
@@ -42,7 +49,7 @@ export function DealtCards({ shown }: { shown: boolean }) {
         );
       })}
       {cards.map((card, i) => (
-        <div key={card.id} className="dealt dealt-one" data-card={card.id}>
+        <div key={card.id} className="dealt dealt-one" data-card={card.id} suppressHydrationWarning>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             {...linkedPicture(i + 1)}
@@ -55,6 +62,21 @@ export function DealtCards({ shown }: { shown: boolean }) {
           />
         </div>
       ))}
+      {/* A page's picture on its way home to one of them (lib/pack/art-home.ts): the card's shadow, its print, and the picture over it. */}
+      <div className="dealt-art" suppressHydrationWarning>
+        <i />
+        <div>
+          <div>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img alt="" suppressHydrationWarning />
+          </div>
+        </div>
+        <div suppressHydrationWarning>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img alt="" suppressHydrationWarning />
+        </div>
+      </div>
+      <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: ART_HOME_JS }} />
       {/* The server's own copy of the function: minified, it reads differently here. */}
       <script suppressHydrationWarning dangerouslySetInnerHTML={{ __html: DEALT_READY_JS }} />
     </div>

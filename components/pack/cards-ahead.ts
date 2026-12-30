@@ -41,6 +41,8 @@ export const hasWebGL = () => (supported ??= detectWebGL2());
 
 /** Reading time on a page opened directly, before the cards are fetched behind it. */
 const CARDS_AHEAD_MS = 2500;
+/** The same where the page was loaded again, and leads back to the cards it was opened from. */
+export const AGAIN_MS = 300;
 /** How long the visitor's hands are still before the cards are set out behind that page. */
 const STILL_MS = 700;
 /** And where nothing has moved at all since they were fetched. */
@@ -84,7 +86,7 @@ export function fetchCardsAhead(
       () => {
         if (left || !setOut) return;
         MOVES.forEach((type) => window.addEventListener(type, moved, { passive: true }));
-        later(setOut, UNTOUCHED_MS);
+        later(setOut, reading < CARDS_AHEAD_MS ? STILL_MS : UNTOUCHED_MS);
       },
       () => {},
     );

@@ -1,12 +1,38 @@
+import { keepArt } from "@/lib/pack/art-home";
 import { boxToQuad, PAGE_PICTURE } from "@/lib/pack/page-picture";
 import type { DetailRoute } from "@/lib/pack/routes";
 
-/** The page's own picture, while any of it is in the window: scrolled away, there is nothing for the eye to follow. */
-export function headerPicture(): HTMLImageElement | null {
+/**
+ * The page's own picture, while any of it is in the window: scrolled away, there
+ * is nothing for the eye to follow. `home`: on its way back to its card it comes
+ * all the same (headerBox).
+ */
+export function headerPicture(home = false): HTMLImageElement | null {
   const header = document.querySelector<HTMLImageElement>(".pack-page .paper-view img");
   if (!header?.complete || !header.naturalWidth) return null;
   const { width, bottom } = header.getBoundingClientRect();
-  return width && bottom > 0 ? header : null;
+  return width && (home || bottom > 0) ? header : null;
+}
+
+/** Where it is. Read past, it waits right above the window, and comes back in from there. */
+export function headerBox(header: HTMLImageElement): DOMRect {
+  const box = header.getBoundingClientRect();
+  return box.bottom > 0 ? box : new DOMRect(box.x, -box.height, box.width, box.height);
+}
+
+/**
+ * The way back is a page load: the next page takes the picture home from where
+ * it is now (lib/pack/art-home.ts). It is left out of the browser's picture of
+ * this page, which goes without it.
+ */
+export function giveArt(route: DetailRoute) {
+  const header = headerPicture(true);
+  if (!header || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const { left, top, width } = headerBox(header);
+  keepArt({ route, src: header.currentSrc || header.src, left, top, width });
+  header.style.setProperty("view-transition-name", "page-art");
+  const back = () => header.style.removeProperty("view-transition-name");
+  window.addEventListener("pageshow", back, { once: true });
 }
 
 /** CSS px per picture px it is drawn at on its way: about the size it has on the card, so it is never enlarged from a small layer. */
@@ -15,7 +41,7 @@ export const pictureUnit = (width: number, route: DetailRoute) =>
 
 /** The header's picture as ink on the page, in the header's own place (.page-stain). */
 function printStain(layer: HTMLElement, header: HTMLImageElement, route: DetailRoute) {
-  const { left, top, right, bottom, width } = header.getBoundingClientRect();
+  const { left, top, right, bottom, width } = headerBox(header);
   const picture = PAGE_PICTURE[route];
   const unit = pictureUnit(width, route);
   const w = picture.width * unit;

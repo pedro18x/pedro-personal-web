@@ -15,7 +15,7 @@ import {
 } from "@/lib/pack/page-picture";
 import type { Rig } from "@/lib/pack/rig";
 import { CARD, PAGE_TRIP, UNSEEN } from "@/lib/pack/tunables";
-import { headerPicture, pictureUnit, takeStain } from "./page-stain";
+import { headerBox, headerPicture, pictureUnit, takeStain } from "./page-stain";
 import { titleFlight } from "./page-title";
 import { scratchOff, strokeIn } from "./picture-wipe";
 
@@ -250,9 +250,9 @@ export function PagePictureFlight({
   const lift = (): Flight | null => {
     const trip = rig.picture;
     const layer = rig.objects.picture;
-    const header = headerPicture();
+    const header = headerPicture(trip.to === 0);
     if (!layer || !header) return null;
-    const seen = header.getBoundingClientRect();
+    const seen = headerBox(header);
     const picture = PAGE_PICTURE[trip.route];
     const { as } = trip;
     const front = as === "print" ? undefined : picture.front;
@@ -331,10 +331,7 @@ export function PagePictureFlight({
       print,
       frame,
       shade,
-      close:
-        as === "front"
-          ? PAGE_TRIP.front.close
-          : PAGE_TRIP.held[trip.to === 1 ? "close" : "closeBack"],
+      close: PAGE_TRIP[as === "front" ? "front" : "held"][trip.to === 1 ? "close" : "closeBack"],
       unit,
       past,
       corners:
@@ -390,7 +387,7 @@ export function PagePictureFlight({
       f.header = own;
       f.frames = 0;
     }
-    if (f.header.isConnected) f.seen = f.header.getBoundingClientRect();
+    if (f.header.isConnected) f.seen = headerBox(f.header);
     const to = f.seen;
     const end = [to.left, to.top, to.right, to.top, to.right, to.bottom, to.left, to.bottom];
     const e = clamp(at.v, 0, 1);
